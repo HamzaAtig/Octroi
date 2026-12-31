@@ -1,0 +1,15 @@
+# built or downloaded
+gate/bin/
+engine/web/node_modules/
+engine/web/dist/
+__pycache__/
+*.pyc
+
+# results of the tests, kept on the machine that ran them
+engine/results/
+
+# never in the repository
+.env
+*.env
+.dev-tokens/
+.DS_Store

@@ -1,0 +1,118 @@
+# Octroi
+
+A gate that defends an AI application, and an engine that audits it.
+
+The octroi was the post at a town gate. What came in was declared, checked, and written in a
+register. This project does the same for an application built on a language model: it checks every
+call, it tests the application the way an attacker would, and it keeps the proof of both.
+
+## What it is for
+
+Teams that put a language model in front of users or data have two questions. Does our defense hold?
+And when it does not, what do we correct, and where? Octroi answers both with the same rules:
+
+- **Deterministic.** The same test on the same target gives the same result. A model can help choose
+  what to test. It never decides what was found.
+- **Provable.** Every verdict keeps the request that was sent and the answer that came back, with
+  the secrets removed.
+- **Correction first.** A failure comes with its cause, the control that should have held, and the
+  fix in the words of the product in use (Spring, Keycloak, Tomcat, an API gateway).
+- **Readable against a framework.** Each group of checks points to the entries it answers to in
+  ISO/IEC 27002:2022, DORA, the OWASP lists, MITRE ATT&CK and CWE.
+
+## The two parts
+
+### The gate (`gate/`, Go)
+
+A service in front of the application. The target:
+
+- checks the token of every call and binds the caller to one tenant;
+- isolates tenants in the data, in the search index and in the answers of the model;
+- limits calls and tokens by address, by account and by tenant;
+- sets traps: decoy pages, fake keys that name the thief, decoy documents;
+- scores what looks like an attack and quarantines the caller;
+- screens what goes to the model and what comes back (injection, poisoned documents, leaks,
+  answers with no source);
+- writes an audit trail that can be read by tenant.
+
+### The engine (`engine/`)
+
+A campaign engine with a web console. The target:
+
+- a person declares a target: its addresses, its test accounts, what it is made of, and the right
+  to test it;
+- the engine plays the checks the target calls for, layer by layer: hosting, servers, front,
+  identity, application, database, AI stack, model;
+- a failed check grants a capability, and capabilities compose attack paths: the report shows how
+  far an attacker would get, and which defense stopped them;
+- three ways to steer: the engine alone, a person who chooses, or a model that may add checks from
+  the catalogue and nothing else;
+- one report for three readers: the person who decides, the architect, the team that corrects;
+- memory across runs: what was fixed, what is still open, what came back.
+
+The catalogue is data. A layer, a technology, a read-only check, an attack path or a framework entry
+is added in a JSON file, with its texts in English and French and its sources. The engine is not
+changed.
+
+## State today
+
+This is the honest list. What is not in the first column is not done.
+
+| | Done and tested | In progress | Planned |
+|---|---|---|---|
+| Gate | Token checks, tenant binding, the request chain, decoys and fake keys, scoring and quarantine, audit trail, tenant policy and quota settings, deployment guard | Rate limits, quota on the calls, decoy documents, metrics | Ingestion, chat, vector search, screening of prompts and answers, antivirus |
+| Engine | Scope and rate rules, kept proof, 20 checks on 3 layers (survey, identity, servers), attack paths, three steerings, retest, ledger across runs, report by role, English and French | Checks written as data for more layers | The layers hosting, front, application, database, AI stack and model. A rewrite of the engine in Go |
+| Frameworks | ISO/IEC 27002:2022, DORA, OWASP Top 10:2025, OWASP API Security 2023, OWASP testing guide, MITRE ATT&CK, CWE, on the 18 groups written | | OWASP Top 10 for LLM applications and MITRE ATLAS, with the AI layers |
+
+Two limits to know:
+
+- The gate does not yet carry the calls to the model: the parts of the last column are not written.
+- The model steering is tested against a model written for the tests, not yet against a real one.
+
+## Start
+
+The gate:
+
+```
+cd gate
+go test ./...
+go build -o bin/octroid ./cmd/octroid
+```
+
+Its settings and what it needs to run are in `gate/README.md`.
+
+The console of the engine, with invented data and a practice target that lives in the console:
+
+```
+engine/console.sh --demo
+```
+
+It needs Python 3 and, once, Node.js to build the pages. It listens on this machine only.
+
+The tests of the engine:
+
+```
+python3 engine/test_engine.py
+python3 engine/test_server.py
+cd engine/web && npm test
+```
+
+## Layout
+
+```
+gate/      the gate, in Go: one binary, octroid
+engine/    the campaign engine, its catalogue (engine/engine/packs) and its console (engine/web)
+docs/adr/  the decisions, in order
+```
+
+## Rules of use
+
+The engine sends requests to the target it is given. Run it only against a system you have the
+right to test. A campaign does not start unless the target carries that confirmation, names its
+addresses, and is a test or pre-production environment.
+
+## License
+
+Octroi is not open source. Personal use is free. Any professional use needs a paid license, and in
+a professional context the code may not be copied, forked or reused without a written agreement.
+See `LICENSE`.

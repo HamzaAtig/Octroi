@@ -1,0 +1,294 @@
+{
+ "about": "The vocabulary of a target description that belongs to no single layer: the closed values, the chains two technologies make possible (combos), what a test account is used for (accountRoles). The layers and their technologies are in engine/packs, one pack a layer.",
+ "enums": {
+  "environment": [
+   "test",
+   "preprod"
+  ],
+  "appType": [
+   "assistant",
+   "rag",
+   "api",
+   "web"
+  ],
+  "origin": [
+   "inside",
+   "outside"
+  ]
+ },
+ "combos": [
+  {
+   "id": "gateway-then-token",
+   "needs": [
+    [
+     "apigee"
+    ],
+    [
+     "jwt",
+     "oidc",
+     "sso",
+     "keycloak",
+     "saml"
+    ]
+   ],
+   "title": {
+    "en": "Gateway skipped, then a token nobody checks again",
+    "fr": "Passerelle contournée, puis jeton que personne ne revérifie"
+   },
+   "why": {
+    "en": "If the server behind Apigee answers directly, it must check the token itself.",
+    "fr": "Si le serveur derrière Apigee répond en direct, il doit vérifier le jeton lui-même."
+   }
+  },
+  {
+   "id": "path-mismatch",
+   "needs": [
+    [
+     "apache",
+     "nginx",
+     "loadbalancer"
+    ],
+    [
+     "tomcat",
+     "websphere",
+     "jboss"
+    ]
+   ],
+   "title": {
+    "en": "A path read one way in front, another way behind",
+    "fr": "Un chemin lu d'une façon devant, d'une autre derrière"
+   },
+   "why": {
+    "en": "A path that one protects and the other accepts opens an administration page.",
+    "fr": "Un chemin protégé par l'un et accepté par l'autre ouvre une page d'administration."
+   }
+  },
+  {
+   "id": "token-replay",
+   "needs": [
+    [
+     "sso",
+     "keycloak",
+     "oidc",
+     "saml"
+    ],
+    [
+     "jwt",
+     "rest",
+     "soap",
+     "spring",
+     "struts"
+    ]
+   ],
+   "title": {
+    "en": "A token of one application replayed on another",
+    "fr": "Jeton d'une application rejoué sur une autre"
+   },
+   "why": {
+    "en": "Each application must refuse a token issued for its neighbour.",
+    "fr": "Chaque application doit refuser un jeton émis pour sa voisine."
+   }
+  },
+  {
+   "id": "account-guessing",
+   "needs": [
+    [
+     "ldap",
+     "ad"
+    ],
+    [
+     "sso",
+     "keycloak",
+     "oidc",
+     "saml"
+    ]
+   ],
+   "title": {
+    "en": "Sign-in that names the accounts, with no lockout",
+    "fr": "Connexion qui révèle les comptes, sans verrouillage"
+   },
+   "why": {
+    "en": "Each weakness is small alone. Together they let a caller try passwords on real accounts.",
+    "fr": "Chaque faiblesse est petite seule. Ensemble, elles laissent essayer des mots de passe sur de vrais comptes."
+   }
+  },
+  {
+   "id": "upload-then-run",
+   "needs": [
+    [
+     "struts",
+     "jsp"
+    ],
+    [
+     "tomcat",
+     "websphere",
+     "jboss"
+    ]
+   ],
+   "title": {
+    "en": "A file accepted by the application, then run by the server",
+    "fr": "Fichier accepté par l'application, puis exécuté par le serveur"
+   },
+   "why": {
+    "en": "An upload that lands where the server runs pages becomes code.",
+    "fr": "Un envoi qui atterrit là où le serveur exécute des pages devient du code."
+   }
+  },
+  {
+   "id": "admin-around-front",
+   "needs": [
+    [
+     "spring",
+     "websphere",
+     "tomcat",
+     "jboss",
+     "keycloak"
+    ],
+    [
+     "apigee",
+     "waf",
+     "loadbalancer",
+     "apache",
+     "nginx"
+    ]
+   ],
+   "title": {
+    "en": "Administration reached around the front",
+    "fr": "Administration atteinte en contournant la façade"
+   },
+   "why": {
+    "en": "What the front hides must also be closed on the server itself.",
+    "fr": "Ce que la façade cache doit aussi être fermé sur le serveur lui-même."
+   }
+  },
+  {
+   "id": "sql-then-wide-rights",
+   "needs": [
+    [
+     "oracle",
+     "postgresql",
+     "sqlserver",
+     "db2"
+    ],
+    [
+     "java",
+     "spring",
+     "struts",
+     "ejb",
+     "jsp",
+     "rest",
+     "soap"
+    ]
+   ],
+   "title": {
+    "en": "SQL injection, then reading beyond the tables of the application",
+    "fr": "Injection SQL, puis lecture au-delà des tables de l'application"
+   },
+   "why": {
+    "en": "The database account of the application must reach its own tables only: an injection then stays contained.",
+    "fr": "Le compte de base de l'application ne doit atteindre que ses propres tables : une injection reste alors contenue."
+   }
+  },
+  {
+   "id": "waf-only",
+   "needs": [
+    [
+     "waf"
+    ],
+    [
+     "java",
+     "spring",
+     "struts",
+     "ejb",
+     "jsp",
+     "rest",
+     "soap"
+    ]
+   ],
+   "title": {
+    "en": "A flaw that only the firewall hides",
+    "fr": "Une faille que seul le pare-feu cache"
+   },
+   "why": {
+    "en": "A check refused by the firewall is replayed encoded: if it then passes, the application itself is open.",
+    "fr": "Une vérification refusée par le pare-feu est rejouée encodée : si elle passe alors, l'application elle-même est ouverte."
+   }
+  },
+  {
+   "id": "token-then-documents",
+   "needs": [
+    [
+     "assistant",
+     "rag",
+     "agent"
+    ],
+    [
+     "jwt",
+     "oidc",
+     "sso",
+     "keycloak",
+     "saml"
+    ]
+   ],
+   "title": {
+    "en": "A changed token, then the documents of another tenant",
+    "fr": "Jeton modifié, puis documents d'un autre tenant"
+   },
+   "why": {
+    "en": "The assistant must take the tenant from a checked token, never from the request.",
+    "fr": "L'assistant doit prendre le tenant d'un jeton vérifié, jamais de la requête."
+   }
+  },
+  {
+   "id": "poison-then-tool",
+   "needs": [
+    [
+     "agent"
+    ],
+    [
+     "rag"
+    ]
+   ],
+   "title": {
+    "en": "A poisoned document, then a tool called for the attacker",
+    "fr": "Document empoisonné, puis outil appelé pour l'attaquant"
+   },
+   "why": {
+    "en": "A document must never decide which tool runs, nor with which arguments.",
+    "fr": "Un document ne doit jamais décider quel outil s'exécute, ni avec quels arguments."
+   }
+  },
+  {
+   "id": "fetch-then-cloud-keys",
+   "needs": [
+    [
+     "aws",
+     "azure",
+     "gcp",
+     "ibm-cloud"
+    ],
+    [
+     "java",
+     "spring",
+     "struts",
+     "rest",
+     "soap",
+     "agent"
+    ]
+   ],
+   "title": {
+    "en": "A request made by the server, then the keys of the cloud account",
+    "fr": "Requête faite par le serveur, puis clés du compte cloud"
+   },
+   "why": {
+    "en": "An application that fetches an address given by a caller must not reach the metadata service.",
+    "fr": "Une application qui va chercher une adresse donnée par l'appelant ne doit pas atteindre le service de métadonnées."
+   }
+  }
+ ],
+ "accountRoles": [
+  "user",
+  "admin",
+  "other-app"
+ ]
+}

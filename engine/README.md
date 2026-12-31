@@ -1,0 +1,92 @@
+# The engine
+
+The part of Octroi that tests a declared target and says what to correct. Python, standard library
+only. Its console is a web application served on this machine.
+
+```
+console.sh       builds the pages when needed and starts the console
+server.py        the console: results, history, targets, start and follow-up of a run
+campaign.py      plays one campaign on one target and writes its result
+engine/          the rules every request goes through, and the catalogue
+engine/packs/    the catalogue: one JSON pack a layer
+training.py      a practice target with weaknesses that open one by one
+battery/         the texts of an earlier fixed battery, kept so that its results stay readable
+web/             the pages (React, TypeScript)
+```
+
+## Rules every request follows
+
+- It goes only to an address the target declares, never further by a redirect.
+- It waits its turn: the rate declared on the target, 5 requests a second by default.
+- It is recorded with its answer. A secret is written as a name, a value that looks like one is masked.
+
+A campaign does not start unless the target carries the confirmation of the right to test it, names
+an address, and is a test or pre-production environment. Production is not in the list.
+
+## The catalogue is data
+
+A pack holds a layer, its technologies, its sources, its groups of checks with their texts in English
+and French, its checks, the capabilities a failure grants and the attack paths they compose.
+`engine/packs.py` says the shape. A pack that breaks it stops the start and names the place of the
+fault.
+
+A check is of one of two kinds:
+
+- `code`: a function of the engine carries the same id (`@check("identity.jwt.none")`);
+- `http`: one read-only request and rules about the answer, with no code (`engine/httpcheck.py`).
+  Only GET, HEAD, OPTIONS and TRACE are allowed.
+
+To add a read-only check, write it in a pack with its group, its texts in both languages, its sources
+and its frameworks. To add packs without touching this folder, put them in another folder and name it
+in `LAB_PACKS`. A check marked `optional` is not played by the engine alone: a person or a model may
+ask for it.
+
+Each group names the entries it answers to in ISO/IEC 27002:2022, DORA, OWASP Top 10:2025, OWASP API
+Security 2023, the OWASP testing guide, MITRE ATT&CK and CWE (`maps`). Only entries of
+`engine/frameworks.json` can be cited. An entry enters that file after it was read on its source, and
+the file says how each framework was read. The words of the schema follow ISO/IEC 27005: assets
+(layers, technologies), threat (attack), vulnerability (a failed check), control, treatment (fix),
+consequence (capability), risk scenario (chain).
+
+Written today: 20 checks in 18 groups, on the layers survey, identity and server.
+
+## Who decides what is played
+
+The engine plays its own selection in the three modes.
+
+- Self-guided (`pseudo`): the engine alone.
+- Human in the loop (`human`): the campaign stops with a plan, and a person keeps what they want.
+- Model-guided (`llm`): a model may add checks the engine left aside, among those of the packs. It is
+  told ids of the closed lists only, never what the target said. What it answers outside the offer is
+  dropped and counted. With no model, or an answer in another form, the campaign goes on as the engine
+  plays it.
+
+Settings of the model, in the shell that starts the console: `ADVISOR_URL` (an OpenAI-format
+address, up to `/v1`), `ADVISOR_MODEL`, `ADVISOR_KEY` (`env:NAME` or `file:/path`),
+`ADVISOR_MAX_TOKENS`, `ADVISOR_BUDGET`, `ADVISOR_TIMEOUT`.
+
+The result keeps who decided what as codes and counts, with the tokens and the time a model cost.
+
+## Memory across runs
+
+- "Play again what failed", on a report, starts a retest: the groups that failed are played again on
+  the same target, and the result says what was fixed, what is still open, what was not played.
+- The overview lists each check that ever failed on a target: open or fixed, since which run, in how
+  many runs it failed, how many times it came back.
+
+## Where things are kept
+
+Results are JSON files in `results/` (or the folder named in `OCTROI_RESULTS`). `console.db` there is
+only an index: delete it at will. A test account never holds its token: it names where the token is,
+as `env:NAME` or `file:/path`.
+
+## Tests
+
+```
+python3 test_engine.py     the engine, on the practice target
+python3 test_server.py     the console server
+cd web && npm test         the pages
+```
+
+Proved on the practice target: each of its 18 weaknesses fails its own checks and nothing else.
+Not proved: the model steering with a real model, and any product the checks were never played on.

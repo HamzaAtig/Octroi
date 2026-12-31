@@ -1,0 +1,84 @@
+Octroi License, version 1.0
+
+Copyright (c) 2026 HamzaAtig. All rights reserved.
+
+This is not an open source license. The source is published so that it can be read, checked and
+used by individuals for their own purposes. Any professional use needs a paid license.
+
+1. Definitions
+
+"Software" means the source code, the data files, the documentation and the build outputs of this
+repository, in whole or in part.
+
+"Licensor" means the copyright holder named above.
+
+"Personal Use" means use by one natural person, on their own behalf, for learning, research,
+evaluation or a private project, with no payment received and no benefit to a business, an employer,
+a client or any other organization.
+
+"Professional Use" means any other use. It includes use by or for a company, a public body, an
+association or any other organization, use by a freelancer or a consultant in the course of their
+work, use on systems that belong to an employer or a client, and use to deliver a product or a
+service, whether it is paid or not.
+
+"Commercial Agreement" means a written agreement signed by the Licensor that grants rights of
+Professional Use.
+
+2. Personal Use, free of charge
+
+For Personal Use only, the Licensor grants you a worldwide, non-exclusive, non-transferable right,
+free of charge, to run the Software, to copy it, and to modify it.
+
+You may keep a copy or a fork of the repository for Personal Use. That copy or fork stays under
+this license, keeps this file and every copyright notice, and may not be passed to a third party
+for a Professional Use.
+
+3. Professional Use, under a paid license only
+
+No right of Professional Use is granted by this license. Before any Professional Use you must obtain
+a Commercial Agreement from the Licensor. Its price and its terms are set in that agreement.
+
+Without a Commercial Agreement, in a professional context you may not:
+
+  a. run the Software, in test or in production;
+  b. copy, fork, modify or adapt the Software, or keep a copy of it on the systems of an
+     organization;
+  c. include the Software, or a part of it, in another product, service or code base;
+  d. offer the Software, or what it produces, to third parties as a product or as a service;
+  e. use the Software to write a product or a service that competes with it.
+
+Reading the source to decide whether to buy a license is allowed.
+
+4. What nobody may do without a written agreement
+
+  a. redistribute the Software, changed or not, except as a fork allowed by section 2;
+  b. grant a sublicense, sell, rent or lend the Software;
+  c. remove or alter this file or a copyright notice;
+  d. use the names "Octroi" or the marks of the Licensor to name or promote another product.
+
+5. Contributions
+
+If you send a change to the Licensor, you keep your rights in it and you grant the Licensor a
+perpetual, worldwide, royalty-free and irrevocable right to use it, change it and license it under
+any terms, including in Commercial Agreements.
+
+6. Third-party components
+
+The Software uses components written by others. Each stays under its own license, which applies to
+that component in place of this one.
+
+7. End of the license
+
+Your rights end at once, without notice, if you do not follow this license. You must then stop using
+the Software and delete your copies. Sections 4 to 8 remain in force.
+
+8. No warranty, limit of liability
+
+The Software is provided "as is", without warranty of any kind, express or implied, including
+fitness for a purpose and absence of defects. The Software runs security tests: you alone answer
+for having the right to test a system before you run it against that system. To the extent the law
+allows, the Licensor is not liable for any damage that comes from the Software or from its use.
+
+9. Getting a license for Professional Use
+
+Contact the owner of this repository.
