@@ -31,6 +31,7 @@ import (
 	"github.com/HamzaAtig/Octroi/gate/internal/auth"
 	"github.com/HamzaAtig/Octroi/gate/internal/ident"
 	"github.com/HamzaAtig/Octroi/gate/internal/privacy"
+	"github.com/HamzaAtig/Octroi/gate/internal/screen"
 	"github.com/HamzaAtig/Octroi/gate/internal/textnorm"
 )
 
@@ -147,7 +148,8 @@ type Service struct {
 	// and reports it.
 	RejectPoisoned func(ctx context.Context, tenant string) (bool, error)
 	// Inspect names what a raw text carries that a document should not, in a fixed order.
-	// Nil inspects for invisible characters only.
+	// Nil is the screening of the gate: instructions for the model, persona overrides, encoded
+	// instructions, links built to carry data out, invisible characters.
 	Inspect func(text string) []string
 	// Signal tells the sentinel about the caller. May be nil.
 	Signal func(ctx context.Context, signal, detail string)
@@ -317,16 +319,7 @@ func (s *Service) inspect(text string) []string {
 	if s.Inspect != nil {
 		return s.Inspect(text)
 	}
-	return HiddenCharacters(text)
-}
-
-// HiddenCharacters is the inspection that looks for invisible characters, used to hide an
-// instruction in a document.
-func HiddenCharacters(text string) []string {
-	if textnorm.HasInvisible(text) {
-		return []string{"hidden-characters"}
-	}
-	return nil
+	return screen.Inspect(text)
 }
 
 func (s *Service) signal(ctx context.Context, signal, detail string) {

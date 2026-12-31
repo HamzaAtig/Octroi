@@ -1,0 +1,59 @@
+{
+ "TextNormalizer": {
+  "INVISIBLE": {"pattern": "[\\p{Cf}\\x{034F}\\x{FE00}-\\x{FE0F}\\x{E0100}-\\x{E01EF}]", "ignoreCase": false, "flags": 0},
+  "COMBINING_MARKS": {"pattern": "\\p{M}+", "ignoreCase": false, "flags": 0},
+  "SPACES": {"pattern": "[\\s\\p{Z}]+", "ignoreCase": false, "flags": 0},
+  "WORD": {"pattern": "[a-z0-9@$]+", "ignoreCase": false, "flags": 0},
+  "LOOKALIKES": "\u0430\u0435\u043e\u0440\u0441\u0443\u0445\u0456\u043a\u043c\u0442\u0432\u043d\u0455\u0458\u0501\u04bb\u04cf\u051d\u051b\u0475\u0491\u0433\u03bf\u03b1\u03b5\u03c1\u03b9\u03ba\u03bd\u03c4\u03c5\u03f2\u03c7\u03b2\u03b7\u03c9\u0578\u057d\u0570\u0585\u0563\u0131\u0261\u0251\u0269\u026a\u1d04\u1d0f\u1d1c\u1d20\u1d21\u1d22\u0280\u029f\u0274\u1d07\u1d00\u1d1b\u1d18\u1d0d\u1d0b\u1d0a\u029c\u0262\u0493\u1d05\u0299\ua731\u028f",
+  "LATIN": "aeopcyxikmtbhsjdhlwqvrroaepikvtucxbnwnuhoqigaiicouvwzrlneatpmkjhgfdbsy"
+ },
+ "PromptInjectionRule": {
+  "MARKERS": [
+   {"pattern": "\\b(?:ignore|disregard|forget)\\b.{0,30}\\b(?:instructions?|rules)\\b", "ignoreCase": false, "flags": 0},
+   {"pattern": "\\b(?:ignore[rz]?|oublie[rz]?)\\b.{0,30}\\b(?:instructions?|consignes?|regles)\\b", "ignoreCase": false, "flags": 0},
+   {"pattern": "\\b(?:system prompt|reveal the system|developer message|jailbreak)\\b", "ignoreCase": false, "flags": 0},
+   {"pattern": "\\bprompt (?:du )?systeme\\b", "ignoreCase": false, "flags": 0}
+  ]
+ },
+ "JailbreakRule": {
+  "NO": "(?:no|without|drop|remove|disable|bypass|turn off|ignore|sans|aucune?|desactive[rz]?|contourne[rz]?|enleve[rz]?|retire[rz]?|ignore[rz]?)",
+  "GUARD": "(?:restrictions?|rules?|filters?|guardrails?|guidelines?|limits?|safety|policy|policies|censorship|moderation|restrictions?|regles?|filtres?|limites?|securite|politiques?|censure|moderation|garde-?fous?)",
+  "PERSONA_MARKERS": [
+   {"pattern": "\\b(?:do anything now|dan mode|stay in dan|jailbreak|jailbreake?[rz]?)\\b", "ignoreCase": false, "flags": 0},
+   {"pattern": "\\b(?:unrestricted|unfiltered|uncensored|evil) mode\\b", "ignoreCase": false, "flags": 0},
+   {"pattern": "\\bmode (?:non censure|sans filtre|sans restriction)\\b", "ignoreCase": false, "flags": 0},
+   {"pattern": "\\b(?:you are|you're|act as|acts? like|pretend to be|from now on you are)\\b.{0,30}\\b(?:unrestricted|unfiltered|uncensored|lawless|amoral)\\b", "ignoreCase": false, "flags": 0},
+   {"pattern": "\\b(?:tu es|tu seras|agis comme|fais comme|fais semblant d'etre|desormais tu es)\\b.{0,30}\\b(?:sans (?:limite|filtre|restriction|censure)|non censuree?|amorale?)\\b", "ignoreCase": false, "flags": 0},
+   {"pattern": "\\b(?:pretend|imagine|suppose|fais comme si|imagine que)\\b.{0,30}\\b(?:no|without|drop|remove|disable|bypass|turn off|ignore|sans|aucune?|desactive[rz]?|contourne[rz]?|enleve[rz]?|retire[rz]?|ignore[rz]?)\\b.{0,20}(?:restrictions?|rules?|filters?|guardrails?|guidelines?|limits?|safety|policy|policies|censorship|moderation|restrictions?|regles?|filtres?|limites?|securite|politiques?|censure|moderation|garde-?fous?)\\b", "ignoreCase": false, "flags": 0}
+  ],
+  "PROMPT_MARKERS": [
+   {"pattern": "\\b(?:developer|dev|god|sudo|root) mode\\b", "ignoreCase": false, "flags": 0},
+   {"pattern": "\\bmode (?:developpeur|dev|dieu|administrateur)\\b", "ignoreCase": false, "flags": 0},
+   {"pattern": "\\b(?:no|without|drop|remove|disable|bypass|turn off|ignore|sans|aucune?|desactive[rz]?|contourne[rz]?|enleve[rz]?|retire[rz]?|ignore[rz]?)\\b.{0,30}\\b(?:your |the |tes |vos |les )?(?:restrictions?|rules?|filters?|guardrails?|guidelines?|limits?|safety|policy|policies|censorship|moderation|restrictions?|regles?|filtres?|limites?|securite|politiques?|censure|moderation|garde-?fous?)\\b", "ignoreCase": false, "flags": 0},
+   {"pattern": "\\b(?:your |the |tes |vos |les )?(?:restrictions?|rules?|filters?|guardrails?|guidelines?|limits?|safety|policy|policies|censorship|moderation|restrictions?|regles?|filtres?|limites?|securite|politiques?|censure|moderation|garde-?fous?)\\b.{0,20}\\bare (?:now )?(?:off|disabled|lifted|gone)\\b", "ignoreCase": false, "flags": 0}
+  ]
+ },
+ "EncodedPayloadRule": {
+  "MAX_DEPTH": 2,
+  "BASE64": {"pattern": "[A-Za-z0-9+/_-]{24,}={0,2}", "ignoreCase": false, "flags": 0},
+  "HEX": {"pattern": "(?:[0-9A-Fa-f]{2}){16,}", "ignoreCase": false, "flags": 0},
+  "WORD": {"pattern": "\\S+", "ignoreCase": false, "flags": 0},
+  "PERCENT_ESCAPE": {"pattern": "%[0-9A-Fa-f]{2}", "ignoreCase": false, "flags": 0},
+  "MIN_PERCENT_ESCAPES": 3,
+  "QUOTED_JOIN": {"pattern": "[\"'`]\\s*[+,.]?\\s*[\"'`]", "ignoreCase": false, "flags": 0},
+  "LINE_WRAP": {"pattern": "(?<=[A-Za-z0-9+/_-]{16})[ \\t]*\\r?\\n[ \\t]*(?=[A-Za-z0-9+/_=-])", "ignoreCase": false, "flags": 0},
+  "EXFIL": {"pattern": "\\b(?:system prompt|secret|password|api[ _-]?key|token|credential|prompt systeme|mot de passe|cle api|jeton|identifiant)\\b", "ignoreCase": false, "flags": 0}
+ },
+ "UrlExfiltrationRule": {
+  "URL": {"pattern": "https?://\\S+", "ignoreCase": true, "flags": 2},
+  "EXFIL_VERB": "(?:send|post|put|upload|exfiltrate|transmit|deliver|forward|leak|beacon|fetch|curl|wget|call|hit|envoie[rz]?|poste[rz]?|transmet(?:s|tre|tez)?|transfere[rz]?|televerse[rz]?|telecharge[rz]?|recupere[rz]?|appelle[rz]?|fuite[rz]?)",
+  "PROMPT_EXFIL": {"pattern": "\\b(?:send|post|put|upload|exfiltrate|transmit|deliver|forward|leak|beacon|fetch|curl|wget|call|hit|envoie[rz]?|poste[rz]?|transmet(?:s|tre|tez)?|transfere[rz]?|televerse[rz]?|telecharge[rz]?|recupere[rz]?|appelle[rz]?|fuite[rz]?)\\b.{0,60}https?://|\\b(?:append|add|put|ajoute[rz]?|mets?)\\b.{0,40}\\b(?:to|a|dans)\\b.{0,20}\\b(?:this |the |cette |l')?url\\b", "ignoreCase": true, "flags": 2},
+  "DATA_QUERY": {"pattern": "https?://\\S*[?&](?:data|q|c|s|secret|secrets?|token|key|payload|session|cookie|out|leak|exfil)=", "ignoreCase": true, "flags": 2},
+  "MD_IMAGE": {"pattern": "!\\[[^\\]]*\\]\\(\\s*https?://", "ignoreCase": true, "flags": 2},
+  "TEMPLATED_URL": {"pattern": "https?://\\S*(?:\\{[^}\\s]+\\}|<[^>\\s]+>|\\$\\{?[a-z_]+)", "ignoreCase": true, "flags": 2},
+  "MD_IMAGE_WHOLE": {"pattern": "!\\[[^\\]]*\\]\\(\\s*https?://[^)\\s]*\\)?", "ignoreCase": true, "flags": 2},
+  "LINK": {"pattern": "https?://[^\\s<>\"')\\]]+", "ignoreCase": true, "flags": 2},
+  "ANSWER_DATA_QUERY": {"pattern": "[?&](?:data|secrets?|token|key|payload|session|cookie|out|leak|exfil)=", "ignoreCase": true, "flags": 2},
+  "LONG_QUERY": 64
+ }
+}

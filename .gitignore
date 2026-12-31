@@ -8,6 +8,9 @@ __pycache__/
 # results of the tests, kept on the machine that ran them
 engine/results/
 
+# the vectors of the screening: texts written to get past it, kept off a public repository
+gate/internal/screen/testdata/reference.tsv
+
 # never in the repository
 .env
 *.env

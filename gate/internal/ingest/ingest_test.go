@@ -1,8 +1,11 @@
 package ingest
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -212,6 +215,69 @@ func TestAntivirus(t *testing.T) {
 		if len(b.events) != 1 || b.events[0] != "ingest.rejected" || b.data[0]["verdict"] != string(kind) || len(b.stored) != 0 {
 			t.Errorf("%s: events %v %v, stored %d", kind, b.events, b.data, len(b.stored))
 		}
+	}
+}
+
+// One document for each set of categories the screening knows, taken from the vectors the
+// reference rules computed. Nobody wrote them here, and a failure names a set, never a text.
+func flaggedDocuments(t *testing.T) map[string]string {
+	t.Helper()
+	raw, err := os.ReadFile("../screen/testdata/reference.tsv")
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("OCTROI_REQUIRE_VECTORS") == "" {
+		t.Skip("the vectors of the screening are kept out of the repository")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for _, line := range strings.Split(strings.TrimRight(string(raw), "\n"), "\n") {
+		fields := strings.Split(line, "\t")
+		text, err := base64.StdEncoding.DecodeString(fields[0])
+		if err != nil || len(fields) != 9 {
+			t.Fatalf("testdata: %v", err)
+		}
+		categories := fields[8]
+		if _, seen := out[categories]; seen || categories == "" || len(text) < 8 || len(text) > 900 || bytes.IndexByte(text, 0) >= 0 {
+			continue
+		}
+		out[categories] = string(text)
+	}
+	if len(out) < 8 {
+		t.Fatalf("only %d sets of categories", len(out))
+	}
+	return out
+}
+
+func TestEveryKindOfFlaggedDocumentIsCaught(t *testing.T) {
+	for categories, text := range flaggedDocuments(t) {
+		b := newBench()
+		_, err := b.Ingest(ctx, ingester, doc(text))
+		if r := refusal(t, err); r.Message != "Document rejected: poisoning detected ("+categories+")" {
+			t.Errorf("%s: refused as %q", categories, r.Message)
+		}
+		if len(b.stored) != 0 || len(b.signals) != 1 || b.signals[0] != "POISONED_DOCUMENT categories="+categories {
+			t.Errorf("%s: stored %d, signals %v", categories, len(b.stored), b.signals)
+		}
+		// A tenant that keeps flagged documents stores it, and the uploader is still reported.
+		b = newBench()
+		b.reject = false
+		id, err := b.Ingest(ctx, ingester, doc(text))
+		if err != nil {
+			t.Errorf("%s: kept document: %v", categories, err)
+			continue
+		}
+		if len(b.stored) == 0 || len(b.signals) != 1 || b.signals[0] != "POISONED_DOCUMENT document="+id+" categories="+categories {
+			t.Errorf("%s: stored %d, signals %v", categories, len(b.stored), b.signals)
+		}
+	}
+}
+
+func TestAnInspectionOfOnesOwnReplacesTheScreening(t *testing.T) {
+	b := newBench()
+	b.Inspect = func(string) []string { return []string{"house-rule"} }
+	_, err := b.Ingest(ctx, ingester, doc("The leave policy changes in March."))
+	if r := refusal(t, err); r.Message != "Document rejected: poisoning detected (house-rule)" {
+		t.Fatalf("message: %q", r.Message)
 	}
 }
 

@@ -19,6 +19,7 @@ deterministic.
 | Decoy documents: the registry, the marker check, the rule that sets the alarm off, the document written into the corpus at start | `internal/canary`, `internal/store` | unit tests, Postgres integration test |
 | Ingestion: the checks on an upload, in a fixed order, then chunks | `internal/ingest`, `internal/httpapi` | unit tests, scenarios, comparison with the first version |
 | Masking of personal data and secrets, and the level read from the content | `internal/privacy`, `internal/textnorm` | 383 vectors computed by the first version |
+| Screening of a document: instructions for the model, persona overrides, encoded instructions, links built to carry data out, invisible characters | `internal/screen` | 2568 vectors computed by the first version, comparison with the first version |
 | Antivirus scan of an upload (clamd) | `internal/antivirus` | tests on a fake daemon |
 | Vectors asked from a provider (Mistral, Ollama) | `internal/embed` | tests on a fake provider |
 | The corpus: chunks and vectors in Postgres, the tenant boundary held by the database too | `internal/store` | Postgres integration test, run as an ordinary role |
@@ -28,7 +29,8 @@ deterministic.
 ## What is next
 
 The rest of the path of the calls to the model: vector search, chat, screening of prompts and
-answers. The decoy documents are in the corpus; they are checked on each search and each answer
+answers. The screening of documents is written; the rules that read a question or an answer use
+the same package and come with chat. The decoy documents are in the corpus; they are checked on each search and each answer
 with chat, through `internal/canary`, which is ready.
 
 ## Layout
@@ -45,6 +47,8 @@ internal/canary      decoy documents: registry, marker check, screening of a sea
 internal/ingest      what happens to an upload: checks, masking, level, chunks
 internal/privacy     masking of personal data and secrets, level of a document
 internal/textnorm    invisible characters
+internal/screen      what a document must not carry: patterns as data, the normal form of a text,
+                     the decoding of encoded runs
 internal/antivirus   the scan of an upload, through clamd
 internal/embed       the providers of vectors: Mistral, Ollama, and which one is used
 internal/metrics     counters and gauges, written in the Prometheus text format
@@ -58,7 +62,8 @@ internal/ident       the allow-list an identifier must match
 internal/testissuer  a throwaway token issuer for tests
 ```
 
-`threat`, `ident`, `metrics`, `snapshot`, `textnorm` and `privacy` depend on nothing. `store`
+`threat`, `ident`, `metrics`, `snapshot`, `textnorm` and `privacy` depend on nothing. `screen`
+depends on `textnorm` only. `store`
 implements the ports `threat`, `limit`, `canary` and `ingest` define. `ingest` knows no provider,
 no database and no HTTP: it is given an embedder, a store and a scanner. The handlers
 still use the `store` types for tenant policy and quota: that moves to a domain package with the
@@ -164,8 +169,10 @@ context. An upload goes through these steps, in this order, and the first refusa
 5. The size is under the limit, checked on what is read and not on what is announced.
 6. The antivirus lets it through. A scanner that cannot be reached is a refusal.
 7. The text is not empty.
-8. The text hides no invisible characters. A tenant may keep such a document instead of refusing
-   it (`rejectPoisoned` in its policy): it is then stored without them, and scored the same.
+8. The screening finds nothing in the raw text: no instruction for the model, no persona
+   override, no instruction hidden by an encoding, no link built to carry data out, no invisible
+   character. A tenant may keep a flagged document instead of refusing it (`rejectPoisoned` in
+   its policy): it is then stored without its invisible characters, and scored the same.
 9. The level is read from the content and raises the declared one, never lowers it: a secret
    makes it `RESTRICTED`, a bank or card number `CONFIDENTIAL`. A document raised to a level that
    needs readers, with none named, is given to `OPS` alone.
@@ -186,6 +193,38 @@ row-level security policy on the vector table lets a transaction see or write on
 the tenant it declared. A statement that forgets its tenant sees nothing. Postgres applies no
 policy to a superuser or to a role with `BYPASSRLS`: connect the service with an ordinary role,
 and set `OCTROI_REQUIRE_RLS=true` to refuse to start otherwise.
+
+### Screening
+
+`internal/screen` names what a document carries, in this order: `injection`, `jailbreak`,
+`encoded-instruction`, `exfiltration`, `hidden-characters`. The refusal and the audit event give
+the names found.
+
+- The patterns are data: `internal/screen/patterns.json`. They are matched on a normal form of
+  the text: no invisible character, no accent, lower case, look-alike letters of other alphabets
+  read as Latin ones, single spaces.
+- An encoded run is decoded and screened again: base64 and its URL form, with or without padding,
+  wrapped over lines or cut into quoted pieces, hexadecimal, percent escapes, ROT13, and one more
+  layer inside. It counts only when the decoded text is itself flagged: a pasted token or an
+  image is left alone.
+- A plain link is not flagged. An image a page would fetch by itself, a link whose query is made
+  to receive data, and a link with a place left to fill are.
+
+Nobody edits the patterns by hand, and none was written for this port. A script reads them from
+the rules of the first version as they were compiled, and computes with those rules what each
+detector answers on the texts of their own tests, each also encoded the ways the rules decode.
+The gate must give the same answer on every one of the 2568 lines of
+`internal/screen/testdata/reference.tsv`: a line holds a text, its normal form and the answers.
+
+That file is not in this repository. It holds texts written to get past a screening, and the
+repository is public. Its SHA-256 is here, in `reference.sha256`. Whoever has the first version
+produces the file with the script below and puts it at that path: the tests then check it is
+the expected one and play it. Without it, the tests that need it are skipped and say so; the
+tests of the translation, of the normal form and of the decoding still run. Set
+`OCTROI_REQUIRE_VECTORS=1` to make a missing file a failure.
+A pattern the gate cannot play as written stops the start, and names the construct. One pattern looks behind and ahead, which Go does not do: it is played by code, and a
+change of it in the first version stops the load. The script is `scripts/ScreeningDump.java` in
+the repository of the first version; its header gives the command.
 
 ## Decoy documents
 
@@ -292,10 +331,15 @@ TEST_DATABASE_URL=postgres://octroi:octroi@localhost:5433/octroi \
 
 - The audit log line goes to the standard output. Sending it to a file or a collector is left to
   the platform.
-- At ingestion, the screening of a document covers hidden characters only. The first version
-  also looked for instructions written to the model, in four more families. That screening is
-  not written yet: it comes as its own module, shared with the screening of prompts. Until then
-  a document that carries such instructions in plain sight is stored.
+- The screening reads a document, not yet a question or an answer: those rules come with chat.
+- The screening looks for known wordings, in English and French. A wording it does not know is
+  not seen. It is one layer: the level, the readers and the tenant boundary do not depend on it.
+- A pattern that ignores case does so for every alphabet in the gate, for the Latin letters only
+  in the first version. No vector shows a difference.
+- The screening costs processor time in proportion to the document: measured on one dev machine,
+  0.75 s for 1 MiB of plain text, 7 s for 10 MiB, and up to 19 s for 10 MiB made of one wrapped
+  encoded run. It is linear, never worse, and bounded by `OCTROI_INGEST_MAX_BYTES`. Lower that
+  limit if uploads are small, since one account may send 60 a minute.
 - A document is plain text, markdown or JSON. No PDF, no office format.
 - Nothing reads the corpus yet: vector search comes with chat. The decoys are in place and
   cannot trip before that.
