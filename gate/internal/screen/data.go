@@ -10,6 +10,7 @@ package screen
 import (
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -144,6 +145,9 @@ func load(raw []byte) (*rules, error) {
 }
 
 // Java's \s, which Go's \s is not: Go leaves the vertical tab out.
+// errLooksAround is what the translation answers to a pattern that looks ahead or behind.
+var errLooksAround = errors.New("looking around and atomic groups are not translated")
+
 const javaSpace = `\t\n\x0B\f\r `
 
 // Java's dot stops at every line terminator, Go's at the line feed only.
@@ -155,14 +159,22 @@ func compile(p javaPattern) (*regexp.Regexp, error) {
 	if p.Pattern == "" {
 		return nil, fmt.Errorf("empty pattern")
 	}
-	if p.Flags&^2 != 0 {
-		return nil, fmt.Errorf("flags %d: only CASE_INSENSITIVE is translated", p.Flags)
+	// UNICODE_CASE widens what ignoring case means to every alphabet, which is what Go does.
+	const ignoreCase, unicodeCase = 2, 64
+	if p.Flags&^(ignoreCase|unicodeCase) != 0 {
+		return nil, fmt.Errorf("flags %d: only CASE_INSENSITIVE and UNICODE_CASE are translated", p.Flags)
+	}
+	src, flags := p.Pattern, p.Flags
+	for _, lead := range []string{"(?iu)", "(?ui)", "(?i)"} { // the same flags, written in the pattern
+		if strings.HasPrefix(src, lead) {
+			src, flags = src[len(lead):], flags|ignoreCase
+			break
+		}
 	}
 	var out strings.Builder
-	if p.Flags&2 != 0 {
+	if flags&ignoreCase != 0 {
 		out.WriteString("(?i)")
 	}
-	src := p.Pattern
 	inClass := false
 	quantified := false // the last thing written was a quantifier: a plus after it would be possessive
 	for i := 0; i < len(src); i++ {
@@ -235,7 +247,7 @@ func compile(p javaPattern) (*regexp.Regexp, error) {
 			rest := src[i+2:]
 			if strings.HasPrefix(rest, "=") || strings.HasPrefix(rest, "!") || strings.HasPrefix(rest, "<=") ||
 				strings.HasPrefix(rest, "<!") || strings.HasPrefix(rest, ">") {
-				return nil, fmt.Errorf("looking around and atomic groups are not translated")
+				return nil, errLooksAround
 			}
 			if !strings.HasPrefix(rest, ":") {
 				return nil, fmt.Errorf("only (?: groups are translated")

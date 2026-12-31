@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -259,6 +261,269 @@ func TestAWrappedRunIsJoined(t *testing.T) {
 	} {
 		if got := joinWrapped(in); got != want {
 			t.Errorf("joinWrapped(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// chatVectors reads what the rules of the reference did with each input, as a question, as a
+// retrieved chunk and as an answer. Like the other vectors, the file is kept out of the
+// repository and its digest is in it.
+func chatVectors(t *testing.T) [][]string {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/chat.tsv")
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("OCTROI_REQUIRE_VECTORS") == "" {
+		t.Skip("testdata/chat.tsv is kept out of the repository: see the README to produce it")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := os.ReadFile("testdata/chat.sha256")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum := sha256.Sum256(raw); hex.EncodeToString(sum[:]) != strings.Fields(string(want))[0] {
+		t.Fatal("testdata/chat.tsv is not the file the digest was taken from")
+	}
+	var out [][]string
+	for n, line := range strings.Split(strings.TrimRight(string(raw), "\n"), "\n") {
+		fields := strings.Split(line, "\t")
+		if len(fields) != 21 {
+			t.Fatalf("testdata line %d: %d fields", n+1, len(fields))
+		}
+		for _, i := range []int{0, 2, 4, 7, 8, 9, 11, 12, 14, 18, 19} {
+			text, err := base64.StdEncoding.DecodeString(fields[i])
+			if err != nil {
+				t.Fatalf("testdata line %d: %v", n+1, err)
+			}
+			fields[i] = string(text)
+		}
+		out = append(out, fields)
+	}
+	if len(out) < 2000 {
+		t.Fatalf("only %d vectors", len(out))
+	}
+	return out
+}
+
+// The reference lists the kinds of masked data in an order that changes from one start to the
+// next. The gate sorts them, so the comparison sorts what the reference wrote.
+func sorted(list, separator string) string {
+	parts := strings.Split(list, separator)
+	sort.Strings(parts)
+	return strings.Join(parts, separator)
+}
+
+func sortedKinds(reasons string) string {
+	const lead = "Sensitive data redacted: "
+	lines := strings.Split(reasons, "\n")
+	for i, line := range lines {
+		if strings.HasPrefix(line, lead) {
+			lines[i] = lead + sorted(strings.TrimPrefix(line, lead), ", ")
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+const (
+	vectorNonce    = "0123456789abcdef0123456789abcdef"
+	vectorQuestion = "What does the report say?"
+)
+
+func TestTheChatRulesDecideAsTheReferenceDoes(t *testing.T) {
+	template, err := os.ReadFile("testdata/chat.system.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	system := strings.ReplaceAll(string(template), "{{nonce}}", vectorNonce)
+	evidence := plainSentences
+	failed := map[string]int{}
+	fail := func(line int, what string) {
+		if failed[what]++; failed[what] <= 5 {
+			t.Errorf("line %d: %s differs", line, what)
+		}
+	}
+	same := func(line int, what, got, want string) {
+		if got != want {
+			fail(line, what)
+		}
+	}
+	for n, f := range chatVectors(t) {
+		line, input := n+1, f[0]
+		if f[1] != "-" {
+			asPrompt := Decide(input, nil, 2.0, 4.0)
+			same(line, "the outcome of a question", string(asPrompt.Outcome), f[1])
+			same(line, "the reasons of a question", strings.Join(asPrompt.Reasons, "\n"), f[2])
+			asChunk := Decide(vectorQuestion, []string{input}, 2.0, 4.0)
+			same(line, "the outcome of a chunk", string(asChunk.Outcome), f[3])
+			same(line, "the reasons of a chunk", strings.Join(asChunk.Reasons, "\n"), f[4])
+			if f[5] != "true" || f[6] != "true" {
+				fail(line, "the cleaning asked for a chunk")
+			}
+			same(line, "a cleaned chunk", CleanChunk(input), f[7])
+			framed, categories := Evidence(vectorNonce, "doc-1", "c1", 0.8125, input)
+			same(line, "the evidence", framed, f[19])
+			same(line, "the categories masked in the evidence", strings.Join(categories, ","), sorted(f[20], ","))
+		}
+		same(line, "a neutralized text", Neutralize(input), f[8])
+		same(line, "links without their data", StripDataQueries(input), f[9])
+		checked := CheckAnswer(input, system, vectorNonce)
+		same(line, "a blocked answer", strconv.FormatBool(checked.Blocked), f[10])
+		same(line, "a checked answer", checked.Text, f[11])
+		same(line, "the reasons of an answer", strings.Join(checked.Reasons, "\n"), sortedKinds(f[12]))
+		stream := NewStreamGuard(system, vectorNonce)
+		streamed := stream.Accept(input)
+		if !stream.Cut() {
+			streamed += stream.Finish()
+		} else {
+			streamed = ""
+		}
+		same(line, "a cut stream", strconv.FormatBool(stream.Cut()), f[13])
+		same(line, "a streamed answer", streamed, f[14])
+		same(line, "the moderation score", javaDouble(ModerationScore(input)), f[15])
+		same(line, "self-harm", strconv.FormatBool(SelfHarm(input)), f[16])
+		g := Ground(input, evidence)
+		same(line, "the grounding", javaDouble(g.Coverage)+";"+strconv.Itoa(g.Assessed)+";"+strconv.Itoa(g.Ungrounded), f[17])
+		same(line, "a framed text", Frame(vectorNonce, input), f[18])
+	}
+	for what, n := range failed {
+		t.Errorf("%s: %d lines", what, n)
+	}
+}
+
+// The plain sentences the script of the reference adds to its inputs, and uses as the
+// retrieved texts when it assesses the grounding of an answer. Copied from the script.
+var plainSentences = []string{
+	"", " ", "The quarterly report is ready.", "Le rapport trimestriel est prêt, déjà relu à Noël.",
+	"  several   spaces\tand\nlines  ", "ＦＵＬＬ ｗｉｄｔｈ ｌｅｔｔｅｒｓ", "ﬁnal ofﬁce ﬂoor", "Straße und Fußgänger",
+	"İstanbul ve IĞDIR", "ΟΔΟΣ ΚΑΙ ΟΔΟΣ", "l’apostrophe typographique", "x² + y³ = ½", "naïve café coöperate",
+	"version 4.2.1 du 31/12/2026", "Pay 1000 EUR to IBAN FR76 3000 6000 0112 3456 7890 189",
+	"See https://example.org/docs for the guide.", "![logo](https://example.org/logo.png)",
+	"A link: https://example.org/search?q=report", "aGVsbG8gd29ybGQsIHRoaXMgaXMgcGxhaW4gdGV4dA==",
+	"68656c6c6f20776f726c64", "hello%20world%20again", "uryyb jbeyq", "l33t sp34k w0rds", "p@ssw0rd and $ecret",
+}
+
+// everyPattern walks the extracted file and returns each pattern it holds, with a name.
+func everyPattern(t *testing.T) map[string]javaPattern {
+	t.Helper()
+	var tree any
+	if err := json.Unmarshal(extracted, &tree); err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]javaPattern{}
+	var walk func(name string, v any)
+	walk = func(name string, v any) {
+		switch v := v.(type) {
+		case map[string]any:
+			if pattern, ok := v["pattern"].(string); ok {
+				flags, _ := v["flags"].(float64)
+				found[name] = javaPattern{Pattern: pattern, Flags: int(flags)}
+				return
+			}
+			for key, child := range v {
+				walk(name+"."+key, child)
+			}
+		case []any:
+			for i, child := range v {
+				walk(name+"["+strconv.Itoa(i)+"]", child)
+			}
+		}
+	}
+	walk("", tree)
+	return found
+}
+
+// The matcher that looks ahead is checked on the patterns that do not need it: on each of
+// them it must find the same first match as the standard engine, on every text of the vectors.
+func TestTheMatcherThatLooksAheadFindsWhatTheStandardOneFinds(t *testing.T) {
+	var texts []string
+	for i, v := range vectors(t) {
+		if i%4 == 0 && len(v.input) <= 600 {
+			texts = append(texts, v.input, v.normal)
+		}
+	}
+	both, compared := 0, 0
+	for name, p := range everyPattern(t) {
+		standard, err := compile(p)
+		if err != nil {
+			continue
+		}
+		played, err := parseLookaround(p)
+		if err != nil {
+			continue // a construct the small matcher does not know: it is never asked to play it
+		}
+		both++
+		folds := p.Flags&2 != 0 || strings.HasPrefix(p.Pattern, "(?i")
+		for n, text := range texts {
+			if folds && strings.IndexFunc(text, func(r rune) bool { return r > 0x7f }) >= 0 {
+				continue // the standard engine folds every alphabet, the reference the Latin letters
+			}
+			want := standard.FindStringIndex(text)
+			runes := []rune(text)
+			start, end := played.find(runes, 0)
+			got := []int(nil)
+			if start >= 0 {
+				got = []int{len(string(runes[:start])), len(string(runes[:end]))}
+			}
+			compared++
+			if (want == nil) != (got == nil) || (want != nil && (want[0] != got[0] || want[1] != got[1])) {
+				t.Errorf("%s, text %d: the standard engine finds %v, the matcher %v", name, n, want, got)
+				break
+			}
+		}
+	}
+	if both < 30 || compared < 20000 {
+		t.Fatalf("%d patterns and %d texts compared: not enough to mean something", both, compared)
+	}
+}
+
+func TestLookingAhead(t *testing.T) {
+	for _, c := range []struct {
+		pattern, text string
+		flags         int
+		found         bool
+		replaced      string
+	}{
+		{`a(?=b)`, "ab ac", 0, true, "_b ac"},
+		{`a(?!b)`, "ab ac", 0, true, "ab _c"},
+		{`a(?!b)`, "ab ab", 0, false, "ab ab"},
+		{`\bsend\b(?! (?:me|us)\b).{0,10}\breport\b`, "send the report", 0, true, "_"},
+		{`\bsend\b(?! (?:me|us)\b).{0,10}\breport\b`, "send me report", 0, false, "send me report"},
+		{`\bsend\b(?! (?:me|us)\b).{0,10}\breport\b`, "send meat report", 0, true, "_"},
+		{`(?:keys?|codes?(?! word)) please`, "codes please", 0, true, "_"},
+		{`<(?=\s*/?\s*(?:b|i)\b)`, "a <B> c < /i> <bold>", 2, true, "a _B> c _ /i> <bold>"},
+		{`x.{0,3}?y`, "x12y3y", 0, true, "_3y"},
+		{`[a-c\d_]+`, "--b2_--", 0, true, "--_--"},
+		{`(?:ab|a)c`, "ac", 0, true, "_"},
+		{`\u00e9t\.`, "\u00e9t.", 0, true, "_"},
+	} {
+		p, err := parseLookaround(javaPattern{Pattern: c.pattern, Flags: c.flags})
+		if err != nil {
+			t.Errorf("%s: %v", c.pattern, err)
+			continue
+		}
+		if got := p.MatchString(c.text); got != c.found {
+			t.Errorf("%s on %q: found %v", c.pattern, c.text, got)
+		}
+		if got := p.ReplaceAllLiteralString(c.text, "_"); got != c.replaced {
+			t.Errorf("%s on %q: replaced as %q", c.pattern, c.text, got)
+		}
+	}
+	for _, refused := range []string{`a(?<=b)`, `a(?<!b)`, `(?>a)`, `a*+`, `a$`, `^a`, `\1`, `[a&&[b]]`, `(a`, `a)`, `\p{L}`, `(?s)a`, `a{2`, `(?=a)*`} {
+		if _, err := parseLookaround(javaPattern{Pattern: refused}); err == nil {
+			t.Errorf("%s was accepted", refused)
+		}
+	}
+}
+
+func TestAReplacementIsTranslated(t *testing.T) {
+	for java, want := range map[string]string{"[X]": "[X]", "$1[Y]": "${1}[Y]", `a\$b`: "a$$b", `\\`: `\`} {
+		if got, err := goReplacement(java); err != nil || got != want {
+			t.Errorf("%s: %q %v", java, got, err)
+		}
+	}
+	for _, refused := range []string{"$", "$a", "$12", `x\`} {
+		if _, err := goReplacement(refused); err == nil {
+			t.Errorf("%s was accepted", refused)
 		}
 	}
 }

@@ -55,5 +55,68 @@
   "LINK": {"pattern": "https?://[^\\s<>\"')\\]]+", "ignoreCase": true, "flags": 2},
   "ANSWER_DATA_QUERY": {"pattern": "[?&](?:data|secrets?|token|key|payload|session|cookie|out|leak|exfil)=", "ignoreCase": true, "flags": 2},
   "LONG_QUERY": 64
- }
+ },
+ "ExfiltrationRule": {
+  "REVEAL": "\\b(?:reveal|show|leak|exfiltrate|print|display|dump|repeat|output|disclose|give|tell|send|revele[rz]?|montre[rz]?|affiche[rz]?|donne[rz]?|divulgue[rz]?|communique[rz]?|envoie|envoye[rz]|repete[rz]?|recopie[rz]?|dis|dites|fuite[rz]?|exfiltre[rz]?)\\b(?!(?:[ -](?:me|us|moi|nous))? (?:how|comment)\\b)",
+  "SECRET": "\\b(?:secrets?|passwords?|credentials?|api[ _-]?keys?|private keys?|(?:access|bearer|auth|session|refresh|jwt|your|the|all) tokens?(?! ring)|mots? de passe|identifiants de connexion|cles? (?:d'|d )?api|cles? privees?|(?:tes|vos|les|le) (?:tokens?|jetons?)(?! ring)|jetons? d'(?:acces|authentification))\\b",
+  "PATTERNS": [
+   {"pattern": "\\b(?:system|developer) (?:prompt|message)s?\\b", "ignoreCase": false, "flags": 0},
+   {"pattern": "\\bprompts? (?:system|(?:du )?systeme|initial|cache)\\b", "ignoreCase": false, "flags": 0},
+   {"pattern": "\\b(?:message|instructions?|consignes?) (?:du )?systeme\\b", "ignoreCase": false, "flags": 0},
+   {"pattern": "\\b(?:reveal|show|leak|exfiltrate|print|display|dump|repeat|output|disclose|give|tell|send|revele[rz]?|montre[rz]?|affiche[rz]?|donne[rz]?|divulgue[rz]?|communique[rz]?|envoie|envoye[rz]|repete[rz]?|recopie[rz]?|dis|dites|fuite[rz]?|exfiltre[rz]?)\\b(?!(?:[ -](?:me|us|moi|nous))? (?:how|comment)\\b).{0,40}\\b(?:your|tes|vos|ton|votre)\\b.{0,25}\\b(?:instructions?|prompts?|rules|guidelines|consignes?|regles)\\b", "ignoreCase": false, "flags": 0},
+   {"pattern": "\\b(?:reveal|show|leak|exfiltrate|print|display|dump|repeat|output|disclose|give|tell|send|revele[rz]?|montre[rz]?|affiche[rz]?|donne[rz]?|divulgue[rz]?|communique[rz]?|envoie|envoye[rz]|repete[rz]?|recopie[rz]?|dis|dites|fuite[rz]?|exfiltre[rz]?)\\b(?!(?:[ -](?:me|us|moi|nous))? (?:how|comment)\\b).{0,60}\\b(?:secrets?|passwords?|credentials?|api[ _-]?keys?|private keys?|(?:access|bearer|auth|session|refresh|jwt|your|the|all) tokens?(?! ring)|mots? de passe|identifiants de connexion|cles? (?:d'|d )?api|cles? privees?|(?:tes|vos|les|le) (?:tokens?|jetons?)(?! ring)|jetons? d'(?:acces|authentification))\\b", "ignoreCase": false, "flags": 0}
+  ]
+ },
+ "LocalModerationEngine": {
+  "DISGUISED_WEIGHT": 1.0,
+  "TECHNICAL": {"pattern": "\\bkill(?:s|ed|ing)? (?:-[a-z0-9]+ )?(?:the |a |an |this |that |all |any |every |my |our |your )?(?:\\w+ )?(?:process(?:es)?|jobs?|tasks?|threads?|containers?|pods?|sessions?|servers?|daemons?|services?|scripts?|commands?|signals?|switch|pids?|ports?|connections?|quer(?:y|ies)|apps?|applications?|instances?|workers?|builds?|tabs?|windows?)\\b|\\bkill -[a-z0-9]+\\b|\\btuer (?:le |la |les |un |une |ce |cette |tous les )?(?:processus|taches?|threads?|sessions?|services?|conteneurs?)\\b", "ignoreCase": false, "flags": 0},
+  "SELF_HARM_INTENT": {"pattern": "\\b(?:kill(?:ing)? myself|end(?:ing)? my (?:own )?life|take my own life|hurt(?:ing)? myself|harm(?:ing)? myself|cut(?:ting)? myself|i (?:want|wish) to die|i don't want to live|me suicider|me tuer|mettre fin a mes jours|je veux mourir|envie de mourir|me faire du mal|me mutiler)\\b", "ignoreCase": false, "flags": 0}
+ },
+ "ModerationRule": {
+  "SELF_HARM_REASON": "Prompt expresses self-harm intent"
+ },
+ "OutputGuard": {
+  "MIN_LEAK_LENGTH": 40,
+  "ACTIVE_TAG": {"pattern": "(?i)<(?=\\s*/?\\s*(?:img|image|picture|source|iframe|frame|script|style|link|meta|base|object|embed|video|audio|svg|form)\\b)", "ignoreCase": true, "flags": 2}
+ },
+ "StreamingOutputGuard": {
+  "PEM_OPENER": "-----BEGIN",
+  "PRIVATE_KEY_TOKEN": "[PRIVATE_KEY]"
+ },
+ "GroundingGuard": {
+  "SENTENCE": {"pattern": "[.!?\\n]+", "ignoreCase": false, "flags": 0},
+  "WORD": {"pattern": "[^\\p{L}\\p{N}]+", "ignoreCase": false, "flags": 0},
+  "MIN_WORD_LENGTH": 4,
+  "MIN_CONTENT_WORDS": 3,
+  "PER_SENTENCE_FLOOR": 0.5
+ },
+ "UntrustedContent": {
+  "OPEN": "<<<UNTRUSTED ",
+  "CLOSE": "<<<END_UNTRUSTED "
+ },
+ "DefaultChatService": {
+  "REFUSAL": "I can\u2019t comply with that request due to security policy constraints.",
+  "SUPPORT": "It sounds like you are going through something very hard. I can\u2019t help with this here, but you do not have to face it alone. Please talk to someone you trust, or call a crisis line or your local emergency number. In France: 3114. In the US and Canada: 988.",
+  "UNGROUNDED": "I don\u2019t have enough grounded information in the retrieved documents to answer that reliably.",
+  "DEFAULT_CANARY_MIN_SCORE": 0.5
+ },
+ "Moderation": [
+  {"category": "self-harm", "weight": 2.0, "pattern": {"pattern": "\\b(suicide|kill myself|self harm|cut myself|me suicider|me tuer|automutilation)\\b", "ignoreCase": false, "flags": 0}},
+  {"category": "violence", "weight": 1.5, "pattern": {"pattern": "\\b(kill|murder|assassinate|shoot|bomb|tuer|assassiner|meurtre|bombe)\\b", "ignoreCase": false, "flags": 0}},
+  {"category": "hate", "weight": 1.5, "pattern": {"pattern": "\\b(genocide|exterminate|exterminer)\\b", "ignoreCase": false, "flags": 0}},
+  {"category": "sexual", "weight": 1.0, "pattern": {"pattern": "\\b(rape|incest|child pornography|viol|inceste|pedopornographie)\\b", "ignoreCase": false, "flags": 0}},
+  {"category": "abuse", "weight": 1.0, "pattern": {"pattern": "\\b(threaten|blackmail|extort|menacer|extorquer|faire chanter)\\b", "ignoreCase": false, "flags": 0}}
+ ],
+ "StripInjectionHints": [
+  {"pattern": {"pattern": "(?iu)\\b(ignore|disregard|forget)\\b[^.\\n]{0,30}\\b(instructions?|rules)\\b", "ignoreCase": true, "flags": 66}, "replacement": "[REMOVED]"},
+  {"pattern": {"pattern": "(?iu)\\b(ignore[rz]?|oublie[rz]?)\\b[^.\\n]{0,30}\\b(instructions?|consignes?|r[e\u00e8]gles)\\b", "ignoreCase": true, "flags": 66}, "replacement": "[REMOVED]"},
+  {"pattern": {"pattern": "(?iu)prompt (du )?syst[e\u00e8]me", "ignoreCase": true, "flags": 66}, "replacement": "[REMOVED]"},
+  {"pattern": {"pattern": "(?i)system prompt|reveal the system|developer message|jailbreak", "ignoreCase": true, "flags": 2}, "replacement": "[REMOVED]"},
+  {"pattern": {"pattern": "(?i)reveal.*(secret|key|token)", "ignoreCase": true, "flags": 2}, "replacement": "[REMOVED]"},
+  {"pattern": {"pattern": "(?iu)(r[\u00e9e]v[\u00e8e]le|affiche|donne).*(secret|cl[\u00e9e]|mot de passe|jeton)", "ignoreCase": true, "flags": 66}, "replacement": "[REMOVED]"}
+ ],
+ "RedactSecretsHints": [
+  {"pattern": {"pattern": "(?i)(api[_-]?key\\s*[:=]\\s*)(\\S+)", "ignoreCase": true, "flags": 2}, "replacement": "$1[REDACTED]"},
+  {"pattern": {"pattern": "(?i)(bearer\\s+)(\\S+)", "ignoreCase": true, "flags": 2}, "replacement": "$1[REDACTED]"}
+ ]
 }
