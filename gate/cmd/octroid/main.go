@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"syscall"
 	"time"
 
@@ -16,9 +17,11 @@ import (
 
 	"github.com/HamzaAtig/Octroi/gate/internal/audit"
 	"github.com/HamzaAtig/Octroi/gate/internal/auth"
+	"github.com/HamzaAtig/Octroi/gate/internal/canary"
 	"github.com/HamzaAtig/Octroi/gate/internal/config"
 	"github.com/HamzaAtig/Octroi/gate/internal/httpapi"
 	"github.com/HamzaAtig/Octroi/gate/internal/limit"
+	"github.com/HamzaAtig/Octroi/gate/internal/metrics"
 	"github.com/HamzaAtig/Octroi/gate/internal/sentinel"
 	"github.com/HamzaAtig/Octroi/gate/internal/server"
 	"github.com/HamzaAtig/Octroi/gate/internal/store"
@@ -72,7 +75,8 @@ func run() error {
 	audits := store.New(pool)
 	tenants := store.NewTenant(pool)
 	settings := threat.Defaults()
-	monitor := threat.NewMonitor(settings, threat.NewFallback(store.NewThreat(pool), settings.MaxCallers), cfg.StateCache, nil)
+	scores := threat.NewFallback(store.NewThreat(pool), settings.MaxCallers)
+	monitor := threat.NewMonitor(settings, scores, cfg.StateCache, nil)
 	filter := &sentinel.Filter{
 		Mode:        mode,
 		Monitor:     monitor,
@@ -100,8 +104,12 @@ func run() error {
 			return overrides, nil
 		}, cfg.StateCache, nil)
 	quotaUpdate := httpapi.NewTenantQuotaUpdate(tenants, quotaDefaults)
+	usage := limit.NewFallback(store.NewUsage(pool), limit.MaxTracked)
+	// The decoy documents are written with the corpus, which this service does not hold yet. The
+	// registry is read already, so the count of decoys in place is published.
+	canaries := canary.NewRegistry(store.NewCanaries(pool), cfg.StateCache, nil)
 
-	handler := server.New(server.Deps{
+	deps := server.Deps{
 		Verify: verify,
 		Filter: filter,
 		Ready:  pool.Ping,
@@ -121,9 +129,14 @@ func run() error {
 		Limits: server.Limits{
 			PerAddress: limit.NewRate(cfg.RateLimitAddressPerMinute, limit.MaxTracked, nil),
 			PerAccount: limit.NewRate(cfg.RateLimitPerMinute, limit.MaxTracked, nil),
-			Quota:      &limit.Limiter{Quotas: quotas, Usage: limit.NewFallback(store.NewUsage(pool), limit.MaxTracked)},
+			Quota:      &limit.Limiter{Quotas: quotas, Usage: usage},
 		},
-	})
+	}
+	registry := metrics.New()
+	server.Instrument(registry, &deps)
+	publish(registry, canaries, pool, map[string]func() int64{
+		"scores": scores.Failures, "usage": usage.Failures, "quota": quotas.Failures, "canaries": canaries.Failures})
+	handler := server.New(deps)
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
@@ -151,6 +164,39 @@ func run() error {
 	shutdown, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdown)
+}
+
+// publish registers what the process knows outside the request chain: the decoys in place, the
+// database outages it went through, its pool and its memory.
+func publish(registry *metrics.Registry, canaries *canary.Registry, pool *pgxpool.Pool, outages map[string]func() int64) {
+	registry.Gauge("octroi_canaries", "Decoy documents registered, across tenants", func(ctx context.Context) (float64, error) {
+		n, err := canaries.Count(ctx)
+		return float64(n), err
+	})
+	// Zero in normal operation. Each part goes on without the database, in a weaker way: scores
+	// and usage counted by this instance alone, quota and canaries served from an expired copy.
+	registry.Counts("octroi_state_outages_total", "Calls the database refused while the service went on, by part", "part",
+		func() map[string]int64 {
+			counts := make(map[string]int64, len(outages))
+			for part, failures := range outages {
+				counts[part] = failures()
+			}
+			return counts
+		})
+	registry.Gauge("octroi_database_connections_in_use", "Database connections held by a request", func(context.Context) (float64, error) {
+		return float64(pool.Stat().AcquiredConns()), nil
+	})
+	registry.Gauge("octroi_database_connections_max", "Size of the database connection pool", func(context.Context) (float64, error) {
+		return float64(pool.Stat().MaxConns()), nil
+	})
+	registry.Gauge("octroi_goroutines", "Goroutines running", func(context.Context) (float64, error) {
+		return float64(runtime.NumGoroutine()), nil
+	})
+	registry.Gauge("octroi_memory_heap_bytes", "Bytes of heap in use", func(context.Context) (float64, error) {
+		var m runtime.MemStats
+		runtime.ReadMemStats(&m)
+		return float64(m.HeapAlloc), nil
+	})
 }
 
 // maintain removes expired rows once at start, then once an hour.

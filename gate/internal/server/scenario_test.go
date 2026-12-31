@@ -16,6 +16,7 @@ import (
 	"github.com/HamzaAtig/Octroi/gate/internal/auth"
 	"github.com/HamzaAtig/Octroi/gate/internal/httpapi"
 	"github.com/HamzaAtig/Octroi/gate/internal/limit"
+	"github.com/HamzaAtig/Octroi/gate/internal/metrics"
 	"github.com/HamzaAtig/Octroi/gate/internal/sentinel"
 	"github.com/HamzaAtig/Octroi/gate/internal/store"
 	"github.com/HamzaAtig/Octroi/gate/internal/testissuer"
@@ -164,7 +165,7 @@ func newLimitedWorld(t *testing.T, mode sentinel.Mode, c caps, proxies ...string
 		quotaDefaults = httpapi.QuotaDefaults{RequestsPerMinute: c.quota.RequestsPerMinute, TokensPerMinute: c.quota.TokensPerMinute}
 	}
 	quotaUpdate := httpapi.NewTenantQuotaUpdate(w.tenants, quotaDefaults)
-	w.handler = New(Deps{Verify: verify, Filter: filter, Limits: limits, Routes: Routes{
+	deps := Deps{Verify: verify, Filter: filter, Limits: limits, Routes: Routes{
 		Audit:           httpapi.NewAudit(noAudit{}),
 		TenantPolicy:    httpapi.NewTenantPolicy(w.tenants, httpapi.PolicyDefaults{ModerationWarn: 2, ModerationBlock: 4, RejectPoisoned: true}),
 		TenantPolicySet: httpapi.NewTenantPolicyUpdate(w.tenants, httpapi.PolicyDefaults{ModerationWarn: 2, ModerationBlock: 4, RejectPoisoned: true}),
@@ -175,8 +176,27 @@ func newLimitedWorld(t *testing.T, mode sentinel.Mode, c caps, proxies ...string
 		}),
 		Sentinel:        httpapi.NewSentinel(monitor),
 		SentinelRelease: httpapi.NewSentinelRelease(monitor),
-	}})
+	}}
+	Instrument(metrics.New(), &deps)
+	w.handler = New(deps)
 	return w
+}
+
+// metric reads one line of the metrics, as an operator's dashboard would. Missing reads as -1.
+func (w *world) metric(token, line string) float64 {
+	w.t.Helper()
+	a := w.do(call{from: office, path: "/actuator/prometheus", token: token})
+	w.expect(a, 200, "reading the metrics")
+	for _, l := range strings.Split(a.body, "\n") {
+		if value, found := strings.CutPrefix(l, line+" "); found {
+			v, err := strconv.ParseFloat(value, 64)
+			if err != nil {
+				w.t.Fatalf("metric %s is not a number: %q", line, value)
+			}
+			return v
+		}
+	}
+	return -1
 }
 
 // token signs a token for a person of a tenant.
@@ -712,5 +732,105 @@ func TestQuarantineComesBeforeTheLimits(t *testing.T) {
 	w.expect(a, 429, "an address over its rate")
 	if a.body != rateRefused || a.header.Get("Retry-After") != "" {
 		t.Fatalf("the rate refusal differs from what is expected: %s %v", a.body, a.header)
+	}
+}
+
+// An operator reads on the metrics what happened to the service: a forger was quarantined, an
+// account was slowed. The counts are the ones of the story, and nothing names a caller.
+func TestMetricsTellWhatHappened(t *testing.T) {
+	w := newLimitedWorld(t, sentinel.Enforce, caps{perAccount: 2})
+	oscar := w.token("oscar", "tenant-a", "OPS")
+	alice := w.token("alice", "tenant-a")
+	forged := w.issuer.ForgedToken(t, w.issuer.Claims("oscar", "tenant-a", "OPS"))
+
+	if got := w.metric(oscar, "octroi_sentinel_quarantined"); got != 0 {
+		t.Fatalf("quarantined before anything happened: %v", got)
+	}
+	// The label of a counter appears with its first count: nothing has been scored yet.
+	if got := w.metric(oscar, `octroi_sentinel_signals_total{signal="FORGED_TOKEN"}`); got != -1 {
+		t.Fatalf("a signal counted before anything happened: %v", got)
+	}
+
+	w.expect(w.do(call{from: attacker, path: "/actuator/audit", token: forged}), 401, "first forgery")
+	w.expect(w.do(call{from: attacker, path: "/actuator/audit", token: forged}), 401, "second forgery")
+	w.expect(w.do(call{from: attacker, path: "/actuator/audit"}), 429, "the forger, quarantined")
+	for i, want := range []int{404, 404, 429} {
+		w.expect(w.do(call{from: other, path: "/api/v1/chat", token: alice}), want, "call "+strconv.Itoa(i+1)+" of the busy account")
+	}
+
+	for line, want := range map[string]float64{
+		`octroi_sentinel_signals_total{signal="FORGED_TOKEN"}`: 2,
+		"octroi_sentinel_suspects":                             1,
+		"octroi_sentinel_quarantined":                          1,
+		`octroi_limit_refusals_total{limit="account"}`:         1,
+		`octroi_limit_refusals_total{limit="address"}`:         -1,
+		`octroi_http_responses_total{status="401"}`:            2,
+		// One from the quarantine, one from the limit.
+		`octroi_http_responses_total{status="429"}`: 2,
+		`octroi_http_responses_total{status="404"}`: 2,
+	} {
+		if got := w.metric(oscar, line); got != want {
+			t.Errorf("%s: got %v, want %v", line, got, want)
+		}
+	}
+
+	a := w.do(call{from: office, path: "/actuator/prometheus", token: oscar})
+	if got := a.header.Get("Content-Type"); got != metrics.ContentType {
+		t.Fatalf("content type: %q", got)
+	}
+	if a.header.Get("X-Content-Type-Options") != "nosniff" || a.header.Get("Cache-Control") == "" {
+		t.Fatalf("the metrics are served without the application headers: %v", a.header)
+	}
+	// Reading the metrics counts as answers too: ten reads before this one, which is counted
+	// once it is sent.
+	if !strings.Contains(a.body, `octroi_http_responses_total{status="200"} 10`+"\n") {
+		t.Fatalf("the reads of the metrics are not counted:\n%s", a.body)
+	}
+	for _, private := range []string{attacker, other, office, "oscar", "alice", "tenant-a"} {
+		if strings.Contains(a.body, private) {
+			t.Fatalf("the metrics name %q:\n%s", private, a.body)
+		}
+	}
+
+	// The quarantine ends: the gauge follows the state, it is not a count of what happened.
+	*w.clock = w.clock.Add(16 * time.Minute)
+	if got := w.metric(oscar, "octroi_sentinel_quarantined"); got != 0 {
+		t.Fatalf("still quarantined after the delay: %v", got)
+	}
+}
+
+// The metrics say how the service is attacked and how it holds. They are for operators.
+func TestMetricsAreForOperators(t *testing.T) {
+	w := newLimitedWorld(t, sentinel.Enforce, caps{perAddress: 1, perAccount: 1})
+	oscar := w.token("oscar", "tenant-a", "OPS")
+	uma := w.token("uma", "tenant-a")
+
+	a := w.do(call{from: other, path: "/actuator/prometheus"})
+	w.expect(a, 401, "no token")
+	if strings.Contains(a.body, "octroi_") {
+		t.Fatalf("metrics served without a token: %s", a.body)
+	}
+	a = w.do(call{from: other, path: "/actuator/prometheus", token: uma})
+	w.expect(a, 403, "a token without the operator role")
+	if strings.Contains(a.body, "octroi_") {
+		t.Fatalf("metrics served to a plain user: %s", a.body)
+	}
+	w.expect(w.do(call{from: office, method: "POST", path: "/actuator/prometheus", token: oscar}), 405, "a write on the metrics")
+	// A scraper reads every few seconds: the limits of the API do not apply to it.
+	for i := 0; i < 5; i++ {
+		w.expect(w.do(call{from: office, path: "/actuator/prometheus", token: oscar}), 200, "a scrape")
+	}
+}
+
+// A panic in a route is answered with 500, and counted like any other answer.
+func TestAPanicIsCounted(t *testing.T) {
+	var seen []int
+	h := counted(func(status int) { seen = append(seen, status) },
+		recovered(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic("boom") })))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/x", nil))
+	silent := counted(func(status int) { seen = append(seen, status) }, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	silent.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/x", nil))
+	if len(seen) != 2 || seen[0] != 500 || seen[1] != 200 {
+		t.Fatalf("statuses counted: %v", seen)
 	}
 }

@@ -18,16 +18,34 @@ func OnAPI(r *http.Request) bool {
 	return strings.HasPrefix(p, "/api/v1/") || (p == "/api/v1" && strings.HasSuffix(r.URL.Path, "/"))
 }
 
+// The names a refusal is reported under.
+const (
+	ByAddress      = "address"
+	ByAccount      = "account"
+	TenantRequests = "tenant_requests"
+	TenantTokens   = "tenant_tokens"
+)
+
+// Refused is told each refusal, by the name of the limit that was met, for a metric. May be nil.
+type Refused func(limit string)
+
+func (f Refused) tell(limit string) {
+	if f != nil {
+		f(limit)
+	}
+}
+
 // PerKey refuses with 429 a caller that used its requests for the minute. key names the caller;
 // a request it does not name passes. It is used twice: by address before the token is read, then
-// by account once the token is verified.
-func PerKey(rate *Rate, key func(*http.Request) (string, bool), next http.Handler) http.Handler {
+// by account once the token is verified. name is the one the refusals are reported under.
+func PerKey(rate *Rate, name string, key func(*http.Request) (string, bool), refused Refused, next http.Handler) http.Handler {
 	if rate == nil {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if OnAPI(r) {
 			if k, ok := key(r); ok && !rate.Allow(k) {
+				refused.tell(name)
 				refuse(w, "rate_limit_exceeded")
 				return
 			}
@@ -40,7 +58,7 @@ func PerKey(rate *Rate, key func(*http.Request) (string, bool), next http.Handle
 // tenant is known. A request with no verified tenant passes: the access rules decide, not the
 // quota. failed answers when the quota could not be read at all.
 func PerTenant(limiter *Limiter, tenant func(*http.Request) (string, bool), failed func(http.ResponseWriter, *http.Request, error),
-	next http.Handler) http.Handler {
+	refused Refused, next http.Handler) http.Handler {
 	if limiter == nil {
 		return next
 	}
@@ -55,8 +73,10 @@ func PerTenant(limiter *Limiter, tenant func(*http.Request) (string, bool), fail
 		case err != nil:
 			failed(w, r, err)
 		case outcome == RateExceeded:
+			refused.tell(TenantRequests)
 			refuse(w, "tenant_rate_limit_exceeded")
 		case outcome == BudgetExceeded:
+			refused.tell(TenantTokens)
 			refuse(w, "tenant_token_budget_exceeded")
 		default:
 			next.ServeHTTP(w, r)

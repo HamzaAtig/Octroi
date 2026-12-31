@@ -6,6 +6,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/HamzaAtig/Octroi/gate/internal/snapshot"
 )
 
 // Outcome is what a quota check says.
@@ -98,79 +100,38 @@ func (f *Fallback) TryConsume(ctx context.Context, tenant string, minute, tokens
 	return f.local.TryConsume(ctx, tenant, minute, tokens, maxRequests, maxTokens)
 }
 
-// Quotas gives the quota a tenant runs on: its override, or the defaults.
-//
-// The quota is read on every request. Without a copy, each request would cost one query. With it,
-// a change made on another instance is seen here after the delay at most; the instance that makes
-// the change drops its own copy at once. When the database does not answer, the last copy keeps
-// being served: an expired copy is better than a failed request, and safer than the defaults,
-// since a tenant that was cut off stays cut off.
+// Quotas gives the quota a tenant runs on: its override, or the defaults. The overrides are read
+// through a short copy (package snapshot): a quota is asked for on every request.
 type Quotas struct {
-	defaults TenantQuota
-	load     func(ctx context.Context) (map[string]TenantQuota, error)
-	keep     time.Duration
-	now      func() time.Time
-
-	mu       sync.Mutex
-	copy     map[string]TenantQuota
-	loadedAt time.Time
-	failures atomic.Int64
+	defaults  TenantQuota
+	overrides *snapshot.Snapshot[map[string]TenantQuota]
 }
 
 // NewQuotas builds the reader. load returns every override. keep is how long a copy is reused;
 // zero reads the database on every request. now nil means time.Now.
 func NewQuotas(defaults TenantQuota, load func(ctx context.Context) (map[string]TenantQuota, error), keep time.Duration,
 	now func() time.Time) *Quotas {
-	if keep < 0 {
-		keep = 0
-	}
-	if now == nil {
-		now = time.Now
-	}
-	return &Quotas{defaults: defaults, load: load, keep: keep, now: now}
+	return &Quotas{defaults: defaults, overrides: snapshot.New(load, keep, now, "the tenant quota is")}
 }
 
 // Effective returns the quota of the tenant. It fails only when the database does not answer and
 // no copy was ever read.
 func (q *Quotas) Effective(ctx context.Context, tenant string) (TenantQuota, error) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	now := q.now()
-	if q.copy == nil || !now.Before(q.loadedAt.Add(q.keep)) {
-		fresh, err := q.load(ctx)
-		switch {
-		case err == nil:
-			if fresh == nil {
-				fresh = map[string]TenantQuota{}
-			}
-			q.copy, q.loadedAt = fresh, now
-		case q.copy == nil:
-			return TenantQuota{}, err
-		default:
-			// The next read waits for the delay again: during an outage, requests do not queue
-			// behind a database that does not answer.
-			q.loadedAt = now
-			if n := q.failures.Add(1); n == 1 || n%100 == 0 {
-				slog.Error("runtime state: the tenant quota is served from an expired copy, the database did not answer",
-					"times", n, "error", err.Error())
-			}
-		}
+	overrides, err := q.overrides.Get(ctx)
+	if err != nil {
+		return TenantQuota{}, err
 	}
-	if override, ok := q.copy[tenant]; ok {
+	if override, ok := overrides[tenant]; ok {
 		return override, nil
 	}
 	return q.defaults, nil
 }
 
 // Drop forgets the copy: the next request reads the database. Called after a change made here.
-func (q *Quotas) Drop() {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	q.copy = nil
-}
+func (q *Quotas) Drop() { q.overrides.Drop() }
 
 // Failures counts the reads the database refused while a copy was served.
-func (q *Quotas) Failures() int64 { return q.failures.Load() }
+func (q *Quotas) Failures() int64 { return q.overrides.Failures() }
 
 // Limiter applies the quota of a tenant over a fixed one-minute window: a number of requests and
 // an approximate number of tokens. It reads the limits on every check, so a quota changed while

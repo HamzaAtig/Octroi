@@ -223,9 +223,16 @@ func TestQuotasServeTheOverrideOrTheDefaults(t *testing.T) {
 	}
 }
 
+// told records the refusals the middlewares report.
+type refusals struct{ names []string }
+
+func (r *refusals) tell(name string) { r.names = append(r.names, name) }
+
+var told = &refusals{}
+
 func limited(next http.Handler, l *Limiter, tenant string) http.Handler {
 	return PerTenant(l, func(*http.Request) (string, bool) { return tenant, tenant != "" },
-		func(w http.ResponseWriter, _ *http.Request, _ error) { w.WriteHeader(500) }, next)
+		func(w http.ResponseWriter, _ *http.Request, _ error) { w.WriteHeader(500) }, told.tell, next)
 }
 
 func get(h http.Handler, method, path string, body string) *httptest.ResponseRecorder {
@@ -237,7 +244,8 @@ func get(h http.Handler, method, path string, body string) *httptest.ResponseRec
 var passes = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })
 
 func TestOnlyTheAPIIsLimited(t *testing.T) {
-	h := PerKey(NewRate(1, 10, nil), func(*http.Request) (string, bool) { return "k", true }, passes)
+	seen := &refusals{}
+	h := PerKey(NewRate(1, 10, nil), ByAccount, func(*http.Request) (string, bool) { return "k", true }, seen.tell, passes)
 	if get(h, "GET", "/api/v1/chat", "").Code != 204 {
 		t.Fatal("the first call was refused")
 	}
@@ -257,8 +265,12 @@ func TestOnlyTheAPIIsLimited(t *testing.T) {
 			t.Errorf("%s was limited", path)
 		}
 	}
-	// A request the key function does not name passes.
-	anonymous := PerKey(NewRate(1, 10, nil), func(*http.Request) (string, bool) { return "", false }, passes)
+	// Each refusal is reported under the name of its limit, and nothing else is.
+	if len(seen.names) != 4 || seen.names[0] != ByAccount {
+		t.Fatalf("refusals reported: %v", seen.names)
+	}
+	// A request the key function does not name passes. No observer is fine too.
+	anonymous := PerKey(NewRate(1, 10, nil), ByAddress, func(*http.Request) (string, bool) { return "", false }, nil, passes)
 	for i := 0; i < 3; i++ {
 		if get(anonymous, "GET", "/api/v1/chat", "").Code != 204 {
 			t.Fatal("a request with no key was limited")
@@ -271,6 +283,7 @@ func TestTenantQuotaOnTheCalls(t *testing.T) {
 	quotas := NewQuotas(TenantQuota{RequestsPerMinute: 3, TokensPerMinute: 1000},
 		func(context.Context) (map[string]TenantQuota, error) { return nil, nil }, 0, c.now)
 	l := &Limiter{Quotas: quotas, Usage: NewMemory(10), Now: c.now}
+	told.names = nil
 	h := limited(passes, l, "tenant-a")
 
 	// 2400 bytes count for 600 tokens: the second such request passes the budget of 1000.
@@ -298,6 +311,9 @@ func TestTenantQuotaOnTheCalls(t *testing.T) {
 	c.forward(time.Minute)
 	if get(h, "GET", "/api/v1/chat", "").Code != 204 {
 		t.Fatal("the next minute did not start from zero")
+	}
+	if got := strings.Join(told.names, " "); got != TenantTokens+" "+TenantRequests {
+		t.Fatalf("refusals reported: %q", got)
 	}
 }
 

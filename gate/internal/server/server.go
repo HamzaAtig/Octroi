@@ -16,6 +16,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/HamzaAtig/Octroi/gate/internal/correlation"
 	"github.com/HamzaAtig/Octroi/gate/internal/httpapi"
 	"github.com/HamzaAtig/Octroi/gate/internal/limit"
+	"github.com/HamzaAtig/Octroi/gate/internal/metrics"
 	"github.com/HamzaAtig/Octroi/gate/internal/sentinel"
 )
 
@@ -38,6 +40,8 @@ type Routes struct {
 	TenantQuotaSet  http.Handler
 	Sentinel        http.Handler
 	SentinelRelease http.Handler
+	// Metrics may be nil: the path then answers like any unknown one.
+	Metrics http.Handler
 }
 
 // Deps is what the chain needs.
@@ -48,6 +52,8 @@ type Deps struct {
 	Ready  func(ctx context.Context) error
 	Routes Routes
 	Limits Limits
+	// Answered is told the status of each answer, for a metric. May be nil.
+	Answered func(status int)
 }
 
 // Limits caps the calls to the API. A part left nil is not applied.
@@ -55,6 +61,8 @@ type Limits struct {
 	PerAddress *limit.Rate
 	PerAccount *limit.Rate
 	Quota      *limit.Limiter
+	// Refused is told each refusal, for a metric. May be nil.
+	Refused limit.Refused
 }
 
 // New builds the handler of the service.
@@ -68,6 +76,9 @@ func New(d Deps) http.Handler {
 	mux.Handle("POST /actuator/tenantquota/{tenantId}", d.Routes.TenantQuotaSet)
 	mux.Handle("GET /actuator/sentinel", d.Routes.Sentinel)
 	mux.Handle("POST /actuator/sentinel/{caller}", d.Routes.SentinelRelease)
+	if d.Routes.Metrics != nil {
+		mux.Handle("GET /actuator/prometheus", d.Routes.Metrics)
+	}
 
 	hooks := auth.Hooks{
 		Forged: func(r *http.Request) {
@@ -99,16 +110,84 @@ func New(d Deps) http.Handler {
 
 	var h http.Handler = route(mux)
 	h = authorize(h)
-	h = limit.PerTenant(d.Limits.Quota, tenant, quotaFailed, h)
-	h = limit.PerKey(d.Limits.PerAccount, account, h)
+	h = limit.PerTenant(d.Limits.Quota, tenant, quotaFailed, d.Limits.Refused, h)
+	h = limit.PerKey(d.Limits.PerAccount, limit.ByAccount, account, d.Limits.Refused, h)
 	h = d.Filter.AccountGate(account, h)
 	h = auth.Authenticate(d.Verify, hooks, h)
-	h = limit.PerKey(d.Limits.PerAddress, address, h)
+	h = limit.PerKey(d.Limits.PerAddress, limit.ByAddress, address, d.Limits.Refused, h)
 	h = d.Filter.Wrap(h)
 	h = headers(h)
 	h = correlation.Middleware(h)
-	return recovered(h)
+	return counted(d.Answered, recovered(h))
 }
+
+// Instrument registers what the request chain counts and plugs it into the dependencies: the
+// signals the sentinel scores, the answers by status, the refusals by limit, the callers under
+// watch. It also sets the route the metrics are served on. Call it before New.
+//
+// No label carries anything a caller sends: a signal, a status and a limit are closed lists.
+func Instrument(registry *metrics.Registry, d *Deps) {
+	d.Filter.OnSignal = registry.Counter("octroi_sentinel_signals_total", "Signals the sentinel scored, by signal", "signal").Inc
+	answers := registry.Counter("octroi_http_responses_total", "Answers sent, by status", "status")
+	d.Answered = func(status int) { answers.Inc(strconv.Itoa(status)) }
+	d.Limits.Refused = registry.Counter("octroi_limit_refusals_total", "Calls refused with 429, by the limit that was met", "limit").Inc
+	monitor := d.Filter.Monitor
+	suspects := func(only string) func(ctx context.Context) (float64, error) {
+		return func(ctx context.Context) (float64, error) {
+			all, err := monitor.Suspects(ctx)
+			n := 0
+			for _, a := range all {
+				if only == "" || a.Level == only {
+					n++
+				}
+			}
+			return float64(n), err
+		}
+	}
+	registry.Gauge("octroi_sentinel_suspects", "Callers with a remaining threat score or an active quarantine", suspects(""))
+	// A jump here is worth a page.
+	registry.Gauge("octroi_sentinel_quarantined", "Callers currently quarantined", suspects("QUARANTINE"))
+	d.Routes.Metrics = registry.Handler()
+}
+
+// counted tells the status of each answer, the answer to a panic included.
+func counted(answered func(status int), next http.Handler) http.Handler {
+	if answered == nil {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sw := &statusWriter{ResponseWriter: w}
+		defer func() {
+			if sw.status == 0 {
+				sw.status = http.StatusOK
+			}
+			answered(sw.status)
+		}()
+		next.ServeHTTP(sw, r)
+	})
+}
+
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (s *statusWriter) WriteHeader(code int) {
+	if s.status == 0 {
+		s.status = code
+	}
+	s.ResponseWriter.WriteHeader(code)
+}
+
+func (s *statusWriter) Write(p []byte) (int, error) {
+	if s.status == 0 {
+		s.status = http.StatusOK
+	}
+	return s.ResponseWriter.Write(p)
+}
+
+// Unwrap lets the server reach the real writer, for a flush or a deadline.
+func (s *statusWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
 // SecurityHeaders sets the headers every answer carries.
 // An answer is never cached, never framed, and its type is never guessed.

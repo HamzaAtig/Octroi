@@ -15,13 +15,16 @@ deterministic.
 | Tenant policy, tenant quota and scores, stored | `internal/store` | Postgres integration tests |
 | The limits on the API: rate by address, rate by account, tenant quota | `internal/limit`, `internal/store` | unit tests, scenarios, Postgres integration test |
 | The management endpoints: audit, policy, quota, sentinel | `internal/httpapi` | handler tests, reads and writes |
+| The metrics, in the Prometheus text format | `internal/metrics`, `internal/server` | unit tests, scenarios |
+| Decoy documents: the registry, the marker check, the rule that sets the alarm off | `internal/canary`, `internal/store` | unit tests, Postgres integration test |
 | Errors, request id, response headers | `internal/httpapi`, `internal/correlation`, `internal/server` | scenarios |
 | Settings and the deployment guard | `internal/config` | unit tests |
 
 ## What is next
 
-In this order: decoy documents, the metrics endpoints. Then the path of the calls to the model:
-ingestion, chat, embeddings, vector search, screening of prompts and answers, antivirus.
+The path of the calls to the model: ingestion, chat, embeddings, vector search, screening of
+prompts and answers, antivirus. The decoy documents are written into the corpus with ingestion, and
+checked on each search and each answer with chat: both use `internal/canary`, which is ready.
 
 ## Layout
 
@@ -33,6 +36,9 @@ internal/auth        who the caller is, from the Bearer token and nothing else
 internal/sentinel    the request filter: scoring, decoys, fake keys, quarantine
 internal/threat      the detection domain: weights, decay, quarantine, monitor, store port
 internal/limit       the limits on the API: rate by key, tenant quota, counters, fallback
+internal/canary      decoy documents: registry, marker check, screening of a search result
+internal/metrics     counters and gauges, written in the Prometheus text format
+internal/snapshot    a value read from the database and reused for a short time
 internal/audit       the audit recorder: structured log and database
 internal/httpapi     the endpoint handlers and the JSON answers
 internal/store       Postgres: audit events, tenant overrides, threat scores, quota counters, schema
@@ -41,8 +47,8 @@ internal/ident       the allow-list an identifier must match
 internal/testissuer  a throwaway token issuer for tests
 ```
 
-`threat`, `limit` and `ident` depend on nothing. `store` implements the ports `threat` and `limit`
-define. The handlers
+`threat`, `ident`, `metrics` and `snapshot` depend on nothing. `store` implements the ports
+`threat`, `limit` and `canary` define. The handlers
 still use the `store` types for tenant policy and quota: that moves to a domain package with the
 data plane, when the same rules are needed by the chat and ingest paths.
 
@@ -99,6 +105,44 @@ tolerated. Audit, policy and quota are scoped to the caller's own tenant. Sentin
   made on the value that is used.
 - `GET /actuator/sentinel`: the suspects, highest score first.
 - `POST /actuator/sentinel/{caller}`: clears a caller's score and quarantine.
+- `GET /actuator/prometheus`: the metrics, as text (`text/plain; version=0.0.4`). Like every
+  management endpoint it needs the `OPS` role: give the scraper a token of its own.
+
+## Metrics
+
+| Name | Kind | What it says |
+|---|---|---|
+| `octroi_sentinel_signals_total{signal}` | counter | signals this instance scored, by signal |
+| `octroi_sentinel_suspects` | gauge | callers with a remaining score or a quarantine |
+| `octroi_sentinel_quarantined` | gauge | callers quarantined now. A jump is worth a page |
+| `octroi_limit_refusals_total{limit}` | counter | calls refused with 429: `address`, `account`, `tenant_requests`, `tenant_tokens` |
+| `octroi_http_responses_total{status}` | counter | answers sent, by status |
+| `octroi_canaries` | gauge | decoy documents registered, across tenants |
+| `octroi_state_outages_total{part}` | counter | calls the database refused while the service went on: `scores`, `usage`, `quota`, `canaries`. Zero in normal operation |
+| `octroi_database_connections_in_use`, `octroi_database_connections_max` | gauge | the connection pool |
+| `octroi_goroutines`, `octroi_memory_heap_bytes` | gauge | the process |
+| `octroi_metrics_unread_total{metric}` | counter | times a metric could not be read and was left out |
+
+- No label carries what a caller sends: no address, no account, no tenant, no path. The values of
+  a label are closed lists, and a counter holds a hundred of them at most.
+- A counter is kept by each instance. The two sentinel gauges are read from the database, so every
+  instance gives the same value.
+- A metric that cannot be read (the database is down) is left out of the answer and counted. The
+  rest is still served.
+- The registry is written for this service, under 200 lines, with no dependency. It has no
+  histogram: no duration is measured yet.
+
+## Decoy documents
+
+A decoy is a document no honest question needs. It carries a unique marker and reads like a note
+worth stealing. One by tenant, kept in the database so that the marker outlives a restart.
+
+- The alarm goes off when the decoy is the best match of a search and the match is close. A
+  search returns the nearest chunks however far they are: in a small corpus the decoy comes back
+  for any question, and that is not an alarm.
+- A decoy never goes to the model, alarm or not.
+- A marker found in an answer about to be returned is an alarm in every case.
+- Nothing in the marker or the document id says what it is.
 
 ## Settings
 
@@ -151,7 +195,7 @@ go test -race ./...
 Unit tests and scenarios run offline. The scenarios (`internal/server/scenario_test.go`) run the
 whole chain against a throwaway token issuer: a token forger, a decoy thief, a taken-over account,
 a path sweep, an operator crossing tenants, a caller behind the proxy, a busy account, an address
-that sends bad tokens, a tenant over its quota.
+that sends bad tokens, a tenant over its quota, an operator who reads on the metrics what happened.
 
 The database tests need a throwaway Postgres. They empty tables, so they ask for a confirmation:
 
@@ -165,8 +209,12 @@ TEST_DATABASE_URL=postgres://octroi:octroi@localhost:5433/octroi \
 
 - The audit log line goes to the standard output. Sending it to a file or a collector is left to
   the platform.
-- The signal counter and the suspects gauges are not published yet: there is no metrics endpoint.
-  The same holds for the count of database outages the limits and the scores went through.
+- No decoy document is written yet: the corpus comes with ingestion. `octroi_canaries` reads 0
+  until then, unless the table was filled by the first version.
+- A marker written by the first version starts with its product name. It is still recognised. A
+  new one starts with `ref-`.
+- The first version also listed its metrics as JSON, under `/actuator/metrics`. That is not
+  written: the text format is the one scrapers read.
 - No route answers under `/api/v1/` yet. The limits apply there already: a call that passes them
   ends in 404 until ingestion and chat are written.
 - The rates by address and by account are counted by each instance, in memory.
