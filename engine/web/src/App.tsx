@@ -15,6 +15,7 @@ import References from "./pages/References";
 import Catalogue from "./pages/Catalogue";
 import Modes from "./pages/Modes";
 import Targets from "./pages/Targets";
+import Remediation from "./pages/Remediation";
 
 function Locked() {
   const { t } = usePrefs();
@@ -65,6 +66,7 @@ export default function App() {
               <Route path="/history" element={<History />} />
               <Route path="/runs/latest" element={<LatestRun />} />
               <Route path="/runs/:id" element={<RunReport />} />
+              <Route path="/remediation" element={<Remediation />} />
               <Route path="/targets" element={<Targets />} />
               <Route path="/catalogue" element={<Catalogue />} />
               <Route path="/modes" element={<Modes />} />

@@ -128,6 +128,13 @@ export default function Overview() {
             {data!.ledger!.length > 12 && <li className="text-lab-muted">+ {data!.ledger!.length - 12}</li>}
           </ul>
         )}
+        {(data?.ledger ?? []).length > 0 && (
+          <div className="mt-3 text-xs">
+            <Link to={`/remediation?subject=${encodeURIComponent(data!.subject)}`} className="underline decoration-lab-border text-lab-ink2 hover:text-lab-ink">
+              {t("tickets.overview")}
+            </Link>
+          </div>
+        )}
       </Panel>
 
       <Panel title={t("overview.families")} className="mb-4">

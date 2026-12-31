@@ -48,7 +48,9 @@ A campaign engine with a web console. The target:
 - three ways to steer: the engine alone, a person who chooses, or a model that may add checks from
   the catalogue and nothing else;
 - one report for three readers: the person who decides, the architect, the team that corrects;
-- memory across runs: what was fixed, what is still open, what came back.
+- memory across runs: what was fixed, what is still open, what came back;
+- one remediation ticket for each failed check, with its proof before and after: a run opens it, a
+  run closes it, and it opens again by itself if the check comes back.
 
 The catalogue is data. A layer, a technology, a read-only check, an attack path or a framework entry
 is added in a JSON file, with its texts in English and French and its sources. The engine is not
@@ -61,7 +63,7 @@ This is the honest list. What is not in the first column is not done.
 | | Done and tested | In progress | Planned |
 |---|---|---|---|
 | Gate | Token checks, tenant binding, the request chain, decoys and fake keys, scoring and quarantine, audit trail, tenant policy and quota settings, rate limits by address and by account, tenant quota applied to the calls, metrics, decoy documents written into the corpus and their alarm rule, ingestion (checks on an upload, masking of personal data and secrets, level read from the content, antivirus, vectors from Mistral or Ollama, tenant boundary held by the database), deployment guard | Nothing: the next module is vector search and chat | Vector search, chat, screening of prompts, documents and answers |
-| Engine | Scope and rate rules, kept proof, 34 checks on the 9 layers of the catalogue (survey, hosting, servers, front, identity, application, databases, AI stack, model), attack paths, three steerings, retest, ledger across runs, report by role, English and French | More checks as data on the layers hosting, front, application, databases, AI stack and model, where the first ones only read what is left open | A rewrite of the engine in Go |
+| Engine | Scope and rate rules, kept proof, 34 checks on the 9 layers of the catalogue (survey, hosting, servers, front, identity, application, databases, AI stack, model), attack paths, three steerings, retest, ledger across runs, remediation tickets closed by a retest only, report by role, English and French | More checks as data on the layers hosting, front, application, databases, AI stack and model, where the first ones only read what is left open | A rewrite of the engine in Go |
 | Frameworks | ISO/IEC 27002:2022, DORA, OWASP Top 10:2025, OWASP API Security 2023, OWASP testing guide, MITRE ATT&CK, CWE, on the 30 groups written. OWASP Top 10 for LLM applications 2025 and MITRE ATLAS on the AI stack and the model | | The ISO/IEC 27002 attributes of each control |
 
 Two limits to know:

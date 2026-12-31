@@ -125,6 +125,105 @@ class IndexTest(unittest.TestCase):
         self.assertEqual(["20260102-090000", "20260103-090000", "20260105-090000"], [r["id"] for r in overview["trend"]])
 
 
+def campaign_run(folder, stamp, verdicts, evidence=(), **more):
+    with open(os.path.join(folder, f"{stamp}-campaign.json"), "w") as f:
+        json.dump({"kind": "campaign", "target": {"id": "tone", "name": "One", "environment": "test"}, "steering": "pseudo",
+                   "verdicts": verdicts, "limits": [], "durationSeconds": 3, "evidence": list(evidence),
+                   "stack": {"declared": ["keycloak"], "discovered": ["tomcat"]}, **more}, f)
+
+
+def exchange(number, status):
+    return {"id": f"e{number}", "note": "", "method": "GET", "url": "https://one.test/api", "sent": {}, "sentBody": "",
+            "status": status, "headers": {}, "body": "", "ms": 4}
+
+
+class TicketsTest(unittest.TestCase):
+    """A ticket follows its check across the runs. Its state comes from the runs alone."""
+
+    def setUp(self):
+        self.folder = tempfile.mkdtemp()
+        self.index = server.Index(self.folder)
+        self.tickets = server.Tickets(self.index)
+        failed = {**verdict("id.jwt.none", "a token with no signature is refused", False), "detail": "answered 200", "evidence": ["e2"]}
+        campaign_run(self.folder, "20260201-090000", [failed, verdict("id.entry", "no token: 401", False), verdict("srv.headers", "c")],
+                     evidence=[exchange(1, 401), exchange(2, 200)])
+
+    def by_name(self, today="2026-02-10"):
+        return {t["name"]: t for t in self.tickets.all("tone", today=today)}
+
+    def test_a_failed_check_opens_a_ticket_with_its_proof(self):
+        tickets = self.tickets.all("tone")
+        self.assertEqual(2, len(tickets))                                  # a check that held has no ticket
+        ticket = self.by_name()["a token with no signature is refused"]
+        self.assertEqual(("open", "2026-02-01T09:00:00", "critical", 0), (ticket["state"], ticket["since"], ticket["severity"], ticket["comebacks"]))
+        self.assertEqual(("20260201-090000", "answered 200", [200]),
+                         (ticket["before"]["run"], ticket["before"]["detail"], [e["status"] for e in ticket["before"]["evidence"]]))
+        self.assertEqual(["keycloak", "tomcat"], ticket["before"]["stack"])
+        self.assertIsNone(ticket["after"])
+        self.assertEqual("20260201-090000", ticket["retestOf"])
+        # The most severe first.
+        self.assertEqual("id.jwt.none", tickets[0]["finding"])
+
+    def test_only_a_run_closes_a_ticket_and_a_regression_opens_it_again(self):
+        ticket_id = self.by_name()["no token: 401"]["id"]
+        # A check that no later run played stays open.
+        campaign_run(self.folder, "20260202-090000", [verdict("srv.headers", "c")])
+        self.assertEqual("open", self.by_name()["no token: 401"]["state"])
+        # A retest where it holds closes it, and that run is the proof after.
+        held = {**verdict("id.entry", "no token: 401"), "evidence": ["e1"]}
+        campaign_run(self.folder, "20260203-090000", [held], evidence=[exchange(1, 401)], retestOf="20260201-090000")
+        ticket = self.by_name()["no token: 401"]
+        self.assertEqual(("fixed", "20260203-090000", ticket_id), (ticket["state"], ticket["sinceRun"], ticket["id"]))
+        self.assertEqual(("20260201-090000", "20260203-090000", [401]),
+                         (ticket["before"]["run"], ticket["after"]["run"], [e["status"] for e in ticket["after"]["evidence"]]))
+        self.assertIsNone(ticket["retestOf"])
+        # The check comes back: the same ticket opens again, by itself.
+        campaign_run(self.folder, "20260204-090000", [verdict("id.entry", "no token: 401", False)])
+        ticket = self.by_name()["no token: 401"]
+        self.assertEqual(("open", 1, ticket_id, "20260204-090000"), (ticket["state"], ticket["comebacks"], ticket["id"], ticket["before"]["run"]))
+        self.assertIsNone(ticket["after"])
+        self.assertEqual(["open", "fixed", "open"], [h["state"] for h in ticket["history"]])
+        self.assertEqual(1, server.Tickets.counts(self.tickets.all("tone"))["reopened"])
+
+    def test_a_person_sets_the_owner_and_the_date_never_the_state(self):
+        ticket_id = self.by_name()["no token: 401"]["id"]
+        saved = self.tickets.save("tone", ticket_id, {"owner": "  identity team ", "due": "2026-02-05", "note": "line one\nline two",
+                                                      "state": "fixed", "severity": "low"})
+        self.assertEqual(("identity team", "2026-02-05", "line one\nline two", "open", "critical"),
+                         (saved["owner"], saved["due"], saved["note"], saved["state"], saved["severity"]))
+        # A field that is not sent keeps its value.
+        self.assertEqual("identity team", self.tickets.save("tone", ticket_id, {"note": ""})["owner"])
+        # Late once the date is behind, and listed first.
+        self.assertFalse(self.by_name("2026-02-05")["no token: 401"]["overdue"])
+        late = self.tickets.all("tone", today="2026-02-06")
+        self.assertEqual((True, ticket_id), (late[0]["overdue"], late[0]["id"]))
+        self.assertEqual({"open": 2, "fixed": 0, "overdue": 1, "unowned": 1, "reopened": 0}, server.Tickets.counts(late))
+        # What was typed outlives the index, which is only a copy of the files.
+        os.remove(os.path.join(self.folder, "console.db"))
+        again = server.Tickets(server.Index(self.folder)).all("tone", today="2026-02-06")
+        self.assertEqual(("identity team", "2026-02-05"), (again[0]["owner"], again[0]["due"]))
+        # A fixed ticket is never late.
+        campaign_run(self.folder, "20260207-090000", [verdict("id.entry", "no token: 401")])
+        self.assertFalse(self.by_name("2026-03-01")["no token: 401"]["overdue"])
+
+    def test_values_that_are_refused(self):
+        ticket_id = self.by_name()["no token: 401"]["id"]
+        for field, value in (("owner", "x" * 81), ("owner", 7), ("owner", "a\nb"), ("owner", "a\x00b"), ("due", "tomorrow"),
+                             ("due", "2026-02-30"), ("due", "2026-2-5"), ("due", 20260205), ("note", "x" * 601), ("note", None)):
+            with self.assertRaises(ValueError, msg=f"{field}={value!r}") as raised:
+                self.tickets.save("tone", ticket_id, {field: value})
+            self.assertEqual(field, str(raised.exception))
+        with self.assertRaises(ValueError):
+            self.tickets.save("tone", ticket_id, ["owner"])
+        self.assertIsNone(self.tickets.save("tone", "r000000000000", {"owner": "x"}))
+        self.assertIsNone(self.tickets.save("another", ticket_id, {"owner": "x"}))   # a ticket belongs to its subject
+        self.assertEqual("", self.by_name()["no token: 401"]["owner"])
+
+    def test_a_run_that_is_gone_leaves_the_ticket_without_its_proof(self):
+        self.assertIsNone(self.index.proof("20200101-000000", "id.entry", "no token: 401"))
+        self.assertIsNone(self.index.proof("20260201-090000", "id.entry", "another check"))
+
+
 class LauncherTest(unittest.TestCase):
     def run_script(self, script):
         launcher = server.Launcher(["/bin/sh", "-c", script])
@@ -168,6 +267,7 @@ class Served(unittest.TestCase):
         write(folder, "20260101-090000", [verdict("base", "no token: 401")])
         server.Handler.token = "test-token"
         server.Handler.index = server.Index(folder)
+        server.Handler.tickets = server.Tickets(server.Handler.index)
         server.Handler.launcher = server.Launcher(["/bin/sh", "-c", "true"])
         server.Handler.targets = server.Targets(os.path.join(folder, "targets.json"))
         server.Handler.results = folder
@@ -202,6 +302,29 @@ class HttpTest(Served):
         self.assertEqual(1, json.loads(body)["total"])
         self.assertEqual("nosniff", headers["X-Content-Type-Options"])
         self.assertEqual("no-store", headers["Cache-Control"])
+
+    def test_tickets_are_read_and_changed_with_the_token(self):
+        write(self.folder, "20260105-090000", [verdict("F9", "ROT13 is refused", False)])
+        status, body, _ = self.call("GET", "/api/tickets?subject=lab")
+        listed = json.loads(body)
+        self.assertEqual((200, "lab", 1), (status, listed["subject"], listed["counts"]["open"]))
+        ticket = listed["items"][0]
+        self.assertEqual(("F9", "open", None), (ticket["finding"], ticket["state"], ticket["retestOf"]))   # the lab battery is not a campaign
+        path = f"/api/tickets/{ticket['id']}?subject=lab"
+        self.assertEqual(401, self.call("PUT", path, token="", body=json.dumps({"owner": "x"}))[0])
+        self.assertEqual(403, self.call("PUT", path, host="evil.example", body=json.dumps({"owner": "x"}))[0])
+        status, body, _ = self.call("PUT", path, body=json.dumps({"owner": "platform", "due": "2026-01-20"}))
+        self.assertEqual((200, "platform", "2026-01-20", "open"), (status, *[json.loads(body)[k] for k in ("owner", "due", "state")]))
+        status, body, _ = self.call("PUT", path, body=json.dumps({"due": "soon"}))
+        self.assertEqual((400, {"error": "invalid_ticket", "field": "due"}), (status, json.loads(body)))
+        self.assertEqual(400, self.call("PUT", path, body="{not json")[0])
+        self.assertEqual(413, self.call("PUT", path, body=json.dumps({"note": "x" * 5000}))[0])
+        self.assertEqual(404, self.call("PUT", "/api/tickets/r000000000000?subject=lab", body="{}")[0])
+        self.assertEqual(404, self.call("PUT", "/api/tickets/..%2f..%2fetc?subject=lab", body="{}")[0])
+        self.assertEqual(404, self.call("PUT", f"/api/tickets/{ticket['id']}?subject=tother", body="{}")[0])
+        # An unknown subject falls back on the one that has results, as the overview does.
+        self.assertEqual("lab", json.loads(self.call("GET", "/api/tickets?subject=nothing")[1])["subject"])
+        os.remove(os.path.join(self.folder, "20260105-090000-observe-probes.json"))
 
     def test_another_host_name_is_refused(self):
         self.assertEqual(403, self.call("GET", "/api/runs", host="evil.example")[0])
@@ -357,6 +480,12 @@ class CampaignHttpTest(Served):
         ledger = json.loads(self.call("GET", "/api/overview?subject=tpractice")[1])["ledger"]
         self.assertTrue(ledger and {"open"} == {entry["state"] for entry in ledger})
         self.assertTrue(all(entry["failedRuns"] >= 2 for entry in ledger))   # the first campaign, then its retest
+        # Each open ticket carries the exchanges of the last test that showed it open, and names that test to play again.
+        tickets = json.loads(self.call("GET", "/api/tickets?subject=tpractice")[1])
+        self.assertEqual(len(ledger), tickets["counts"]["open"])
+        self.assertEqual({second["resultId"]}, {ticket["retestOf"] for ticket in tickets["items"]})
+        self.assertTrue(any(ticket["before"]["evidence"] for ticket in tickets["items"]))
+        self.assertTrue(all(ticket["before"]["stack"] for ticket in tickets["items"]))
 
     def test_the_guide_carries_the_frameworks_of_each_group(self):
         guide = json.loads(self.call("GET", "/api/guide")[1])["en"]

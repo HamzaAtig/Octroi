@@ -47,6 +47,24 @@ export interface LedgerEntry {
   finding: string; name: string; state: "open" | "fixed"; since: string; sinceRun: string; firstFailed: string;
   failedRuns: number; comebacks: number;
 }
+/** What one test kept of one check: its verdict, the exchanges behind it, the technologies of the target. */
+export interface Proof {
+  run: string; at: string; kind: "battery" | "campaign"; ok: boolean; detail: string; evidence: Exchange[]; stack: string[];
+}
+/** A remediation ticket. Its state comes from the tests; a person sets the owner, the due date and the note. */
+export interface Ticket extends LedgerEntry {
+  id: string; subject: string; severity: Severity;
+  history: { state: "open" | "fixed"; at: string; run: string }[];
+  owner: string; due: string; note: string; updated: string; overdue: boolean;
+  /** The last test the check failed in, and the test that closed the ticket. */
+  before: Proof | null; after: Proof | null;
+  /** The campaign to play again to try to close it. None for a fixed ticket or a test of the lab battery. */
+  retestOf: string | null;
+}
+export interface TicketPage {
+  subject: string; subjects: Subject[]; items: Ticket[];
+  counts: { open: number; fixed: number; overdue: number; unowned: number; reopened: number };
+}
 export interface Fact { kind: string; value: string; evidence: string[]; technology: string | null; declared: boolean | null }
 export interface Capability { id: string; by: string; check: string; evidence: string[] }
 export interface ChainLink { cap: string; by: string; state: "reached" | "held" | "untested" | "later" }

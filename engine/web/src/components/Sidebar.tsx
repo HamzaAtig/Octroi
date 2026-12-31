@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { BookOpen, Crosshair, FileText, History, LayoutDashboard, ListChecks, Play, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { BookOpen, Crosshair, FileText, History, LayoutDashboard, ListChecks, Play, SlidersHorizontal, Wrench, type LucideIcon } from "lucide-react";
 import { usePrefs } from "../lib/prefs";
 import type { MessageKey } from "../lib/messages";
 import type { ThemeChoice } from "../lib/theme";
@@ -14,6 +14,7 @@ const groups: { title: MessageKey; items: Item[] }[] = [
     { path: "/", label: "nav.overview", Icon: LayoutDashboard, end: true },
     { path: "/runs/latest", label: "nav.latest", Icon: FileText },
     { path: "/history", label: "nav.history", Icon: History },
+    { path: "/remediation", label: "nav.remediation", Icon: Wrench },
   ] },
   { title: "nav.prepare", items: [
     { path: "/targets", label: "nav.targets", Icon: Crosshair },

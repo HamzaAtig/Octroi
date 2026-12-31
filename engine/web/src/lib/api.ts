@@ -15,7 +15,8 @@ export function hasToken(): boolean {
 }
 
 export class ApiError extends Error {
-  constructor(public status: number, public code: string) {
+  /** field: the one field of the request the server refused, when it names one. */
+  constructor(public status: number, public code: string, public field?: string) {
     super(code);
   }
 }
@@ -35,7 +36,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
       sessionStorage.removeItem(KEY);
       window.dispatchEvent(new Event("lab-console-locked"));
     }
-    throw new ApiError(response.status, typeof data.error === "string" ? data.error : "internal_error");
+    throw new ApiError(response.status, typeof data.error === "string" ? data.error : "internal_error",
+                       typeof data.field === "string" ? data.field : undefined);
   }
   return data as T;
 }

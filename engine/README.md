@@ -87,10 +87,34 @@ The result keeps who decided what as codes and counts, with the tokens and the t
 - The overview lists each check that ever failed on a target: open or fixed, since which run, in how
   many runs it failed, how many times it came back.
 
+## Remediation tickets
+
+Each check that ever failed on a target has one ticket, the same across the runs. The page
+"Remediation" lists them: the open ones first, the late ones and the most severe ahead.
+
+- A ticket says what was observed, why it matters, the control that should have held, what to do,
+  and what to do in the words of the products the target is made of. It carries the framework
+  entries of its group.
+- Its state is read from the runs. Nobody types it. It opens when the check fails. It closes when a
+  later run plays the check again and the check holds. It opens again by itself when the check comes
+  back. A check that no later run played stays open.
+- Proof before: the last run the check failed in, with what it saw and the exchanges it kept. Proof
+  after: the run that closed the ticket, with its exchanges.
+- A person adds an owner, a due date and a note. An open ticket past its date is late.
+- "Play the check again" starts the retest of the run that last showed it open. "Copy as a ticket"
+  gives the whole ticket as text, for the tracker a team already uses.
+
+The API: `GET /api/tickets?subject=<target>` and `PUT /api/tickets/<id>?subject=<target>` with
+`owner`, `due` (`YYYY-MM-DD` or empty) and `note`. A state sent to it is ignored.
+
+Not written: sending a ticket to a tracker by itself, a due date proposed from the severity, and a
+risk a person accepts instead of correcting.
+
 ## Where things are kept
 
 Results are JSON files in `results/` (or the folder named in `OCTROI_RESULTS`). `console.db` there is
-only an index: delete it at will. A test account never holds its token: it names where the token is,
+only an index: delete it at will. `remediation.db` there holds what people typed on the tickets
+(owner, due date, note): it is not rebuilt, keep it with the results. A test account never holds its token: it names where the token is,
 as `env:NAME` or `file:/path`.
 
 ## Tests

@@ -97,3 +97,44 @@ describe("stack", () => {
     expect(techsOf(stack, ["jwt", "unknown"]).map((tech) => tech.id)).toEqual(["jwt"]);
   });
 });
+
+import { fixesInContext, stateText, ticketText } from "./tickets";
+import type { Ticket } from "./types";
+
+describe("tickets", () => {
+  const withFix: Guides = JSON.parse(JSON.stringify(guides));
+  withFix.en.groups.base.fixBy = { keycloak: "Turn the option on in the realm.", tomcat: "Set the valve." };
+  const guide = buildGuide(withFix, "en");
+  const say = (key: Parameters<typeof translate>[1], values?: Record<string, string | number>) => translate("en", key, values);
+  const ticket: Ticket = {
+    id: "r0123456789ab", subject: "tone", finding: "base", name: "no token: 401", state: "open", severity: "critical",
+    since: "2026-02-01T09:00:00", sinceRun: "20260201-090000", firstFailed: "2026-02-01T09:00:00", failedRuns: 2, comebacks: 0,
+    history: [{ state: "open", at: "2026-02-01T09:00:00", run: "20260201-090000" }],
+    owner: "identity team", due: "2026-02-05", note: "", updated: "", overdue: false, after: null, retestOf: "20260201-090000",
+    before: { run: "20260201-090000", at: "2026-02-01T09:00:00", kind: "campaign", ok: false, detail: "answered 200", stack: ["keycloak"],
+              evidence: [{ id: "e2", note: "", method: "GET", url: "https://one.test/api", sent: {}, sentBody: "", status: 200, headers: {}, body: "", ms: 4 }] },
+  };
+  it("says how a ticket stands", () => {
+    expect(stateText(ticket, say, "en")).toMatch(/^open since /);
+    expect(stateText({ ...ticket, comebacks: 1 }, say, "en")).toMatch(/^open again since /);
+    expect(stateText({ ...ticket, state: "fixed", comebacks: 1 }, say, "en")).toMatch(/^fixed on /);
+  });
+  it("gives the correction for the products of the target only", () => {
+    expect(fixesInContext(ticket, guide)).toEqual(["Turn the option on in the realm."]);
+    expect(fixesInContext({ ...ticket, before: null }, guide)).toEqual([]);
+  });
+  it("writes a ticket a team can paste into its tracker", () => {
+    const text = ticketText(ticket, "One", guide, say, "en");
+    expect(text.split("\n")[0]).toBe("# [Critical] no token: 401");
+    for (const part of ["- Target: One", "- Control family: Login (base)", "- Owner: identity team", "answered 200",
+                        "- GET https://one.test/api : 200", "## What to do", "- Turn the option on in the realm.", "## Done when"]) {
+      expect(text, part).toContain(part);
+    }
+    expect(text).not.toContain("Set the valve.");     // a product the target is not made of
+    expect(text).not.toMatch(/[\u2013\u2014]/);
+    // A ticket whose test is gone still says what to do.
+    const bare = ticketText({ ...ticket, before: null, owner: "", due: "" }, "One", guide, say, "en");
+    expect(bare).toContain("- Owner: no owner");
+    expect(bare).toContain("## What to do");
+  });
+});

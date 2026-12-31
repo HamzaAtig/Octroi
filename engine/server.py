@@ -8,19 +8,23 @@ It serves the pages built in engine/web/dist and a small API:
   the start and the stop of a run (lab.sh run), with its progress
   the test targets a person describes, made of the closed lists of stack.json
   the campaigns played on such a target (campaign.py), with their plan and their progress
+  the remediation tickets: one for each check that ever failed, with its proof before and after
 
 Only the standard library. It listens on 127.0.0.1 only. Every API call needs the token printed
 at start: another program of this Mac, or a page of another site, cannot start a run. The token is
 given to the page after a '#', which a browser never sends to a server and never logs.
 
 The result files stay the source of truth. The index (results/console.db) is rebuilt from
-them and can be deleted at any time.
+them and can be deleted at any time. What a person adds to a ticket (owner, due date, note) is
+kept apart, in results/remediation.db, which is not rebuilt.
 
 With --demo it shows invented runs (demo.py) and never touches the lab: a way to look at the pages
 on a Mac that has no lab machine.
 """
 import collections
 import contextlib
+import datetime
+import hashlib
 import hmac
 import http.server
 import importlib.util
@@ -288,14 +292,42 @@ class Index:
                 if verdict.get("ok"):
                     if entry and entry["state"] == "open":
                         entry.update(state="fixed", since=row["at"], sinceRun=row["id"])
+                        entry["history"].append({"state": "fixed", "at": row["at"], "run": row["id"]})
                     continue
                 if entry is None:
                     entry = entries[key] = {"finding": key[0], "name": key[1], "state": "fixed", "firstFailed": row["at"],
-                                            "failedRuns": 0, "comebacks": -1}
+                                            "failedRuns": 0, "comebacks": -1, "history": []}
                 if entry["state"] == "fixed":
                     entry.update(state="open", since=row["at"], sinceRun=row["id"], comebacks=entry["comebacks"] + 1)
+                    entry["history"].append({"state": "open", "at": row["at"], "run": row["id"]})
                 entry["failedRuns"] += 1
+                entry["lastFailedRun"] = row["id"]
         return sorted(entries.values(), key=lambda e: (e["state"] != "open", e["since"]))
+
+    def proof(self, run_id, finding, name, files=None):
+        """What one run kept of one check: its verdict, the exchanges the verdict points to, and the
+        technologies the run was played on. None when the run or the check is not there any more.
+        files keeps what was read, for a caller that asks about many checks of the same runs."""
+        files = {} if files is None else files
+        if run_id not in files:
+            with self.db() as db:
+                row = db.execute("SELECT id, at, file, kind FROM run WHERE id = ?", (run_id,)).fetchone()
+            try:
+                files[run_id] = (dict(row), read_json(os.path.join(self.results, row["file"]))) if row else None
+            except (OSError, ValueError):
+                files[run_id] = None
+        if files[run_id] is None:
+            return None
+        row, data = files[run_id]
+        verdict = next((v for v in data.get("verdicts", []) if v.get("finding") == finding and v.get("name") == name), None)
+        if verdict is None:
+            return None
+        records = {e.get("id"): e for e in data.get("evidence", []) if isinstance(e, dict)}
+        stack = data.get("stack") or {}
+        return {"run": row["id"], "at": row["at"], "kind": row["kind"], "ok": bool(verdict.get("ok")),
+                "detail": verdict.get("detail") or "",
+                "evidence": [records[i] for i in verdict.get("evidence", []) if i in records],
+                "stack": sorted({*stack.get("declared", []), *stack.get("discovered", [])})}
 
     def overview(self, subject="", last=30):
         """The latest run of one subject and its trend. With no subject: the one with the newest result."""
@@ -307,6 +339,115 @@ class Index:
         trend = [self.summary(r) for r in reversed(rows)]
         return {"latest": self.run(rows[0]["id"]) if rows else None, "trend": trend, "subject": subject, "subjects": subjects,
                 "ledger": self.ledger(subject)}
+
+
+class Tickets:
+    """Remediation tickets: one for each check that ever failed on a subject.
+
+    The state of a ticket is read from the runs and nobody can type it. It opens when the check fails.
+    It closes when a later run plays the check again and the check holds: that run is its proof. It
+    opens again by itself when the check comes back. A check that no later run played stays open.
+
+    A person adds who owns the correction, a due date and a note. These are kept in
+    results/remediation.db. The file is not a copy of anything: it is not rebuilt.
+    """
+    OWNER, NOTE = 80, 600
+    ID = re.compile(r"r[0-9a-f]{12}")
+
+    def __init__(self, index, path=None):
+        self.index = index
+        self.path = path or os.path.join(index.results, "remediation.db")
+        with self.db() as db:
+            db.execute("""CREATE TABLE IF NOT EXISTS ticket (
+                subject TEXT NOT NULL, id TEXT NOT NULL, finding TEXT NOT NULL, name TEXT NOT NULL,
+                owner TEXT NOT NULL, due TEXT NOT NULL, note TEXT NOT NULL, updated TEXT NOT NULL,
+                PRIMARY KEY (subject, id))""")
+
+    @contextlib.contextmanager
+    def db(self):
+        db = sqlite3.connect(self.path, timeout=10)
+        db.row_factory = sqlite3.Row
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
+    @staticmethod
+    def id_of(subject, finding, name):
+        """The same check of the same subject has the same ticket, in every run and after a restart."""
+        return "r" + hashlib.sha256("\x00".join((subject, finding, name)).encode()).hexdigest()[:12]
+
+    def all(self, subject, today=None):
+        """The tickets of one subject: the open ones first, late ones and the most severe ahead."""
+        today = today or time.strftime("%Y-%m-%d")
+        guide, _ = guides()
+        with self.db() as db:
+            kept = {row["id"]: row for row in db.execute("SELECT * FROM ticket WHERE subject = ?", (subject,))}
+        files, tickets = {}, []
+        for entry in self.index.ledger(subject):
+            ticket_id = self.id_of(subject, entry["finding"], entry["name"])
+            row = kept.get(ticket_id)
+            is_open = entry["state"] == "open"
+            before = self.index.proof(entry["lastFailedRun"], entry["finding"], entry["name"], files)
+            due = row["due"] if row else ""
+            tickets.append({
+                "id": ticket_id, "subject": subject, "finding": entry["finding"], "name": entry["name"],
+                "state": entry["state"], "since": entry["since"], "sinceRun": entry["sinceRun"],
+                "firstFailed": entry["firstFailed"], "failedRuns": entry["failedRuns"], "comebacks": entry["comebacks"],
+                "history": entry["history"],
+                "severity": guide["groups"].get(entry["finding"], {}).get("severity", "medium"),
+                "owner": row["owner"] if row else "", "due": due, "note": row["note"] if row else "",
+                "updated": row["updated"] if row else "",
+                "overdue": bool(is_open and due and due < today),
+                # The proof before: the last run the check failed in. The proof after: the run that closed it.
+                "before": before,
+                "after": None if is_open else self.index.proof(entry["sinceRun"], entry["finding"], entry["name"], files),
+                # Only a campaign can be played again, and only while the ticket is open.
+                "retestOf": before["run"] if is_open and before and before["kind"] == "campaign" else None})
+        tickets.sort(key=lambda t: (t["state"] != "open", not t["overdue"], -RANK.get(t["severity"], 2), t["since"]))
+        return tickets
+
+    @staticmethod
+    def counts(tickets):
+        opened = [t for t in tickets if t["state"] == "open"]
+        return {"open": len(opened), "fixed": len(tickets) - len(opened), "overdue": sum(t["overdue"] for t in opened),
+                "unowned": sum(not t["owner"] for t in opened), "reopened": sum(t["comebacks"] > 0 for t in opened)}
+
+    def one(self, subject, ticket_id):
+        return next((t for t in self.all(subject) if t["id"] == ticket_id), None)
+
+    @staticmethod
+    def text(raw, field, current, limit, lines=False):
+        """A text a person typed: bounded, with no control character. A field that is not sent keeps its value."""
+        value = raw.get(field, current)
+        allowed = "\n\t" if lines else ""
+        if not isinstance(value, str) or len(value.strip()) > limit or any(ord(c) < 32 and c not in allowed for c in value.strip()):
+            raise ValueError(field)
+        return value.strip()
+
+    def save(self, subject, ticket_id, raw):
+        """Writes what a person adds to a ticket. The state is not among it. None when there is no such ticket."""
+        ticket = self.one(subject, ticket_id)
+        if ticket is None:
+            return None
+        if not isinstance(raw, dict):
+            raise ValueError("body")
+        owner = self.text(raw, "owner", ticket["owner"], self.OWNER)
+        note = self.text(raw, "note", ticket["note"], self.NOTE, lines=True)
+        due = raw.get("due", ticket["due"])
+        if due != "":
+            try:
+                if not isinstance(due, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", due):
+                    raise ValueError
+                datetime.date.fromisoformat(due)
+            except ValueError:
+                raise ValueError("due") from None
+        with self.db() as db:
+            db.execute("INSERT OR REPLACE INTO ticket VALUES (?,?,?,?,?,?,?,?)", (
+                subject, ticket_id, ticket["finding"], ticket["name"], owner, due, note,
+                time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())))
+        return self.one(subject, ticket_id)
 
 
 def compare(old, new):
@@ -590,6 +731,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     index = None
     launcher = None
     targets = None
+    tickets = None
     results = RESULTS
     lab = staticmethod(lab_state)
     before_campaign = staticmethod(lambda: None)
@@ -647,6 +789,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(200, self.index.overview(one("subject")[:40]))
             if url.path == "/api/subjects":
                 return self.send(200, {"items": self.index.subjects()})
+            if url.path == "/api/tickets":
+                subjects = self.index.subjects()
+                subject = one("subject")[:40]
+                if subject not in [s["id"] for s in subjects]:
+                    subject = subjects[0]["id"] if subjects else LAB_SUBJECT
+                tickets = self.tickets.all(subject)
+                return self.send(200, {"subject": subject, "subjects": subjects, "items": tickets,
+                                       "counts": Tickets.counts(tickets)})
             if url.path == "/api/runs":
                 return self.send(200, self.index.runs(one("q")[:200], one("from"), one("to"), one("status", "all"),
                                                       number("page", 1), number("size", 10), one("subject")[:40]))
@@ -741,7 +891,33 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.path[len("/api/targets/"):]
         return None
 
+    def put_ticket(self, url):
+        """Sets the owner, the due date or the note of a ticket. Its state cannot be sent."""
+        if not self.allowed_host():
+            return self.send(403, {"error": "forbidden"})
+        if not self.authorized():
+            return self.send(401, {"error": "unauthorized"})
+        ticket_id = url.path[len("/api/tickets/"):]
+        subject = urllib.parse.parse_qs(url.query).get("subject", [""])[0][:40]
+        if not Tickets.ID.fullmatch(ticket_id):
+            return self.send(404, {"error": "not_found"})
+        try:
+            size = int(self.headers.get("Content-Length", 0))
+            if size > 4096:
+                return self.send(413, {"error": "too_large"})
+            saved = self.tickets.save(subject, ticket_id, json.loads(self.rfile.read(size) or b"{}"))
+        except ValueError as e:
+            field = str(e) if str(e) in ("owner", "due", "note") else "body"
+            return self.send(400, {"error": "invalid_ticket", "field": field})
+        except (OSError, sqlite3.Error) as e:
+            print(f"console: {url.path}: {type(e).__name__}: {e}", file=sys.stderr)
+            return self.send(500, {"error": "internal_error"})
+        return self.send(200, saved) if saved else self.send(404, {"error": "not_found"})
+
     def do_PUT(self):
+        url = urllib.parse.urlsplit(self.path)
+        if url.path.startswith("/api/tickets/"):
+            return self.put_ticket(url)
         target_id = self.target_id()
         if target_id is None:
             return
@@ -823,6 +999,7 @@ def main():
         module, folder = load_demo(), tempfile.mkdtemp(prefix="lab-console-demo-")
         module.build(folder)
         Handler.index = Index(folder)
+        Handler.tickets = Tickets(Handler.index)
         Handler.targets = Targets(os.path.join(folder, "targets.json"))
         Handler.results = folder
         Handler.before_campaign = staticmethod(practice_target(folder, Handler.targets))
@@ -830,6 +1007,7 @@ def main():
         Handler.lab = staticmethod(lambda: module.LAB)
     else:
         Handler.index = Index()
+        Handler.tickets = Tickets(Handler.index)
         Handler.launcher = Launcher()
         Handler.targets = Targets(os.path.join(RESULTS, "targets.json"))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
