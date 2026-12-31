@@ -48,6 +48,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LAB = os.environ.get("OCTROI_LAB") or HERE
 REPO = os.path.dirname(LAB)
 RESULTS = os.environ.get("OCTROI_RESULTS") or os.path.join(LAB, "results")
+# What plays a campaign. OCTROI_ENGINE names the binary of the Go engine (go build ./cmd/octroi-engine): it takes
+# the same arguments and writes the same lines and the same file. While it is being ported it plays a part of the
+# checks, and its plan names the others (not_ported). Without it, the first engine plays them all.
+ENGINE = [os.environ["OCTROI_ENGINE"]] if os.path.isfile(os.environ.get("OCTROI_ENGINE", "")) \
+    else [sys.executable, "-I", os.path.join(HERE, "campaign.py")]
 DIST = os.path.join(HERE, "web", "dist")
 GUIDE = os.path.join(HERE, "battery", "guide.json")
 GUIDE_FR = os.path.join(HERE, "battery", "guide.fr.json")
@@ -875,8 +880,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send(409, {"error": reason})
         self.before_campaign()
         steering = body.get("steering") if body.get("steering") in campaign.STEERINGS else "pseudo"
-        command = [sys.executable, "-I", os.path.join(HERE, "campaign.py"), self.targets.path, target["id"], self.results,
-                   "--steering", steering]
+        command = [*ENGINE, self.targets.path, target["id"], self.results, "--steering", steering]
         retest = body.get("retestOf")
         if retest is not None:
             # Only a campaign of this same target can be played again.

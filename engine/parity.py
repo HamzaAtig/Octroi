@@ -1,0 +1,206 @@
+"""Compares the Go engine with this one, on the practice target of this machine.
+
+    python3 -I parity.py [-v]
+
+Both engines read the same packs and play the same target, one after the other. What they write is
+compared check by check: the plan, the verdicts, what was seen (code and values), the limits, what a
+failure grants, the facts, the notes, and each exchange a verdict shows as its proof.
+
+The port goes on check by check. A check the Go engine does not play yet is named in its plan
+(not_ported): its group is left out of the comparison, and the count of such checks is printed, so
+the list can only shrink. Nothing leaves this machine: the practice target listens on 127.0.0.1.
+
+What is not compared, because it cannot be the same: the time an exchange took, the random address
+the survey asks for, and the words each language uses for "nothing answered".
+"""
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import training  # noqa: E402
+from engine import core  # noqa: E402
+
+# The weaknesses of the layers the Go engine plays today.
+PORTED_WEAK = ["banner", "stacktrace", "headers", "trace", "manager", "git", "env-file", "actuator", "api-docs", "cors", "no-csp",
+               "vectors-open", "model-open", "behind-open", "forwarded-host", "db-dump", "db-file", "db-console", "store-open"]
+RANDOM = re.compile(r"/[0-9a-f]{16}\b")
+FACTS = ("banner_", "error_", "decoy_")
+# The checks of kind code the Go engine does not play yet. A check that waits for what one of them finds
+# cannot be compared either, so their groups are left out. The Go tests hold the same list (checks_test.go).
+WAITS = {entry["id"] for entry in core.CHECKS if entry["kind"] == "code" and entry["id"] not in ("survey.banner", "survey.errors")}
+
+
+class Practice:
+    def __init__(self, weak, folder, **changes):
+        self.practice, self.server = training.start(weak)
+        files = {"user": self.practice.mint(), "other": self.practice.mint("bob", audience=training.OTHER),
+                 "tenant": self.practice.mint("carol", tenant=training.OTHER_TENANT), "probes": training.practice_probes()}
+        for name, value in files.items():
+            with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+                f.write(value)
+        path = lambda name: os.path.join(folder, name)  # noqa: E731
+        target = training.target_of(self.practice, path("user"), path("other"), path("tenant"), probes_file=path("probes"))
+        target.update(changes)
+        self.targets = path("targets.json")
+        with open(self.targets, "w", encoding="utf-8") as f:
+            json.dump([target], f)
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+def closed_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def played(command, targets, results, options, choose=None):
+    """One campaign of one engine. choose: what a person answers to the plan, from the plan itself."""
+    process = subprocess.Popen([*command, targets, "tpractice", results, *options], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, text=True)
+    plan = None
+    for line in process.stdout:
+        if line.startswith("== wait plan "):
+            with open(line.split(" ", 3)[3].strip(), encoding="utf-8") as f:
+                plan = json.load(f)
+            process.stdin.write(json.dumps({"checks": choose(plan)}) + "\n")
+            process.stdin.flush()
+    process.stdin.close()
+    code = process.wait()
+    error = process.stderr.read().strip()
+    files = sorted(name for name in os.listdir(results) if name.endswith("-campaign.json")) if os.path.isdir(results) else []
+    result = core.read_json(os.path.join(results, files[-1])) if files and code == 0 else None
+    return {"code": code, "error": error.split("\n")[-1] if error else "", "result": result, "plan": plan,
+            "id": files[-1][:15] if files else None}
+
+
+def exchange(record):
+    silent = record["status"] == 0
+    return {"method": record["method"], "url": RANDOM.sub("/<random>", record["url"]), "note": record["note"], "sent": record["sent"],
+            "sentBody": record["sentBody"], "status": record["status"], "headers": record["headers"],
+            "body": "<no answer>" if silent else RANDOM.sub("/<random>", record["body"])}
+
+
+def view(result, groups):
+    """What is compared of one result, for the groups both engines play."""
+    proofs = {record["id"]: exchange(record) for record in result["evidence"]}
+
+    def row(entry):
+        out = {**entry, "evidence": [proofs[i] for i in entry["evidence"]]}
+        if (out.get("observed") or {}).get("code") == "UNREACHABLE":
+            out["detail"], out["observed"] = "<no answer>", {"code": "UNREACHABLE"}
+        return out
+    return {"verdicts": [row(v) for v in result["verdicts"] if v["finding"] in groups],
+            "limits": [row(v) for v in result["limits"] if v["finding"] in groups],
+            "capabilities": [row(c) for c in result["capabilities"] if c["by"] in groups],
+            "facts": [row(f) for f in result["facts"] if f["kind"].startswith(FACTS)],
+            "notes": result["notes"], "layers": result["layers"], "steering": result["steering"], "target": result["target"],
+            "declared": result["stack"]["declared"], "retest": result.get("retest"), "retestOf": bool(result.get("retestOf"))}
+
+
+def differences(mine, theirs, where=""):
+    """The places two values differ, as short lines."""
+    if type(mine) is not type(theirs):
+        return [f"{where}: {json.dumps(mine)[:160]} != {json.dumps(theirs)[:160]}"]
+    if isinstance(mine, dict):
+        return [line for key in sorted(set(mine) | set(theirs))
+                for line in (differences(mine[key], theirs[key], f"{where}.{key}") if key in mine and key in theirs
+                             else [f"{where}.{key}: only in {'python' if key in mine else 'go'}"])]
+    if isinstance(mine, list):
+        if len(mine) != len(theirs):
+            return [f"{where}: {len(mine)} entries in python, {len(theirs)} in go"]
+        return [line for index, (a, b) in enumerate(zip(mine, theirs)) for line in differences(a, b, f"{where}[{index}]")]
+    return [] if mine == theirs else [f"{where}: {json.dumps(mine)[:160]} != {json.dumps(theirs)[:160]}"]
+
+
+def compare(python, go):
+    """The differences between two campaigns, and how many checks were compared."""
+    if python["code"] != go["code"]:
+        return [f"exit code: python {python['code']} ({python['error']}), go {go['code']} ({go['error']})"], 0
+    if python["code"] != 0:
+        mine, theirs = python["error"].replace("The campaign does not start: ", ""), go["error"].replace("The campaign does not start: ", "")
+        return ([] if mine == theirs else [f"refusal: python says {mine!r}, go says {theirs!r}"]), 0
+    lines = []
+    if (python["plan"] is None) != (go["plan"] is None):
+        lines.append("the plan a person confirms: written by one engine only")
+    waits = WAITS
+    plans = [{row["check"]: row for row in engine["result"]["plan"] if row["check"] not in waits} for engine in (python, go)]
+    lines += differences(plans[0], plans[1], "plan")
+    groups = {entry["group"] for entry in core.CHECKS} - {entry["group"] for entry in core.CHECKS if entry["id"] in waits}
+    lines += differences(view(python["result"], groups), view(go["result"], groups), "result")
+    if go["plan"] is not None and python["plan"] is not None:
+        # What was found by a check not ported is not in the plan of the Go engine yet: it may hold less, never more.
+        keep = lambda plan: {**plan, "checks": [r for r in plan["checks"] if r["check"] not in waits],  # noqa: E731
+                             "offer": [r for r in plan["offer"] if r["check"] not in waits],
+                             "technologies": plan["technologies"]["declared"]}
+        lines += differences(keep(python["plan"]), keep(go["plan"]), "pending plan")
+        extra = set(go["plan"]["technologies"]["discovered"]) - set(python["plan"]["technologies"]["discovered"])
+        lines += [f"pending plan: found by go only: {sorted(extra)}"] if extra else []
+    return lines, len(plans[1]), len(waits)
+
+
+def main():
+    verbose = "-v" in sys.argv[1:]
+    work = tempfile.mkdtemp(prefix="octroi-parity-")
+    binary = os.path.join(work, "octroi-engine")
+    subprocess.run(["go", "build", "-o", binary, "./cmd/octroi-engine"], cwd=HERE, check=True)
+    engines = {"python": [sys.executable, "-I", os.path.join(HERE, "campaign.py")], "go": [binary]}
+
+    def some(plan):
+        """A person keeps every other check of the plan, and adds the first two that were left aside.
+        Among the checks both engines play: the Go engine does not offer a check it cannot play."""
+        both = lambda rows: [row["check"] for row in rows if row["check"] not in WAITS]  # noqa: E731
+        return both(plan["checks"])[::2] + both(plan["offer"])[:2]
+    dead = f"http://127.0.0.1:{closed_port()}"
+    scenarios = [
+        ("hardened", [], {}, [], None),
+        ("every weakness of the ported layers", PORTED_WEAK, {}, [], None),
+        ("the same, nothing declared: the survey fills the stack", PORTED_WEAK, {"stack": []}, [], None),
+        ("two layers only", PORTED_WEAK, {}, ["--layers", "server,hosting"], None),
+        ("a person chooses", PORTED_WEAK, {"stack": ["tomcat"]}, ["--steering", "human"], some),
+        ("a person answers nothing", [], {}, ["--steering", "human"], lambda plan: []),
+        ("a target that does not answer", [], {"apiBase": dead, "services": [{"kind": "model", "url": dead + "/model"}]}, [], None),
+        ("an address outside what was declared", [], {"services": [{"kind": "model", "url": "http://127.0.0.1:1/model"}], "apiBase": "",
+                                                  "hosts": "localhost", "appUrls": ""}, [], None),
+        ("not authorized", [], {"authorized": False}, [], None),
+        ("a production target", [], {"environment": "production"}, [], None),
+        ("no address", [], {"apiBase": "", "issuer": "", "redirectUri": "", "services": []}, [], None),
+        ("an unknown steering falls back", [], {}, ["--steering", "nobody"], None),
+    ]
+    failures, compared, late = 0, 0, 0
+    for index, (name, weak, changes, options, choose) in enumerate(scenarios):
+        folder = os.path.join(work, f"s{index}")
+        os.makedirs(folder)
+        practice = Practice(weak, folder, **changes)
+        try:
+            runs = {engine: played(command, practice.targets, os.path.join(folder, engine), options, choose)
+                    for engine, command in engines.items()}
+            lines, checks, late = (*compare(runs["python"], runs["go"]), 0)[:3]
+            if name.startswith("every weakness") and not lines:
+                # The failures of this campaign, played again by each engine from its own result.
+                again = {engine: played(command, practice.targets, os.path.join(folder, engine), ["--retest", runs[engine]["id"]])
+                         for engine, command in engines.items()}
+                more, _, _ = (*compare(again["python"], again["go"]), 0)[:3]
+                lines += [f"retest {line}" for line in more]
+        finally:
+            practice.close()
+        compared += checks
+        failures += bool(lines)
+        print(f"{'FAIL' if lines else 'OK  '}  {name}" + (f"  ({checks} checks compared)" if checks else "  (refused by both)"))
+        for line in lines[:None if verbose else 12]:
+            print(f"        {line}")
+    print(f"\n{len(scenarios) - failures} of {len(scenarios)} scenarios the same, {compared} checks compared. "
+          f"{late} checks of the catalogue are not played by the Go engine yet.")
+    raise SystemExit(1 if failures else 0)
+
+
+if __name__ == "__main__":
+    main()

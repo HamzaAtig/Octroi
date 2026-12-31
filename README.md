@@ -63,7 +63,7 @@ This is the honest list. What is not in the first column is not done.
 | | Done and tested | In progress | Planned |
 |---|---|---|---|
 | Gate | Token checks, tenant binding, the request chain, decoys and fake keys, scoring and quarantine, audit trail, tenant policy and quota settings, rate limits by address and by account, tenant quota applied to the calls, metrics, decoy documents written into the corpus and their alarm rule, ingestion (checks on an upload, masking of personal data and secrets, level read from the content, antivirus, vectors from Mistral or Ollama, tenant boundary held by the database), screening of documents (instructions for the model, persona overrides, encoded instructions, links built to carry data out, invisible characters), vector search bound to tenant, level and audience, rules on a question (oversize, flooding, requests for the system prompt, persona overrides, encoded instructions, moderation), chat with Mistral or Ollama, checks on an answer (system prompt disclosed, links, personal data, decoys, grounding), deployment guard | Nothing | An answer sent as the model writes it, the rename of the management prefix |
-| Engine | Scope and rate rules, kept proof, 41 checks on the 9 layers of the catalogue (survey, hosting, servers, front, identity, application, databases, AI stack, model), attack paths, three steerings, retest, ledger across runs, remediation tickets closed by a retest only, tenant boundary and refusal by default played as reads, five checks that speak to the assistant of a target (entry, ingestion, tenant boundary of the answers, bounds of a question, screening with the probes of the person who tests), report by role, English and French | More checks as data on the layers hosting, front, application and databases, where the first ones only read what is left open. An assistant with another contract than `question` in, `answer` and `citations` out | A rewrite of the engine in Go |
+| Engine | Scope and rate rules, kept proof, 41 checks on the 9 layers of the catalogue (survey, hosting, servers, front, identity, application, databases, AI stack, model), attack paths, three steerings, retest, ledger across runs, remediation tickets closed by a retest only, tenant boundary and refusal by default played as reads, five checks that speak to the assistant of a target (entry, ingestion, tenant boundary of the answers, bounds of a question, screening with the probes of the person who tests), report by role, English and French | More checks as data on the layers hosting, front, application and databases, where the first ones only read what is left open. An assistant with another contract than `question` in, `answer` and `citations` out. The engine in Go: 19 of the 41 checks, the catalogue, the rules of a request, two of the three steerings, compared with the first engine on the practice target | The rest of the engine in Go: the checks of identity and of the assistant, the steering by a model, then the console server |
 | Frameworks | ISO/IEC 27002:2022, DORA, OWASP Top 10:2025, OWASP API Security 2023, OWASP testing guide, MITRE ATT&CK, CWE, on the groups written. OWASP Top 10 for LLM applications 2025 and MITRE ATLAS on the AI stack, the model and the assistant | | The ISO/IEC 27002 attributes of each control |
 
 Two limits to know:
@@ -101,13 +101,15 @@ The tests of the engine:
 python3 engine/test_engine.py
 python3 engine/test_server.py
 cd engine/web && npm test
+cd engine && go test -race ./... && python3 -I parity.py
 ```
 
 ## Layout
 
 ```
 gate/      the gate, in Go: one binary, octroid
-engine/    the campaign engine, its catalogue (engine/engine/packs) and its console (engine/web)
+engine/    the campaign engine, its catalogue (engine/engine/packs) and its console (engine/web).
+           It is being written again in Go (engine/cmd, engine/internal), beside the first one
 docs/adr/  the decisions, in order
 ```
 

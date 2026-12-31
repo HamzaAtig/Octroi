@@ -17,3 +17,6 @@ gate/internal/screen/testdata/chat.tsv
 *.env
 .dev-tokens/
 .DS_Store
+
+# the engine in Go, when built in place
+engine/octroi-engine

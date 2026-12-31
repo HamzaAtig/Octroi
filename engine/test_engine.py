@@ -130,6 +130,14 @@ class IdentityTest(unittest.TestCase):
         self.assertEqual({("survey.banner", "quiet"), ("survey.errors", "generic")},
                          {k for k in failed(loud) if k[0].startswith("survey")})
 
+    def test_a_target_that_does_not_answer_is_said_and_not_judged(self):
+        # Found when the two engines were compared: the survey had no text for it, and the campaign stopped.
+        _, result = self.played(apiBase="http://127.0.0.1:1", services=[])
+        survey = [row for row in result["limits"] if row["finding"] == "survey.banner"]
+        self.assertEqual([(NAMES["survey.banner", "reachable"], False, "UNREACHABLE")],
+                         [(row["name"], row["held"], row["observed"]["code"]) for row in survey])
+        self.assertFalse([v for v in result["verdicts"] if v["finding"].startswith("survey")])
+
     def test_each_weakness_fails_its_own_checks_and_nothing_else(self):
         for weak, expected in EXPECTED.items():
             with self.subTest(weak=weak):

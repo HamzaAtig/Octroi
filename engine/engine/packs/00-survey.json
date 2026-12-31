@@ -115,6 +115,10 @@
     "version": {
      "en": "no version number is in the open",
      "fr": "aucun numéro de version n'est en clair"
+    },
+    "reachable": {
+     "en": "the target answers",
+     "fr": "la cible répond"
     }
    },
    "family": "survey"

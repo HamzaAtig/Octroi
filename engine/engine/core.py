@@ -141,7 +141,7 @@ class Client:
         found = {}
         for name in (got.keys() if got else []):
             values = got.get_all(name) or []
-            found[name.lower()] = "\n".join(values)
+            found[name.lower()] = "\n".join(value.strip() for value in values)    # the spaces around a value are not part of it
         kept = {name: self.clean(self.mask_cookies(value) if name == "set-cookie" else value)[:400]
                 for name, value in found.items() if name in KEPT_HEADERS}
         sent = {name: (shown or {}).get(name, self.clean(value)) for name, value in headers.items()

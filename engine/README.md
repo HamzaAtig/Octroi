@@ -156,6 +156,51 @@ The API: `GET /api/tickets?subject=<target>` and `PUT /api/tickets/<id>?subject=
 Not written: sending a ticket to a tracker by itself, a due date proposed from the severity, and a
 risk a person accepts instead of correcting.
 
+## The engine in Go
+
+The engine is being written again in Go, check by check, beside the first one. It is one binary with
+the catalogue inside it, and no dependency outside the standard library.
+
+```
+go build -o octroi-engine ./cmd/octroi-engine
+./octroi-engine <targets.json> <target id> <results folder> [--layers a,b] [--steering pseudo|human|llm] [--retest <run id>]
+```
+
+It takes the arguments of `campaign.py`, prints the same progress lines and writes the same result
+file, so the console can start either. Both read the same packs, the same `frameworks.json` and the
+same `observed.json` (`engine/`): a pack is written once.
+
+| | In Go today | Still in Python only |
+|---|---|---|
+| Catalogue | The packs, their checks of shape, the frameworks, the closed list of observations | The French guide of the battery (`build_fr.py`) |
+| Rules of a request | Scope, rate, no redirect followed, the record without secrets | |
+| Checks | The 17 checks written as data, and the 2 of the survey: 19 of 41 | The 17 of identity and the 5 that speak to an assistant |
+| Steering | The engine alone, a person who chooses, retest | A model that may add checks |
+| Around a campaign | Attack paths | The console server, the ledger, the tickets, the practice target |
+
+A check the Go engine does not play yet is left aside and its plan says so (`not_ported`). It is never
+counted as held. A campaign asked with a model goes on as the engine alone plays it, and the trace
+says why (`not_ported`).
+
+`OCTROI_ENGINE=/path/to/octroi-engine` makes the console start the Go engine. Without it the console
+starts the first engine, which plays every check: this is the default until the port is whole.
+
+```
+python3 -I parity.py       both engines on the practice target, compared check by check
+go test -race ./...        the Go engine alone
+```
+
+`parity.py` plays twelve campaigns with each engine: a hardened target, every weakness of the ported
+layers, a target with nothing declared, two layers only, a person who chooses, a retest, a target
+that does not answer, an address outside the scope, and the targets a campaign refuses. It compares
+the plan, the verdicts, what was seen (code and values), the limits, what a failure grants, the
+facts, the notes and each exchange shown as proof. The groups of the checks not ported are left out,
+and their count is printed.
+
+Three things are not the same in the two engines, and are not compared: the time an exchange took,
+the random address the survey asks for, and the words for "nothing answered" (each language has its
+own text for a refused connection).
+
 ## Where things are kept
 
 Results are JSON files in `results/` (or the folder named in `OCTROI_RESULTS`). `console.db` there is
@@ -169,6 +214,8 @@ as `env:NAME` or `file:/path`.
 python3 test_engine.py     the engine, on the practice target
 python3 test_server.py     the console server
 cd web && npm test         the pages
+go test -race ./...        the engine in Go
+python3 -I parity.py       the two engines, compared
 ```
 
 Proved on the practice target: each of 37 weaknesses fails its own checks and nothing else. Its

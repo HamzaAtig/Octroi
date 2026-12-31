@@ -1,0 +1,197 @@
+package campaign
+
+import (
+	"errors"
+	"slices"
+	"strings"
+
+	"github.com/HamzaAtig/Octroi/engine/internal/catalogue"
+	"github.com/HamzaAtig/Octroi/engine/internal/observed"
+)
+
+type pathAnswer struct {
+	path   string
+	answer *Answer
+}
+
+func headerHolds(answer *Answer, header string, contains, lacks *string) bool {
+	value := strings.ToLower(answer.Header(header))
+	if lacks != nil {
+		return !strings.Contains(value, strings.ToLower(*lacks))
+	}
+	if value == "" {
+		return false
+	}
+	return contains == nil || strings.Contains(value, strings.ToLower(*contains))
+}
+
+// counts reports whether an answer is the thing looked for: it holds the expected word and not
+// the excluded one. A page that answers 200 to everything does not count.
+func counts(body string, spot catalogue.Spot) bool {
+	body = strings.ToLower(body)
+	return strings.Contains(body, strings.ToLower(spot.Has)) && !(spot.Not != "" && strings.Contains(body, strings.ToLower(spot.Not)))
+}
+
+func joinPath(base, path string) string {
+	if path == "" {
+		return base
+	}
+	return strings.TrimRight(base, "/") + "/" + strings.TrimLeft(path, "/")
+}
+
+// httpPlay is the function the engine plays for one check described as data.
+func httpPlay(check *catalogue.Check) Play {
+	request, group := check.Request, check.Group
+	headers := []Header{}
+	for name, value := range request.Headers {
+		headers = append(headers, Header{name, value})
+	}
+	slices.SortFunc(headers, func(a, b Header) int { return strings.Compare(a.Name, b.Name) })
+	return func(run *Run) error {
+		base := run.Text(request.At)
+		secure := strings.HasPrefix(strings.ToLower(base), "https")
+		send := func(path string) (*Answer, error) {
+			return run.Client.Send(Request{Method: request.Method, URL: joinPath(base, path), Headers: headers, Note: request.Note})
+		}
+		var answer *Answer
+		answers, words := []pathAnswer{}, map[string]catalogue.Spot{}
+		if request.Several() {
+			// A check played on request, out of its context, tries every technology it knows.
+			techs := []string{}
+			_, forced := run.Forced[check.ID]
+			for _, tech := range request.PathsBy.Keys {
+				if run.InStack(tech) {
+					techs = append(techs, tech)
+				}
+			}
+			if len(techs) == 0 && forced {
+				techs = slices.Clone(request.PathsBy.Keys)
+			}
+			slices.Sort(techs)
+			spots := []catalogue.Spot{}
+			if request.Paths != nil {
+				spots = append(spots, *request.Paths...)
+			}
+			for _, tech := range techs {
+				spots = append(spots, request.PathsBy.At[tech]...)
+			}
+			for _, spot := range spots {
+				if _, read := words[spot.Path]; read {
+					continue // two technologies may name the same path: it is read once
+				}
+				got, err := send(spot.Path)
+				if err != nil {
+					continue
+				}
+				answers = append(answers, pathAnswer{spot.Path, got})
+				words[spot.Path] = spot
+			}
+			if len(answers) == 0 {
+				return nil // no path for what this target is made of: nothing was read, nothing is said
+			}
+			if check.Unreachable != nil && !slices.ContainsFunc(answers, func(a pathAnswer) bool { return a.answer.Status != 0 }) {
+				run.Limit(group, *check.Unreachable, false,
+					observed.Saw(observed.Unreachable, observed.V(observed.NameError, answers[0].answer.Body)), []string{answers[0].answer.Evidence})
+				return nil
+			}
+		} else {
+			path := ""
+			if request.Path != nil {
+				path = *request.Path
+			}
+			got, err := send(path)
+			if err != nil {
+				return err
+			}
+			answer, answers = got, []pathAnswer{{"", got}}
+			if got.Status == 0 && check.Unreachable != nil {
+				run.Limit(group, *check.Unreachable, false,
+					observed.Saw(observed.Unreachable, observed.V(observed.NameError, got.Body)), []string{got.Evidence})
+				return nil
+			}
+		}
+		for i := range check.Rules {
+			rule := &check.Rules[i]
+			if rule.When != nil && (*rule.When == "https") != secure {
+				continue
+			}
+			shown := []string{}
+			for _, one := range answers {
+				shown = append(shown, one.answer.Evidence)
+			}
+			var (
+				ok       bool
+				values   []observed.Pair
+				fallback observed.Code
+			)
+			switch {
+			case rule.Header != nil:
+				ok = headerHolds(answer, *rule.Header, rule.Contains, rule.Lacks)
+				value := answer.Header(*rule.Header)
+				if value == "" {
+					value = "absent"
+				}
+				values = []observed.Pair{observed.V(observed.NameHeader, *rule.Header), observed.V(observed.NameValue, value)}
+				fallback = observed.HeaderSeen
+			case rule.Any != nil:
+				ok = slices.ContainsFunc(rule.Any, func(c catalogue.Condition) bool { return headerHolds(answer, c.Header, c.Contains, c.Lacks) })
+			case rule.StatusIs != nil || rule.StatusNot != nil:
+				status := 0
+				if answer != nil {
+					status = answer.Status
+				}
+				if rule.StatusIs != nil {
+					ok = rule.StatusIs.Holds(status)
+				} else {
+					ok = !rule.StatusNot.Holds(status)
+				}
+				values = []observed.Pair{observed.V(observed.NameStatus, status), observed.V(observed.NameMethod, request.Method)}
+				fallback = observed.StatusReceived
+			case rule.BodyLacks != nil:
+				body := ""
+				if answer != nil {
+					body = answer.Body
+				}
+				ok = !strings.Contains(strings.ToLower(body), strings.ToLower(*rule.BodyLacks))
+				fallback = observed.WordFound
+			case rule.NoAnswer != nil:
+				answered := observed.Counted{}
+				shown = []string{}
+				for _, one := range answers {
+					if rule.NoAnswer.Holds(one.answer.Status) && counts(one.answer.Body, words[one.path]) {
+						answered = append(answered, observed.Entry{Key: one.path, Value: one.answer.Status})
+						shown = append(shown, one.answer.Evidence)
+					}
+				}
+				ok = len(answered) == 0
+				if !ok {
+					values = []observed.Pair{observed.V(observed.NamePaths, answered)}
+				}
+				fallback = observed.PathsAnswer
+			}
+			code := observed.Code(rule.Held)
+			if !ok {
+				code = observed.Code(rule.Failed)
+			}
+			if code == "" {
+				code = fallback
+			}
+			seen := observed.Seen{}
+			if code != "" {
+				seen = observed.Saw(code, values...)
+			}
+			if rule.Limit != nil {
+				run.Limit(group, *rule.Limit, ok, seen, shown)
+			} else {
+				run.Verdict(group, *rule.Key, ok, seen, shown, rule.Grants)
+			}
+		}
+		return nil
+	}
+}
+
+// IsOutOfScope reports whether an error is a request the scope refused.
+func IsOutOfScope(err error) bool {
+	var out *ErrOutOfScope
+	return errors.As(err, &out)
+}
