@@ -112,6 +112,9 @@ export interface GuideLang {
   checks?: Record<string, string>;
   layers?: Record<string, string>;
   frameworks?: Record<string, Framework>;
+  /** What a failed check lets an attacker do, and the title of each attack path: texts of the packs. */
+  capabilities?: Record<string, string>;
+  chains?: Record<string, string>;
 }
 export interface Guides { en: GuideLang; fr: GuideLang }
 

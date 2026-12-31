@@ -33,8 +33,14 @@ fault.
 A check is of one of two kinds:
 
 - `code`: a function of the engine carries the same id (`@check("identity.jwt.none")`);
-- `http`: one read-only request and rules about the answer, with no code (`engine/httpcheck.py`).
-  Only GET, HEAD, OPTIONS and TRACE are allowed.
+- `http`: read-only requests and rules about the answers, with no code (`engine/httpcheck.py`).
+  Only GET, HEAD, OPTIONS and TRACE are allowed, and no request carries a credential. A path may name
+  a word its answer must hold to count (`has`) and one it must not (`not`), so that a page that
+  answers to everything is not taken for a file.
+
+A pack may also name services (`services`): parts of a target with their own address, such as a
+vector store or a model server. A person declares the address on the target. A check that needs it is
+left aside when it is not declared, and nothing is read outside the declared addresses.
 
 To add a read-only check, write it in a pack with its group, its texts in both languages, its sources
 and its frameworks. To add packs without touching this folder, put them in another folder and name it
@@ -42,13 +48,16 @@ in `LAB_PACKS`. A check marked `optional` is not played by the engine alone: a p
 ask for it.
 
 Each group names the entries it answers to in ISO/IEC 27002:2022, DORA, OWASP Top 10:2025, OWASP API
-Security 2023, the OWASP testing guide, MITRE ATT&CK and CWE (`maps`). Only entries of
+Security 2023, the OWASP testing guide, MITRE ATT&CK and CWE (`maps`). The groups of the AI stack and
+of the model also name OWASP Top 10 for LLM applications 2025 and MITRE ATLAS. Only entries of
 `engine/frameworks.json` can be cited. An entry enters that file after it was read on its source, and
 the file says how each framework was read. The words of the schema follow ISO/IEC 27005: assets
 (layers, technologies), threat (attack), vulnerability (a failed check), control, treatment (fix),
 consequence (capability), risk scenario (chain).
 
-Written today: 20 checks in 18 groups, on the layers survey, identity and server.
+Written today: 28 checks in 25 groups, on the layers survey, hosting, server, identity, application,
+AI stack and model. On the AI stack and the model the checks read one thing: whether a vector store or
+a model server answers without a key. No prompt is sent to a model.
 
 ## Who decides what is played
 
@@ -88,5 +97,7 @@ python3 test_server.py     the console server
 cd web && npm test         the pages
 ```
 
-Proved on the practice target: each of its 18 weaknesses fails its own checks and nothing else.
+Proved on the practice target: each of 26 weaknesses fails its own checks and nothing else.
 Not proved: the model steering with a real model, and any product the checks were never played on.
+The checks on Qdrant, Weaviate, Chroma, Ollama, vLLM and llama.cpp follow the documentation of each
+product, read on 2026-12-31. None was played on a running instance of the product.

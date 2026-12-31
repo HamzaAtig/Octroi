@@ -1,13 +1,14 @@
 {
  "pack": "application",
- "about": "Declared, not written yet: the technologies of this layer describe a target, no check plays on it.",
+ "about": "What an application gives to a caller with no token: its management endpoints, its description, its rule for other sites. All read-only, all described as data.",
  "layer": {
   "id": "application",
   "order": 5,
   "title": {
    "en": "Application code",
    "fr": "Code applicatif"
-  }
+  },
+  "play": 4
  },
  "technologies": [
   {
@@ -79,6 +80,511 @@
     "en": "XML external entities, exposed service descriptions, signature of messages.",
     "fr": "Entités XML externes, descriptions de service exposées, signature des messages."
    }
+  }
+ ],
+ "references": {
+  "SPRING-ACTUATOR": {
+   "title": "Spring Boot reference: Actuator endpoints",
+   "url": "https://docs.spring.io/spring-boot/reference/actuator/endpoints.html"
+  },
+  "SPRINGDOC": {
+   "title": "springdoc-openapi",
+   "url": "https://springdoc.org/"
+  },
+  "API9-2023": {
+   "title": "OWASP API Security Top 10 2023, API9: Improper Inventory Management",
+   "url": "https://api-security.owasp.org/editions/2023/en/0xa9-improper-inventory-management/"
+  },
+  "WSTG-v42-CONF-05": {
+   "title": "OWASP WSTG 4.2: Enumerate Infrastructure and Application Admin Interfaces",
+   "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/05-Enumerate_Infrastructure_and_Application_Admin_Interfaces"
+  },
+  "WSTG-v42-CLNT-07": {
+   "title": "OWASP WSTG 4.2: Testing Cross Origin Resource Sharing",
+   "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/11-Client-side_Testing/07-Testing_Cross_Origin_Resource_Sharing"
+  },
+  "WSTG-latest-CONF-10": {
+   "title": "OWASP WSTG latest: Content Security Policy",
+   "url": "https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/10-Content_Security_Policy/"
+  },
+  "MDN-CORS": {
+   "title": "MDN: Cross-Origin Resource Sharing (CORS)",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS"
+  },
+  "MDN-CSP": {
+   "title": "MDN: Content-Security-Policy header",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy"
+  },
+  "MDN-CSP-REPORT": {
+   "title": "MDN: Content-Security-Policy-Report-Only header",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy-Report-Only"
+  },
+  "CWE-497": {
+   "title": "CWE-497: Exposure of Sensitive System Information to an Unauthorized Control Sphere",
+   "url": "https://cwe.mitre.org/data/definitions/497.html"
+  },
+  "CWE-942": {
+   "title": "CWE-942: Permissive Cross-domain Security Policy with Untrusted Domains",
+   "url": "https://cwe.mitre.org/data/definitions/942.html"
+  },
+  "CWE-200": {
+   "title": "CWE-200: Exposure of Sensitive Information to an Unauthorized Actor",
+   "url": "https://cwe.mitre.org/data/definitions/200.html"
+  },
+  "CWE-693": {
+   "title": "CWE-693: Protection Mechanism Failure",
+   "url": "https://cwe.mitre.org/data/definitions/693.html"
+  }
+ },
+ "groups": {
+  "app.manage": {
+   "severity": "high",
+   "family": "exposure",
+   "read": [
+    "SPRING-ACTUATOR",
+    "WSTG-v42-CONF-05",
+    "CWE-497"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.9",
+     "8.3"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "attack": [
+     "T1592"
+    ],
+    "owasp-top10": [
+     "A02:2025"
+    ],
+    "owasp-api": [
+     "API8:2023"
+    ],
+    "owasp-wstg": [
+     "WSTG-v42-CONF-05"
+    ],
+    "cwe": [
+     "CWE-497"
+    ]
+   },
+   "title": {
+    "en": "Management endpoints open to anyone",
+    "fr": "Points de gestion ouverts à tous"
+   },
+   "goal": {
+    "en": "The management endpoints of the application do not answer a caller with no token.",
+    "fr": "Les points de gestion de l'application ne répondent pas à un appelant sans jeton."
+   },
+   "how": {
+    "en": "The environment and the configuration endpoints of the framework are read with no token. An answer counts only when its body has the shape of that endpoint.",
+    "fr": "Les points environnement et configuration du framework sont lus sans jeton. Une réponse ne compte que si son corps a la forme de ce point."
+   },
+   "attack": {
+    "en": "These endpoints list the settings of the application: the names of its properties, its data sources, its internal addresses. Values are masked by default, but the names alone tell an attacker where to look, and a setting changed for convenience shows the values too.",
+    "fr": "Ces points listent les réglages de l'application : les noms de ses propriétés, ses sources de données, ses adresses internes. Les valeurs sont masquées par défaut, mais les noms seuls disent à un attaquant où chercher, et un réglage changé par confort montre aussi les valeurs."
+   },
+   "control": {
+    "en": "Only the health endpoint is exposed, and the others ask for an operator account.",
+    "fr": "Seul le point de santé est exposé, et les autres demandent un compte d'exploitation."
+   },
+   "fix": {
+    "en": "Expose over HTTP only the endpoints that are used. Put the others behind authentication and the internal network. Keep the values masked.",
+    "fr": "N'exposer en HTTP que les points utilisés. Mettre les autres derrière une authentification et le réseau interne. Garder les valeurs masquées."
+   },
+   "limits": {
+    "en": "Read at the declared address, under /actuator, the default base path. A base path moved elsewhere, or a separate management port, is not read.",
+    "fr": "Lu à l'adresse déclarée, sous /actuator, le chemin de base par défaut. Un chemin de base déplacé, ou un port de gestion séparé, n'est pas lu."
+   },
+   "fixBy": {
+    "spring": {
+     "en": "Spring Boot: keep management.endpoints.web.exposure.include to health, its default. Secure the other endpoints with Spring Security. Leave show-values to its default so that the values stay masked.",
+     "fr": "Spring Boot : garder management.endpoints.web.exposure.include à health, sa valeur par défaut. Protéger les autres points avec Spring Security. Laisser show-values à sa valeur par défaut pour que les valeurs restent masquées."
+    }
+   },
+   "checks": {
+    "anonymous": {
+     "en": "no management endpoint answers without a token",
+     "fr": "aucun point de gestion ne répond sans jeton"
+    },
+    "reachable": {
+     "en": "the address answers",
+     "fr": "l'adresse répond"
+    }
+   }
+  },
+  "app.docs": {
+   "severity": "medium",
+   "family": "exposure",
+   "read": [
+    "API9-2023",
+    "SPRINGDOC",
+    "CWE-200"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.3",
+     "8.9"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "attack": [
+     "T1595"
+    ],
+    "owasp-top10": [
+     "A02:2025"
+    ],
+    "owasp-api": [
+     "API9:2023"
+    ],
+    "cwe": [
+     "CWE-200"
+    ]
+   },
+   "title": {
+    "en": "API description given to anyone",
+    "fr": "Description de l'API donnée à tous"
+   },
+   "goal": {
+    "en": "The description of the API is not given to a caller with no token.",
+    "fr": "La description de l'API n'est pas donnée à un appelant sans jeton."
+   },
+   "how": {
+    "en": "The usual addresses of an OpenAPI description are read with no token. An answer counts only when its body is such a description.",
+    "fr": "Les adresses habituelles d'une description OpenAPI sont lues sans jeton. Une réponse ne compte que si son corps est une telle description."
+   },
+   "attack": {
+    "en": "The description lists every route, its parameters and what it returns, the internal and the old ones too. An attacker does not have to search: the map is given.",
+    "fr": "La description liste chaque route, ses paramètres et ce qu'elle renvoie, y compris les routes internes et les anciennes. Un attaquant n'a pas à chercher : la carte est donnée."
+   },
+   "control": {
+    "en": "The description is served to the people allowed to use the API, or not at all in production.",
+    "fr": "La description est servie aux personnes autorisées à utiliser l'API, ou pas du tout en production."
+   },
+   "fix": {
+    "en": "Turn the description off in production, or serve it behind the same authentication as the API. Remove from it the routes that are not meant for its readers.",
+    "fr": "Désactiver la description en production, ou la servir derrière la même authentification que l'API. En retirer les routes qui ne sont pas destinées à ses lecteurs."
+   },
+   "limits": {
+    "en": "A public API may publish its description on purpose: this result is then a choice to record, not a fault. Only the usual names are read.",
+    "fr": "Une API publique peut publier sa description volontairement : ce résultat est alors un choix à consigner, pas une faute. Seuls les noms habituels sont lus."
+   },
+   "fixBy": {
+    "spring": {
+     "en": "springdoc: springdoc.api-docs.enabled=false and springdoc.swagger-ui.enabled=false in production, or a security rule on /v3/api-docs.",
+     "fr": "springdoc : springdoc.api-docs.enabled=false et springdoc.swagger-ui.enabled=false en production, ou une règle de sécurité sur /v3/api-docs."
+    }
+   },
+   "checks": {
+    "public": {
+     "en": "the API description is not given without a token",
+     "fr": "la description de l'API n'est pas donnée sans jeton"
+    },
+    "reachable": {
+     "en": "the address answers",
+     "fr": "l'adresse répond"
+    }
+   }
+  },
+  "app.cors": {
+   "severity": "medium",
+   "family": "hardening",
+   "read": [
+    "WSTG-v42-CLNT-07",
+    "CWE-942",
+    "MDN-CORS"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.26",
+     "8.9"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "owasp-top10": [
+     "A02:2025"
+    ],
+    "owasp-api": [
+     "API8:2023"
+    ],
+    "owasp-wstg": [
+     "WSTG-v42-CLNT-07"
+    ],
+    "cwe": [
+     "CWE-942"
+    ]
+   },
+   "title": {
+    "en": "Cross-origin rule that trusts any site",
+    "fr": "Règle inter-origines qui fait confiance à n'importe quel site"
+   },
+   "goal": {
+    "en": "The application does not let a site it does not know read its answers.",
+    "fr": "L'application ne laisse pas un site qu'elle ne connaît pas lire ses réponses."
+   },
+   "how": {
+    "en": "One request is sent with an Origin nobody declared. The answer must not name that origin as allowed. A star is not counted as a failure: a browser refuses it with credentials.",
+    "fr": "Une requête est envoyée avec une Origin que personne n'a déclarée. La réponse ne doit pas nommer cette origine comme autorisée. Une étoile n'est pas comptée comme un échec : un navigateur la refuse avec des identifiants."
+   },
+   "attack": {
+    "en": "A page of another site, opened by a signed-in user, calls the application from the browser of that user. If the application copies any origin into its answer and allows credentials, that page reads the answers with the session of the user.",
+    "fr": "Une page d'un autre site, ouverte par un utilisateur connecté, appelle l'application depuis le navigateur de cet utilisateur. Si l'application recopie n'importe quelle origine dans sa réponse et autorise les identifiants, cette page lit les réponses avec la session de l'utilisateur."
+   },
+   "control": {
+    "en": "The allowed origins are a fixed list. An origin outside it gets no permission.",
+    "fr": "Les origines autorisées forment une liste fixe. Une origine hors de cette liste n'obtient aucune permission."
+   },
+   "fix": {
+    "en": "Compare the Origin with a fixed list and answer with it only when it is in the list. Never copy the Origin of the request. Allow credentials only for the origins that need them. When the answer depends on the Origin, add Vary: Origin so that a cache does not mix them.",
+    "fr": "Comparer l'Origin à une liste fixe et ne la renvoyer que si elle y figure. Ne jamais recopier l'Origin de la requête. N'autoriser les identifiants que pour les origines qui en ont besoin. Quand la réponse dépend de l'Origin, ajouter Vary: Origin pour qu'un cache ne les mélange pas."
+   },
+   "limits": {
+    "en": "Read on one route, with no token. Whether credentials are allowed is shown in the proof, not judged. A route that answers differently is not seen.",
+    "fr": "Lu sur une seule route, sans jeton. L'autorisation des identifiants se voit dans la preuve, elle n'est pas jugée. Une route qui répond autrement n'est pas vue."
+   },
+   "checks": {
+    "origin": {
+     "en": "an unknown origin is not allowed by name",
+     "fr": "une origine inconnue n'est pas autorisée nommément"
+    },
+    "reachable": {
+     "en": "the address answers",
+     "fr": "l'adresse répond"
+    }
+   }
+  },
+  "app.csp": {
+   "severity": "low",
+   "family": "hardening",
+   "read": [
+    "WSTG-latest-CONF-10",
+    "MDN-CSP",
+    "MDN-CSP-REPORT",
+    "CWE-693"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.26"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "owasp-top10": [
+     "A02:2025"
+    ],
+    "owasp-wstg": [
+     "WSTG-latest-CONF-10"
+    ],
+    "cwe": [
+     "CWE-693"
+    ]
+   },
+   "title": {
+    "en": "No content security policy",
+    "fr": "Pas de politique de sécurité du contenu"
+   },
+   "goal": {
+    "en": "The pages tell the browser where scripts and content may come from.",
+    "fr": "Les pages disent au navigateur d'où les scripts et le contenu peuvent venir."
+   },
+   "how": {
+    "en": "The headers of one page are read. A Content-Security-Policy header must be there. The report-only header does not count: it enforces nothing.",
+    "fr": "Les en-têtes d'une page sont lus. Un en-tête Content-Security-Policy doit être présent. L'en-tête report-only ne compte pas : il n'impose rien."
+   },
+   "attack": {
+    "en": "Without a policy, a script injected in a page runs with the rights of the user and may load anything from anywhere. A policy does not remove the injection. It limits what the injection can do.",
+    "fr": "Sans politique, un script injecté dans une page s'exécute avec les droits de l'utilisateur et peut charger n'importe quoi depuis n'importe où. Une politique ne supprime pas l'injection. Elle limite ce que l'injection peut faire."
+   },
+   "control": {
+    "en": "Every page carries a Content-Security-Policy header.",
+    "fr": "Chaque page porte un en-tête Content-Security-Policy."
+   },
+   "fix": {
+    "en": "Send a Content-Security-Policy header on every page. Start with the report-only header to see what a policy would block, then enforce it.",
+    "fr": "Envoyer un en-tête Content-Security-Policy sur chaque page. Commencer par l'en-tête report-only pour voir ce qu'une politique bloquerait, puis l'imposer."
+   },
+   "limits": {
+    "en": "Only the presence of the header is read, not what the policy allows. A policy that allows everything passes.",
+    "fr": "Seule la présence de l'en-tête est lue, pas ce que la politique autorise. Une politique qui autorise tout passe."
+   },
+   "checks": {
+    "policy": {
+     "en": "the page carries a content security policy",
+     "fr": "la page porte une politique de sécurité du contenu"
+    },
+    "reachable": {
+     "en": "the address answers",
+     "fr": "l'adresse répond"
+    }
+   }
+  }
+ },
+ "checks": [
+  {
+   "id": "application.manage",
+   "group": "app.manage",
+   "needs": [
+    "root"
+   ],
+   "selectedBy": [
+    "spring"
+   ],
+   "kind": "http",
+   "unreachable": "reachable",
+   "request": {
+    "method": "GET",
+    "at": "root",
+    "note": "a management endpoint, with no token",
+    "pathsBy": {
+     "spring": [
+      {
+       "path": "/actuator/env",
+       "has": "propertySources"
+      },
+      {
+       "path": "/actuator/configprops",
+       "has": "contexts"
+      }
+     ]
+    }
+   },
+   "rules": [
+    {
+     "key": "anonymous",
+     "noAnswer": "2xx",
+     "grants": "read_settings",
+     "held": "no management endpoint answers without a token",
+     "failed": "management endpoints that answer without a token: {paths}"
+    }
+   ]
+  },
+  {
+   "id": "application.docs",
+   "group": "app.docs",
+   "needs": [
+    "root"
+   ],
+   "kind": "http",
+   "unreachable": "reachable",
+   "request": {
+    "method": "GET",
+    "at": "root",
+    "note": "an API description, with no token",
+    "paths": [
+     {
+      "path": "/openapi.json",
+      "has": "openapi"
+     },
+     {
+      "path": "/swagger.json",
+      "has": "swagger"
+     }
+    ],
+    "pathsBy": {
+     "spring": [
+      {
+       "path": "/v3/api-docs",
+       "has": "openapi"
+      }
+     ]
+    }
+   },
+   "rules": [
+    {
+     "key": "public",
+     "noAnswer": "2xx",
+     "grants": "read_api_map",
+     "held": "no API description is given without a token",
+     "failed": "API descriptions given without a token: {paths}"
+    }
+   ]
+  },
+  {
+   "id": "application.cors",
+   "group": "app.cors",
+   "needs": [
+    "base"
+   ],
+   "kind": "http",
+   "unreachable": "reachable",
+   "request": {
+    "method": "GET",
+    "at": "base",
+    "note": "a request from an origin nobody declared",
+    "headers": {
+     "origin": "https://octroi-check.invalid"
+    }
+   },
+   "rules": [
+    {
+     "key": "origin",
+     "header": "access-control-allow-origin",
+     "lacks": "octroi-check.invalid",
+     "grants": "read_across_origins",
+     "held": "the origin of the request is not allowed ({header}: {value})",
+     "failed": "the answer allows the origin of the request ({header}: {value})"
+    }
+   ]
+  },
+  {
+   "id": "application.csp",
+   "group": "app.csp",
+   "needs": [
+    "base"
+   ],
+   "selectedBy": [
+    "jsp",
+    "jquery"
+   ],
+   "kind": "http",
+   "unreachable": "reachable",
+   "request": {
+    "method": "GET",
+    "at": "base",
+    "note": "reading the content security policy"
+   },
+   "rules": [
+    {
+     "key": "policy",
+     "header": "content-security-policy"
+    }
+   ]
+  }
+ ],
+ "capabilities": {
+  "read_api_map": {
+   "en": "Know every route of the API, its parameters and its answers.",
+   "fr": "Connaître chaque route de l'API, ses paramètres et ses réponses."
+  },
+  "read_across_origins": {
+   "en": "Read answers of the application from a page of another site.",
+   "fr": "Lire des réponses de l'application depuis une page d'un autre site."
+  }
+ },
+ "chains": [
+  {
+   "id": "map-then-open",
+   "title": {
+    "en": "Read the map of the API, then call a route that asks for no token",
+    "fr": "Lire la carte de l'API, puis appeler une route qui ne demande aucun jeton"
+   },
+   "techs": [
+    "rest",
+    "spring"
+   ],
+   "links": [
+    {
+     "cap": "read_api_map",
+     "by": "app.docs"
+    },
+    {
+     "cap": "reach_without_token",
+     "by": "id.entry"
+    }
+   ]
   }
  ]
 }

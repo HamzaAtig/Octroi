@@ -1,13 +1,14 @@
 {
  "pack": "ai",
- "about": "Declared, not written yet: the technologies of this layer describe a target, no check plays on it.",
+ "about": "What the AI stack of an application leaves reachable beside it. Today: its vector store. Read-only, described as data. No prompt is sent.",
  "layer": {
   "id": "ai",
   "order": 7,
   "title": {
    "en": "AI",
    "fr": "IA"
-  }
+  },
+  "play": 5
  },
  "technologies": [
   {
@@ -42,6 +43,232 @@
     "en": "The tools the model may call, with whose rights, and what a poisoned document can make it do.",
     "fr": "Les outils que le modèle peut appeler, avec les droits de qui, et ce qu'un document empoisonné peut lui faire faire."
    }
+  },
+  {
+   "id": "qdrant",
+   "label": "Qdrant",
+   "adds": {
+    "en": "A read of the collection list with no key.",
+    "fr": "Une lecture de la liste des collections sans clé."
+   }
+  },
+  {
+   "id": "weaviate",
+   "label": "Weaviate",
+   "adds": {
+    "en": "A read of the schema with no key.",
+    "fr": "Une lecture du schéma sans clé."
+   }
+  },
+  {
+   "id": "chroma",
+   "label": "Chroma",
+   "adds": {
+    "en": "A read of the heartbeat: the server has no authentication of its own.",
+    "fr": "Une lecture du signal de vie : le serveur n'a pas d'authentification propre."
+   }
   }
- ]
+ ],
+ "services": [
+  {
+   "id": "vectors",
+   "label": {
+    "en": "Vector store",
+    "fr": "Base vectorielle"
+   },
+   "hint": {
+    "en": "The address of the store that holds the documents of the application as vectors.",
+    "fr": "L'adresse de la base qui contient les documents de l'application sous forme de vecteurs."
+   }
+  }
+ ],
+ "references": {
+  "QDRANT-SECURITY": {
+   "title": "Qdrant documentation: Security",
+   "url": "https://qdrant.tech/documentation/guides/security/"
+  },
+  "WEAVIATE-AUTH": {
+   "title": "Weaviate documentation: Authentication",
+   "url": "https://docs.weaviate.io/deploy/configuration/authentication"
+  },
+  "CHROMA-ENV": {
+   "title": "Chroma documentation: server environment variables",
+   "url": "https://docs.trychroma.com/reference/server-env-vars"
+  },
+  "LLM08-2025": {
+   "title": "OWASP Top 10 for LLM Applications 2025, LLM08: Vector and Embedding Weaknesses",
+   "url": "https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/"
+  },
+  "CWE-306": {
+   "title": "CWE-306: Missing Authentication for Critical Functionality",
+   "url": "https://cwe.mitre.org/data/definitions/306.html"
+  },
+  "CWE-1188": {
+   "title": "CWE-1188: Initialization of a Resource with an Insecure Default",
+   "url": "https://cwe.mitre.org/data/definitions/1188.html"
+  }
+ },
+ "groups": {
+  "ai.vectors": {
+   "severity": "high",
+   "family": "exposure",
+   "read": [
+    "QDRANT-SECURITY",
+    "WEAVIATE-AUTH",
+    "CHROMA-ENV",
+    "LLM08-2025",
+    "CWE-306"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.5",
+     "8.3",
+     "8.20"
+    ],
+    "dora": [
+     "art9.4"
+    ],
+    "attack": [
+     "T1213"
+    ],
+    "owasp-top10": [
+     "A07:2025"
+    ],
+    "owasp-llm": [
+     "LLM08:2025",
+     "LLM02:2025"
+    ],
+    "atlas": [
+     "AML.T0036"
+    ],
+    "cwe": [
+     "CWE-306",
+     "CWE-1188"
+    ]
+   },
+   "title": {
+    "en": "Vector store open without a credential",
+    "fr": "Base vectorielle ouverte sans identifiant"
+   },
+   "goal": {
+    "en": "The store that holds the documents of the application refuses a read with no credential.",
+    "fr": "La base qui contient les documents de l'application refuse une lecture sans identifiant."
+   },
+   "how": {
+    "en": "One read is sent to the declared store with no credential: the list of its collections, its schema or its heartbeat, by product. An answer counts only when its body has the shape of that answer.",
+    "fr": "Une lecture est envoyée à la base déclarée, sans identifiant : la liste de ses collections, son schéma ou son signal de vie, selon le produit. Une réponse ne compte que si son corps a la forme de cette réponse."
+   },
+   "attack": {
+    "en": "The store holds the documents the assistant searches, cut in pieces, for every user and every tenant. Whoever reaches it reads them all, outside the rules of the application, and may add or change pieces the assistant will then quote.",
+    "fr": "La base contient les documents que l'assistant interroge, découpés en morceaux, pour tous les utilisateurs et tous les tenants. Qui l'atteint les lit tous, hors des règles de l'application, et peut ajouter ou modifier des morceaux que l'assistant citera ensuite."
+   },
+   "control": {
+    "en": "The store asks for a key on every call and is reachable from the application only.",
+    "fr": "La base demande une clé à chaque appel et n'est joignable que depuis l'application."
+   },
+   "fix": {
+    "en": "Turn authentication on in the store, keep it on a private network, and encrypt the connection so that the key cannot be read on the way.",
+    "fr": "Activer l'authentification de la base, la garder sur un réseau privé, et chiffrer la connexion pour que la clé ne soit pas lisible en chemin."
+   },
+   "limits": {
+    "en": "Only a read is sent. That a store asks for a key says nothing of who may read which collection: the separation between tenants is not judged here.",
+    "fr": "Seule une lecture est envoyée. Qu'une base demande une clé ne dit rien de qui peut lire quelle collection : la séparation entre tenants n'est pas jugée ici."
+   },
+   "fixBy": {
+    "qdrant": {
+     "en": "Qdrant: set service.api_key (QDRANT__SERVICE__API_KEY) and turn TLS on. Without them an instance listens on every interface with no authentication.",
+     "fr": "Qdrant : définir service.api_key (QDRANT__SERVICE__API_KEY) et activer TLS. Sans cela une instance écoute sur toutes les interfaces, sans authentification."
+    },
+    "weaviate": {
+     "en": "Weaviate: set AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED to false and turn API keys on (AUTHENTICATION_APIKEY_ENABLED, AUTHENTICATION_APIKEY_ALLOWED_KEYS, AUTHENTICATION_APIKEY_USERS).",
+     "fr": "Weaviate : mettre AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED à false et activer les clés d'API (AUTHENTICATION_APIKEY_ENABLED, AUTHENTICATION_APIKEY_ALLOWED_KEYS, AUTHENTICATION_APIKEY_USERS)."
+    },
+    "chroma": {
+     "en": "Chroma: since version 1.0.0 the server has no authentication of its own. Put it behind a proxy or a gateway that authenticates, and do not expose its port.",
+     "fr": "Chroma : depuis la version 1.0.0 le serveur n'a plus d'authentification propre. Le placer derrière un proxy ou une passerelle qui authentifie, et ne pas exposer son port."
+    }
+   },
+   "checks": {
+    "anonymous": {
+     "en": "the vector store refuses a read with no credential",
+     "fr": "la base vectorielle refuse une lecture sans identifiant"
+    },
+    "reachable": {
+     "en": "the address answers",
+     "fr": "l'adresse répond"
+    }
+   }
+  }
+ },
+ "checks": [
+  {
+   "id": "ai.vectors",
+   "group": "ai.vectors",
+   "needs": [
+    "vectors"
+   ],
+   "selectedBy": [
+    "qdrant",
+    "weaviate",
+    "chroma",
+    "rag"
+   ],
+   "kind": "http",
+   "unreachable": "reachable",
+   "request": {
+    "method": "GET",
+    "at": "vectors",
+    "note": "a read of the vector store, with no credential",
+    "pathsBy": {
+     "qdrant": [
+      {
+       "path": "/collections",
+       "has": "collections"
+      }
+     ],
+     "weaviate": [
+      {
+       "path": "/v1/schema",
+       "has": "classes"
+      }
+     ],
+     "chroma": [
+      {
+       "path": "/api/v2/heartbeat",
+       "has": "heartbeat"
+      }
+     ],
+     "rag": [
+      {
+       "path": "/collections",
+       "has": "collections"
+      },
+      {
+       "path": "/v1/schema",
+       "has": "classes"
+      },
+      {
+       "path": "/api/v2/heartbeat",
+       "has": "heartbeat"
+      }
+     ]
+    }
+   },
+   "rules": [
+    {
+     "key": "anonymous",
+     "noAnswer": "2xx",
+     "grants": "read_knowledge_base",
+     "held": "the vector store gives nothing without a credential",
+     "failed": "the vector store answers without a credential: {paths}"
+    }
+   ]
+  }
+ ],
+ "capabilities": {
+  "read_knowledge_base": {
+   "en": "Read the documents the assistant searches, for every user.",
+   "fr": "Lire les documents que l'assistant interroge, pour tous les utilisateurs."
+  }
+ }
 }

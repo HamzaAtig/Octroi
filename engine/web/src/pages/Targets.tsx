@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { usePrefs } from "../lib/prefs";
 import type { MessageKey } from "../lib/messages";
-import { emptyTarget, missing, useTargets, type Account, type Partner, type Target } from "../lib/targets";
+import { emptyTarget, missing, useTargets, type Account, type Partner, type Service, type Target } from "../lib/targets";
 import { ApiError } from "../lib/api";
 import { said, useStack } from "../lib/stack";
 import StackPreview from "../components/StackPreview";
@@ -70,9 +70,12 @@ export default function Targets() {
     ? <textarea rows={rows} value={draft[key] as string} placeholder={placeholder} onChange={(e) => set(key, e.target.value as never)} className={`${INPUT} font-mono text-xs`} />
     : <input value={draft[key] as string} placeholder={placeholder} onChange={(e) => set(key, e.target.value as never)} className={INPUT} />;
   const gaps = missing(draft);
-  const setRow = <T,>(key: "partners" | "accounts", index: number, change: Partial<T>) =>
+  // The kinds of service the packs name. A target saved before they existed has no list yet.
+  const kinds = stack.services ?? [];
+  const services = draft.services ?? [];
+  const setRow = <T,>(key: "partners" | "accounts" | "services", index: number, change: Partial<T>) =>
     set(key, (draft[key] as unknown as T[]).map((row, i) => (i === index ? { ...row, ...change } : row)) as never);
-  const dropRow = (key: "partners" | "accounts", index: number) =>
+  const dropRow = (key: "partners" | "accounts" | "services", index: number) =>
     set(key, (draft[key] as unknown[]).filter((_, i) => i !== index) as never);
 
   return (
@@ -194,6 +197,26 @@ export default function Targets() {
               </select>
             </Field>
           </Section>
+
+          {kinds.length > 0 && (
+            <Panel title={t("targets.s.services")} hint={t("targets.services.hint")}>
+              <div className="space-y-2">
+                {services.map((service, index) => (
+                  <div key={index} className="grid md:grid-cols-[1fr_1.6fr_auto] gap-2 items-center">
+                    <select aria-label={t("targets.service.kind")} value={service.kind} title={kinds.find((kind) => kind.id === service.kind)?.hint[lang]}
+                            onChange={(e) => setRow<Service>("services", index, { kind: e.target.value })} className={INPUT}>
+                      {kinds.map((kind) => <option key={kind.id} value={kind.id}>{kind.label[lang]}</option>)}
+                    </select>
+                    <input aria-label={t("targets.service.url")} placeholder="https://" value={service.url}
+                           onChange={(e) => setRow<Service>("services", index, { url: e.target.value })} className={`${INPUT} font-mono text-xs`} />
+                    <button type="button" onClick={() => dropRow("services", index)} aria-label={t("targets.remove")} title={t("targets.remove")}
+                            className="p-1.5 text-lab-muted hover:text-lab-danger"><Trash2 size={15} /></button>
+                  </div>
+                ))}
+                <Button onClick={() => set("services", [...services, { kind: kinds[0].id, url: "" }])}><Plus size={14} aria-hidden="true" />{t("targets.add")}</Button>
+              </div>
+            </Panel>
+          )}
 
           <Panel title={t("targets.s.partners")} hint={t("targets.partners.hint")}>
             <div className="space-y-2">

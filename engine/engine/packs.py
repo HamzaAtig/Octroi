@@ -12,8 +12,9 @@ shape and nothing of what a pack holds, so a layer, a technology, a check or a c
                     words of a product), checks (the name of each verdict, en and fr)
     checks          what is played: id, group, stage, needs, selectedBy, optional, and its kind:
                     code (a function of the engine carries the same id) or http (see httpcheck.py)
-    capabilities    what a failed check can grant an attacker
-    chains          attack paths: links of capabilities, each granted by a group of checks
+    capabilities    what a failed check can grant an attacker, each with its text in two languages
+    chains          attack paths: a title, and links of capabilities, each granted by a group of checks
+    services        the kinds of address a target may declare beside the application (a model server)
 
 Words, as ISO/IEC 27005 uses them: a layer and its technologies are the supporting assets, the
 attack of a group is its threat, a failed check is a vulnerability, the control of a group is the
@@ -33,7 +34,7 @@ FRAMEWORKS = os.path.join(HERE, "frameworks.json")
 STACK = os.path.join(HERE, "..", "stack.json")
 
 NAME = re.compile(r"[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*")
-PACK_KEYS = {"pack", "about", "layer", "technologies", "references", "groups", "checks", "capabilities", "chains"}
+PACK_KEYS = {"pack", "about", "layer", "technologies", "services", "references", "groups", "checks", "capabilities", "chains"}
 LAYER_KEYS = {"id", "order", "title", "always", "play"}
 TECH_KEYS = {"id", "label", "adds"}
 GROUP_TEXTS = ("title", "goal", "how", "attack", "control", "fix")
@@ -78,6 +79,8 @@ class Catalogue:
     def __init__(self):
         self.layers, self.technologies, self.references, self.groups = {}, [], {}, {}
         self.checks, self.chains, self.capabilities, self.frameworks = [], [], set(), {}
+        self.services = []              # the addresses a person may declare beside the application: a model server...
+        self.gains, self.paths = {}, {}  # the text of each capability, the title of each chain
 
     def written(self):
         """The layers that hold checks, in the order they are played."""
@@ -94,13 +97,15 @@ class Catalogue:
         described = sorted((l for l in self.layers.values() if not l.get("always")), key=lambda l: l["order"])
         out["layers"] = [{"id": layer["id"], "title": layer["title"]} for layer in described]
         out["technologies"] = self.technologies
+        out["services"] = self.services
         return out
 
     def guide(self):
         """What each group is about and how to correct what fails, with its sources and its frameworks."""
         return {"about": "Texts of the checks played on a declared target, read from the packs.",
                 "layers": {layer["id"]: layer["title"] for layer in self.layers.values()},
-                "groups": self.groups, "references": self.references, "frameworks": self.frameworks}
+                "groups": self.groups, "references": self.references, "frameworks": self.frameworks,
+                "capabilities": self.gains, "chains": self.paths}
 
 
 def read_frameworks(path=FRAMEWORKS):
@@ -151,6 +156,14 @@ def load(folders=None, frameworks=FRAMEWORKS):
             if not tech.get("label") or any(t["id"] == tech["id"] for t in catalogue.technologies):
                 raise PackError(f"{where}: the technology {tech['id']} needs a label and must be new")
             catalogue.technologies.append({"id": tech["id"], "label": tech["label"], "layer": layer_id, "adds": tech["adds"]})
+        for service in pack.get("services", []):
+            only(service, {"id", "label", "hint"}, f"{where}.services")
+            named(service.get("id"), f"{where}.services.id")
+            both(service.get("label"), f"{where}.services.{service['id']}.label")
+            both(service.get("hint"), f"{where}.services.{service['id']}.hint")
+            if any(s["id"] == service["id"] for s in catalogue.services):
+                raise PackError(f"{where}: the service {service['id']} is written twice")
+            catalogue.services.append({**service, "layer": layer_id})
         for ref, source in pack.get("references", {}).items():
             only(source, {"title", "url"}, f"{where}.references.{ref}")
             if not source.get("title") or not str(source.get("url", "")).startswith("https://"):
@@ -165,9 +178,19 @@ def load(folders=None, frameworks=FRAMEWORKS):
             only(check, CHECK_KEYS, f"{where}.checks[{index}]")
             catalogue.checks.append({"stage": "checks", "needs": [], "selectedBy": [], "kind": "code", **check,
                                      "layer": layer_id, "pack": pack["pack"]})
-        catalogue.capabilities |= set(names(pack.get("capabilities", []), f"{where}.capabilities"))
+        gains = pack.get("capabilities", {})
+        if not isinstance(gains, dict):
+            raise PackError(f"{where}.capabilities: each capability with what it lets an attacker do, in two languages")
+        for cap, text in gains.items():
+            if cap in catalogue.capabilities:
+                raise PackError(f"{where}: the capability {cap} is written twice")
+            if not re.fullmatch(r"[a-z][a-z0-9_]*", str(cap)):
+                raise PackError(f"{where}.capabilities: a name in lower case, with underscores")
+            catalogue.gains[cap] = both(text, f"{where}.capabilities.{cap}")
+            catalogue.capabilities.add(cap)
         for chain in pack.get("chains", []):
-            only(chain, {"id", "techs", "links"}, f"{where}.chains")
+            only(chain, {"id", "techs", "links", "title"}, f"{where}.chains")
+            catalogue.paths[chain.get("id")] = both(chain.get("title"), f"{where}.chains.{chain.get('id')}.title")
             catalogue.chains.append(chain)
     verify(catalogue)
     return catalogue

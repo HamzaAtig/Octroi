@@ -5,13 +5,19 @@
      "rules": [{"key": "trace", "statusNot": "2xx"}]}
 
 request   method, the known address it goes to (at), an optional path, a note for the record.
+          headers: fixed headers sent with it, never a credential.
+          paths: several paths, one request each, whatever the target is made of.
           pathsBy: paths by technology, one request each, for the technologies of the target.
+          A path of paths or pathsBy is a text, or {"path": "/x", "has": "word", "not": "word"}: the
+          answer then counts only when its body holds the first word and not the second. A page that
+          answers 200 to everything does not count.
 rules     each writes one verdict (key) or one observation (limit) of the group. A rule holds when:
             header       the header is there (and holds `contains`, when given)
+                         with `lacks`: the header is absent, or does not hold the word
             any          one of several header conditions holds
             statusIs     the status is in the class ("2xx") or is the number ("405")
             statusNot    the status is not
-            noAnswer     none of the pathsBy requests got a status of the class
+            noAnswer     none of the paths or pathsBy requests got a status of the class
           when: "https" or "http" keeps a rule for one transport. grants: what failing it gives.
           held, failed: the detail, with {status}, {method}, {header}, {value}, {paths}.
 unreachable  the observation written, alone, when the target did not answer.
@@ -20,8 +26,11 @@ Only the methods below are allowed: a check written as data reads, it never chan
 from .core import OutOfScope, PackError
 
 METHODS = ("GET", "HEAD", "OPTIONS", "TRACE")
-REQUEST_KEYS = {"method", "at", "path", "note", "pathsBy"}
-RULE_KEYS = {"key", "limit", "when", "header", "contains", "any", "statusIs", "statusNot", "noAnswer", "grants", "held", "failed"}
+REQUEST_KEYS = {"method", "at", "path", "note", "paths", "pathsBy", "headers"}
+RULE_KEYS = {"key", "limit", "when", "header", "contains", "lacks", "any", "statusIs", "statusNot", "noAnswer", "grants",
+             "held", "failed"}
+# A check written as data carries no credential: it sees what anybody sees.
+NO_HEADER = ("authorization", "proxy-authorization", "cookie")
 CONDITIONS = ("header", "any", "statusIs", "statusNot", "noAnswer")
 
 
@@ -36,6 +45,25 @@ def valid_class(spec):
     return (len(spec) == 3 and spec[0] in "12345" and spec.endswith("xx")) or (spec.isdigit() and 100 <= int(spec) <= 599)
 
 
+def spot(value):
+    """A path, the word its answer must hold to count and the word it must not, from a text or an object."""
+    return (value, "", "") if isinstance(value, str) else (value.get("path"), value.get("has", ""), value.get("not", ""))
+
+
+def valid_spot(value):
+    if isinstance(value, dict) and set(value) - {"path", "has", "not"}:
+        return False
+    path, has, lacks = spot(value) if isinstance(value, (str, dict)) else (None, "", "")
+    return isinstance(path, str) and path.startswith("/") and isinstance(has, str) and isinstance(lacks, str)
+
+
+def counts(body, words):
+    """Whether an answer is the thing looked for: it holds the expected word and not the excluded one."""
+    has, lacks = words
+    body = body.lower()
+    return has.lower() in body and not (lacks and lacks.lower() in body)
+
+
 def validate(entry, group_keys, technologies, where):
     """Refuses a description the runner could not play as written. group_keys: the check texts of its group."""
     request = entry.get("request")
@@ -48,9 +76,17 @@ def validate(entry, group_keys, technologies, where):
     paths_by = request.get("pathsBy", {})
     if set(paths_by) - technologies:
         raise PackError(f"{where}: pathsBy names an unknown technology")
-    for paths in [*paths_by.values(), [request.get("path", "/")]]:
-        if not isinstance(paths, list) or not all(isinstance(p, str) and p.startswith("/") for p in paths):
-            raise PackError(f"{where}: a path starts with /")
+    several = bool(paths_by) or "paths" in request
+    if several and "path" in request:
+        raise PackError(f"{where}: one path, or several with paths and pathsBy, not both")
+    for paths in [*paths_by.values(), request.get("paths", []), [request.get("path", "/")]]:
+        if not isinstance(paths, list) or not all(valid_spot(p) for p in paths):
+            raise PackError(f"{where}: a path starts with /, alone or as {{path, has, not}}")
+    sent = request.get("headers", {})
+    if not isinstance(sent, dict) or not all(isinstance(k, str) and k == k.lower() and isinstance(v, str) for k, v in sent.items()):
+        raise PackError(f"{where}: headers are named in lower case and hold a text")
+    if set(sent) & set(NO_HEADER):
+        raise PackError(f"{where}: a check written as data sends no credential")
     rules = entry.get("rules")
     if not isinstance(rules, list) or not rules:
         raise PackError(f"{where}: at least one rule")
@@ -68,8 +104,10 @@ def validate(entry, group_keys, technologies, where):
         for spec in (rule.get(c) for c in ("statusIs", "statusNot", "noAnswer")):
             if spec is not None and not valid_class(spec):
                 raise PackError(f"{where}.{name}: a status is a class (2xx) or a number")
-        if ("noAnswer" in rule) != bool(paths_by) and "noAnswer" in rule:
-            raise PackError(f"{where}.{name}: noAnswer needs pathsBy")
+        if several != ("noAnswer" in rule) and ("key" in rule or "noAnswer" in rule):
+            raise PackError(f"{where}.{name}: noAnswer goes with paths or pathsBy, and nothing else does")
+        if "contains" in rule and "lacks" in rule:
+            raise PackError(f"{where}.{name}: contains or lacks, not both")
         for condition in [rule] if "header" in rule else rule.get("any", []):
             if not isinstance(condition, dict) or not isinstance(condition.get("header"), str) \
                     or condition["header"] != condition["header"].lower():
@@ -84,6 +122,8 @@ def join(base, path):
 
 def header_holds(headers, condition):
     value = headers.get(condition["header"], "")
+    if "lacks" in condition:
+        return condition["lacks"].lower() not in value.lower()
     return bool(value) and condition.get("contains", "").lower() in value.lower()
 
 
@@ -94,20 +134,28 @@ def runner(entry):
     def play(run):
         base = run.known[request["at"]]
         secure = base.lower().startswith("https")
-        paths_by = request.get("pathsBy")
-        if paths_by:
+        paths_by, sent, note = request.get("pathsBy", {}), request.get("headers") or None, request.get("note", "")
+        words_of = {}
+        if paths_by or "paths" in request:
             # A check played on request, out of its context, tries every technology it knows.
             techs = sorted(set(paths_by) & run.stack()) or (sorted(paths_by) if entry["id"] in run.forced else [])
             answers = []
-            for tech in techs:
-                for path in paths_by[tech]:
-                    try:
-                        answers.append((path, run.client.send(request["method"], join(base, path), note=request.get("note", ""))))
-                    except OutOfScope:
-                        continue
+            for path, has, lacks in map(spot, [*request.get("paths", []), *(p for tech in techs for p in paths_by[tech])]):
+                if path in words_of:
+                    continue                    # two technologies may name the same path: it is read once
+                try:
+                    answers.append((path, run.client.send(request["method"], join(base, path), sent, note=note)))
+                    words_of[path] = (has, lacks)
+                except OutOfScope:
+                    continue
             answer = None
+            if not answers:
+                return                          # no path for what this target is made of: nothing was read, nothing is said
+            if all(a.status == 0 for _, a in answers) and "unreachable" in entry:
+                run.limit(group, entry["unreachable"], False, answers[0][1].body, [answers[0][1].evidence])
+                return
         else:
-            answer = run.client.send(request["method"], join(base, request.get("path", "")), note=request.get("note", ""))
+            answer = run.client.send(request["method"], join(base, request.get("path", "")), sent, note=note)
             answers = [("", answer)]
             if answer.status == 0 and "unreachable" in entry:
                 run.limit(group, entry["unreachable"], False, answer.body, [answer.evidence])
@@ -129,7 +177,8 @@ def runner(entry):
                 ok = inside if "statusIs" in rule else not inside
                 default = "status {status} to {method}"
             elif "noAnswer" in rule:
-                answered = {path: a.status for path, a in answers if in_class(a.status, rule["noAnswer"])}
+                answered = {path: a.status for path, a in answers if in_class(a.status, rule["noAnswer"])
+                            and counts(a.body, words_of.get(path, ("", "")))}
                 ok = not answered
                 shown = [a.evidence for path, a in answers if path in answered][:4]
                 words["paths"] = str(answered)

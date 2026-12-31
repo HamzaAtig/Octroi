@@ -24,9 +24,9 @@
    "title": "OWASP Secure Headers Project",
    "url": "https://owasp.org/www-project-secure-headers/"
   },
-  "WSTG-INFO-02": {
-   "title": "OWASP WSTG: Fingerprint Web Server",
-   "url": "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/01-Information_Gathering/02-Fingerprint_Web_Server"
+  "WSTG-v42-INFO-02": {
+   "title": "OWASP WSTG 4.2: Fingerprint Web Server",
+   "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/01-Information_Gathering/02-Fingerprint_Web_Server"
   }
  },
  "groups": {
@@ -35,7 +35,7 @@
    "read": [
     "CWE-200",
     "SECURE-HEADERS",
-    "WSTG-INFO-02"
+    "WSTG-v42-INFO-02"
    ],
    "maps": {
     "iso27002": [
@@ -58,7 +58,7 @@
      "CWE-200"
     ],
     "owasp-wstg": [
-     "WSTG-INFO-02"
+     "WSTG-v42-INFO-02"
     ]
    },
    "title": {
@@ -123,7 +123,7 @@
    "severity": "low",
    "read": [
     "CWE-209-INFO",
-    "WSTG-INFO-02"
+    "WSTG-v42-INFO-02"
    ],
    "maps": {
     "iso27002": [
@@ -143,10 +143,10 @@
      "API8:2023"
     ],
     "cwe": [
-     "CWE-209-INFO"
+     "CWE-209"
     ],
     "owasp-wstg": [
-     "WSTG-INFO-02"
+     "WSTG-v42-INFO-02"
     ]
    },
    "title": {

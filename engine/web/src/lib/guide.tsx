@@ -20,6 +20,9 @@ export interface Guide {
   /** The framework entries a group answers to: ISO/IEC 27002, DORA, OWASP, MITRE. */
   frameworks: (tag: string) => { framework: string; id: string; label: string; title: string; url: string }[];
   references: { id: string; title: string; url: string; usedBy: string[] }[];
+  /** What a capability lets an attacker do, and the title of an attack path, as the packs word them. */
+  capability: (id: string) => string;
+  chain: (id: string) => string;
 }
 
 const Context = createContext<Guide | null>(null);
@@ -53,6 +56,8 @@ export function buildGuide(guides: Guides | null, lang: Lang, failed = false): G
     tags,
     check: (name) => (lang === "en" ? name : local?.checks?.[name] ?? name),
     layer: (id) => local?.layers?.[id] ?? en?.layers?.[id] ?? id,
+    capability: (id) => local?.capabilities?.[id] ?? en?.capabilities?.[id] ?? id,
+    chain: (id) => local?.chains?.[id] ?? en?.chains?.[id] ?? id,
     family: (key) => local?.families[key] ?? en?.families[key] ?? key,
     families: Object.keys(en?.families ?? {}),
     severityText: (severity) => local?.severities[severity] ?? en?.severities[severity] ?? "",

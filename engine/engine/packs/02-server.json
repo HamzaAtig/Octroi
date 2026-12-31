@@ -61,13 +61,13 @@
    "title": "OWASP Secure Headers Project",
    "url": "https://owasp.org/www-project-secure-headers/"
   },
-  "WSTG-CONF-02": {
-   "title": "OWASP WSTG: Test Application Platform Configuration",
-   "url": "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/02-Test_Application_Platform_Configuration"
+  "WSTG-v42-CONF-02": {
+   "title": "OWASP WSTG 4.2: Test Application Platform Configuration",
+   "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/02-Test_Application_Platform_Configuration"
   },
-  "WSTG-CONF-06": {
-   "title": "OWASP WSTG: Test HTTP Methods",
-   "url": "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/06-Test_HTTP_Methods"
+  "WSTG-v42-CONF-06": {
+   "title": "OWASP WSTG 4.2: Test HTTP Methods",
+   "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/06-Test_HTTP_Methods"
   }
  },
  "groups": {
@@ -176,7 +176,7 @@
   "srv.methods": {
    "severity": "low",
    "read": [
-    "WSTG-CONF-06",
+    "WSTG-v42-CONF-06",
     "CWE-693"
    ],
    "maps": {
@@ -193,7 +193,7 @@
      "API8:2023"
     ],
     "owasp-wstg": [
-     "WSTG-CONF-06"
+     "WSTG-v42-CONF-06"
     ],
     "cwe": [
      "CWE-693"
@@ -252,7 +252,7 @@
   "srv.manage": {
    "severity": "high",
    "read": [
-    "WSTG-CONF-02",
+    "WSTG-v42-CONF-02",
     "CWE-693"
    ],
    "maps": {
@@ -273,7 +273,7 @@
      "API8:2023"
     ],
     "owasp-wstg": [
-     "WSTG-CONF-02"
+     "WSTG-v42-CONF-02"
     ],
     "cwe": [
      "CWE-693"

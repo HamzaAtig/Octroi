@@ -145,7 +145,7 @@ function Decider({ run, guide }: { run: RunDetail; guide: Guide }) {
             {[...new Set(run.campaign.capabilities.map((c) => c.id))].map((id) => (
               <li key={id} className="flex items-start gap-2">
                 <span className="mt-1"><Mark kind="diamond" tone="danger" /></span>
-                <span><span className="text-lab-ink">{t(`capability.${id}` as MessageKey)}</span>
+                <span><span className="text-lab-ink">{guide.capability(id)}</span>
                   <span className="block text-xs text-lab-muted">
                     {t("decider.gains.by")} : {[...new Set(run.campaign!.capabilities.filter((c) => c.id === id).map((c) => guide.group(c.by).title))].join(", ")}
                   </span></span>
@@ -162,7 +162,7 @@ function Decider({ run, guide }: { run: RunDetail; guide: Guide }) {
               <li key={chain.id}>
                 <div className="flex items-center gap-2">
                   <Mark kind={chain.open ? "diamond" : "ring"} tone={chain.open ? "danger" : "muted"} />
-                  <span className="text-lab-ink">{t(`chain.${chain.id}` as MessageKey)}</span>
+                  <span className="text-lab-ink">{guide.chain(chain.id)}</span>
                   <span className="text-xs text-lab-muted">
                     · {chain.open ? t("chains.open") : t("chains.reached", { reached: chain.reached, of: chain.of })}
                   </span>
@@ -172,7 +172,7 @@ function Decider({ run, guide }: { run: RunDetail; guide: Guide }) {
                     <li key={i} className="flex items-center gap-1.5">
                       {i > 0 && <span className="text-lab-muted">→</span>}
                       <span className={link.state === "reached" ? "text-lab-ink2" : "text-lab-muted"}>
-                        {t(`capability.${link.cap}` as MessageKey)}
+                        {guide.capability(link.cap)}
                       </span>
                       <StateWord kind={link.state === "reached" ? "diamond" : link.state === "held" ? "check" : "dot"}
                                  tone={link.state === "reached" ? "danger" : link.state === "held" ? "success" : "muted"}>

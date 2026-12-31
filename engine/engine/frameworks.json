@@ -42,6 +42,12 @@
     },
     "8.29": {
      "title": "Security testing in development and acceptance"
+    },
+    "8.4": {
+     "title": "Access to source code"
+    },
+    "8.16": {
+     "title": "Monitoring activities"
     }
    }
   },
@@ -134,6 +140,18 @@
     "T1557": {
      "title": "Adversary-in-the-Middle",
      "url": "https://attack.mitre.org/techniques/T1557/"
+    },
+    "T1552.001": {
+     "title": "Unsecured Credentials: Credentials In Files",
+     "url": "https://attack.mitre.org/techniques/T1552/001/"
+    },
+    "T1213": {
+     "title": "Data from Information Repositories",
+     "url": "https://attack.mitre.org/techniques/T1213/"
+    },
+    "T1083": {
+     "title": "File and Directory Discovery",
+     "url": "https://attack.mitre.org/techniques/T1083/"
     }
    }
   },
@@ -182,94 +200,179 @@
     "API8:2023": {
      "title": "Security Misconfiguration",
      "url": "https://api-security.owasp.org/editions/2023/en/0xa8-security-misconfiguration/"
+    },
+    "API9:2023": {
+     "title": "Improper Inventory Management",
+     "url": "https://api-security.owasp.org/editions/2023/en/0xa9-improper-inventory-management/"
     }
    }
   },
   "cwe": {
    "title": "MITRE Common Weakness Enumeration",
-   "short": "",
+   "short": "CWE",
    "url": "https://cwe.mitre.org/",
-   "checked": "2026-12-31, with the sources of the groups.",
+   "checked": "2026-12-31. Each title was read on its page of cwe.mitre.org (CWE 5.1, pages dated 2026-12-16). Some entries are classes that MITRE discourages for naming one vulnerability (200, 285, 345, 693): here they name the family a control answers to.",
    "entries": {
     "CWE-200": {
-     "title": "CWE-200: Exposure of Sensitive Information to an Unauthorized Actor",
+     "title": "Exposure of Sensitive Information to an Unauthorized Actor",
      "url": "https://cwe.mitre.org/data/definitions/200.html"
     },
-    "CWE-209-INFO": {
-     "title": "CWE-209: Error Message Containing Sensitive Information",
+    "CWE-209": {
+     "title": "Generation of Error Message Containing Sensitive Information",
      "url": "https://cwe.mitre.org/data/definitions/209.html"
     },
     "CWE-693": {
-     "title": "CWE-693: Protection Mechanism Failure",
+     "title": "Protection Mechanism Failure",
      "url": "https://cwe.mitre.org/data/definitions/693.html"
     },
     "CWE-306": {
-     "title": "CWE-306 Missing Authentication for Critical Functionality",
+     "title": "Missing Authentication for Critical Functionality",
      "url": "https://cwe.mitre.org/data/definitions/306.html"
     },
-    "CWE-209": {
-     "title": "CWE-209 Generation of Error Message Containing Sensitive Information",
-     "url": "https://cwe.mitre.org/data/definitions/209.html"
-    },
     "CWE-347": {
-     "title": "CWE-347 Improper Verification of Cryptographic Signature",
+     "title": "Improper Verification of Cryptographic Signature",
      "url": "https://cwe.mitre.org/data/definitions/347.html"
     },
     "CWE-345": {
-     "title": "CWE-345 Insufficient Verification of Data Authenticity",
+     "title": "Insufficient Verification of Data Authenticity",
      "url": "https://cwe.mitre.org/data/definitions/345.html"
     },
     "CWE-1391": {
-     "title": "CWE-1391: Use of Weak Credentials",
+     "title": "Use of Weak Credentials",
      "url": "https://cwe.mitre.org/data/definitions/1391.html"
     },
     "CWE-326": {
-     "title": "CWE-326: Inadequate Encryption Strength",
+     "title": "Inadequate Encryption Strength",
      "url": "https://cwe.mitre.org/data/definitions/326.html"
     },
     "CWE-601": {
-     "title": "CWE-601: URL Redirection to Untrusted Site",
+     "title": "URL Redirection to Untrusted Site",
      "url": "https://cwe.mitre.org/data/definitions/601.html"
     },
     "CWE-1004": {
-     "title": "CWE-1004: Sensitive Cookie Without 'HttpOnly' Flag",
+     "title": "Sensitive Cookie Without 'HttpOnly' Flag",
      "url": "https://cwe.mitre.org/data/definitions/1004.html"
     },
     "CWE-1021": {
-     "title": "CWE-1021: Improper Restriction of Rendered UI Layers or Frames",
+     "title": "Improper Restriction of Rendered UI Layers or Frames",
      "url": "https://cwe.mitre.org/data/definitions/1021.html"
     },
     "CWE-285": {
-     "title": "CWE-285: Improper Authorization",
+     "title": "Improper Authorization",
      "url": "https://cwe.mitre.org/data/definitions/285.html"
+    },
+    "CWE-527": {
+     "title": "Exposure of Version-Control Repository to an Unauthorized Control Sphere",
+     "url": "https://cwe.mitre.org/data/definitions/527.html"
+    },
+    "CWE-538": {
+     "title": "Insertion of Sensitive Information into Externally-Accessible File or Directory",
+     "url": "https://cwe.mitre.org/data/definitions/538.html"
+    },
+    "CWE-942": {
+     "title": "Permissive Cross-domain Security Policy with Untrusted Domains",
+     "url": "https://cwe.mitre.org/data/definitions/942.html"
+    },
+    "CWE-497": {
+     "title": "Exposure of Sensitive System Information to an Unauthorized Control Sphere",
+     "url": "https://cwe.mitre.org/data/definitions/497.html"
+    },
+    "CWE-1188": {
+     "title": "Initialization of a Resource with an Insecure Default",
+     "url": "https://cwe.mitre.org/data/definitions/1188.html"
     }
    }
   },
   "owasp-wstg": {
    "title": "OWASP Web Security Testing Guide",
-   "short": "",
-   "url": "https://owasp.org/www-project-web-security-testing-guide/",
-   "checked": "2026-12-31, with the sources of the groups.",
+   "short": "WSTG",
+   "url": "https://wstg.owasp.org/",
+   "checked": "2026-12-31. Each title was read on its page of wstg.owasp.org. The guide renumbers its tests between versions and asks for versioned identifiers, so an entry names its version: v4.2, the stable one, or latest where v4.2 has no such test. An entry of latest can move: read it again before citing it elsewhere.",
    "entries": {
-    "WSTG-INFO-02": {
-     "title": "OWASP WSTG: Fingerprint Web Server",
-     "url": "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/01-Information_Gathering/02-Fingerprint_Web_Server"
+    "WSTG-v42-INFO-02": {
+     "title": "Fingerprint Web Server",
+     "label": "WSTG 4.2 INFO-02",
+     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/01-Information_Gathering/02-Fingerprint_Web_Server"
     },
-    "WSTG-CONF-06": {
-     "title": "OWASP WSTG: Test HTTP Methods",
-     "url": "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/06-Test_HTTP_Methods"
+    "WSTG-v42-CONF-02": {
+     "title": "Test Application Platform Configuration",
+     "label": "WSTG 4.2 CONF-02",
+     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/02-Test_Application_Platform_Configuration"
     },
-    "WSTG-CONF-02": {
-     "title": "OWASP WSTG: Test Application Platform Configuration",
-     "url": "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/02-Test_Application_Platform_Configuration"
+    "WSTG-v42-CONF-06": {
+     "title": "Test HTTP Methods",
+     "label": "WSTG 4.2 CONF-06",
+     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/06-Test_HTTP_Methods"
     },
-    "WSTG-ATHZ-05": {
-     "title": "OWASP WSTG: Testing for OAuth Weaknesses",
-     "url": "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/05-Authorization_Testing/05-Testing_for_OAuth_Weaknesses"
+    "WSTG-v42-ATHZ-02": {
+     "title": "Testing for Bypassing Authorization Schema",
+     "label": "WSTG 4.2 ATHZ-02",
+     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/05-Authorization_Testing/02-Testing_for_Bypassing_Authorization_Schema"
     },
-    "WSTG-ATHZ-02": {
-     "title": "OWASP WSTG-ATHZ-02 Bypassing Authorization Schema",
-     "url": "https://wstg.owasp.org/latest/09-Authorization/02-Bypassing_Authorization_Schema"
+    "WSTG-latest-ATHZ-05": {
+     "title": "OAuth Weaknesses",
+     "label": "WSTG latest ATHZ-05",
+     "url": "https://wstg.owasp.org/latest/09-Authorization/05-OAuth_Weaknesses"
+    },
+    "WSTG-v42-CONF-04": {
+     "title": "Review Old Backup and Unreferenced Files for Sensitive Information",
+     "label": "WSTG 4.2 CONF-04",
+     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/04-Review_Old_Backup_and_Unreferenced_Files_for_Sensitive_Information"
+    },
+    "WSTG-v42-CONF-05": {
+     "title": "Enumerate Infrastructure and Application Admin Interfaces",
+     "label": "WSTG 4.2 CONF-05",
+     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/05-Enumerate_Infrastructure_and_Application_Admin_Interfaces"
+    },
+    "WSTG-v42-CLNT-07": {
+     "title": "Testing Cross Origin Resource Sharing",
+     "label": "WSTG 4.2 CLNT-07",
+     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/11-Client-side_Testing/07-Testing_Cross_Origin_Resource_Sharing"
+    },
+    "WSTG-latest-CONF-10": {
+     "title": "Content Security Policy",
+     "label": "WSTG latest CONF-10",
+     "url": "https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/10-Content_Security_Policy/"
+    }
+   }
+  },
+  "owasp-llm": {
+   "title": "OWASP Top 10 for LLM Applications 2025",
+   "short": "OWASP LLM",
+   "url": "https://genai.owasp.org/llm-top-10/",
+   "checked": "2026-12-31. Each title was read on its page of genai.owasp.org. The same site shows a 2026 list with other numbers (Unbounded Consumption is LLM06:2026, Vector and Embedding Weaknesses is LLM09:2026); whether it is final was not established, so the entries here are those of 2025 and carry their year.",
+   "entries": {
+    "LLM02:2025": {
+     "title": "Sensitive Information Disclosure",
+     "url": "https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/"
+    },
+    "LLM08:2025": {
+     "title": "Vector and Embedding Weaknesses",
+     "url": "https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/"
+    },
+    "LLM10:2025": {
+     "title": "Unbounded Consumption",
+     "url": "https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/"
+    }
+   }
+  },
+  "atlas": {
+   "title": "MITRE ATLAS",
+   "short": "ATLAS",
+   "url": "https://atlas.mitre.org/",
+   "checked": "2026-12-31. The site needs a browser, so each name was read in the official data file ATLAS-2026.12.yaml of the mitre-atlas/atlas-data repository (content version 2026.12, released 2026-12-23).",
+   "entries": {
+    "AML.T0040": {
+     "title": "AI Model Inference API Access"
+    },
+    "AML.T0034": {
+     "title": "Cost Harvesting"
+    },
+    "AML.T0024": {
+     "title": "Exfiltration via AI Inference API"
+    },
+    "AML.T0036": {
+     "title": "Data from Information Repositories"
     }
    }
   }

@@ -3,6 +3,8 @@ import { del, get, put } from "./api";
 
 /** What a test runs against. Address fields are text with one entry per line. */
 export interface Partner { name: string; url: string; allowed: boolean }
+/** A service of the target that has its own address: its kind is one the packs name. */
+export interface Service { kind: string; url: string }
 export interface Account { name: string; role: string; tenant: string; secretRef: string }
 export interface Target {
   id: string;
@@ -31,6 +33,7 @@ export interface Target {
   ranges: string;
   origin: string;
   partners: Partner[];
+  services: Service[];
   accounts: Account[];
   window: string;
   maxRate: string;
@@ -46,7 +49,7 @@ export function emptyTarget(): Target {
   return {
     id: `t${Date.now().toString(36)}`, name: "", environment: "test", description: "", appType: "assistant", appUrls: "",
     apiBase: "", openapi: "", apiInclude: "", apiExclude: "", hosts: "", ports: "", adminEndpoints: "", decoyPaths: "", issuer: "", clientId: "", redirectUri: "", probePath: "", stack: [],
-    ranges: "", origin: "inside", partners: [], accounts: [], window: "", maxRate: "5", destructive: false, contact: "",
+    ranges: "", origin: "inside", partners: [], services: [], accounts: [], window: "", maxRate: "5", destructive: false, contact: "",
     authorized: false, authorizationRef: "",
   };
 }

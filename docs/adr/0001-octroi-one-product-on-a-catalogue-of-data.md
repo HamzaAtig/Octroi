@@ -68,8 +68,9 @@ Measured facts on 2026-12-31:
 
 ## What is not decided here
 
-- The layers `ai` and `model` have technologies and no check. They are the promise of the product
-  and the next packs to write. Each check needs its sources read first, like the others.
+- The layers `ai` and `model` have one check each: whether a vector store or a model server answers
+  without a key. They are the promise of the product and hold little yet. Each check needs its
+  sources read first, like the others.
 - The assumption that a closed catalogue finds enough is not measured. The measure is one ARTEX run
   with a hosted model on the lab target, compared with the catalogue. It needs a key and a budget.
 - A person does not yet confirm what the model added before it is played. The trace shows it after.

@@ -7,12 +7,15 @@ import type { Lang } from "./types";
 
 type Text = Record<Lang, string>;
 export interface Tech { id: string; label: string | Text; layer: string; adds: Text }
+/** A kind of service a target may list beside the application: the packs name them. */
+export interface ServiceKind { id: string; label: Text; hint: Text; layer: string }
 export interface Combo { id: string; needs: string[][]; title: Text; why: Text }
 export interface Stack {
   enums: Record<string, string[]>;
   accountRoles?: string[];
   layers: { id: string; title: Text }[];
   technologies: Tech[];
+  services?: ServiceKind[];
   combos: Combo[];
 }
 

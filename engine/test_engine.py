@@ -35,9 +35,18 @@ EXPECTED = {
     "no-pkce": {("id.oidc.flows", "pkce")},
     "redirect": {("id.sso.redirect", "return")},
     "cookies": {("id.sso.session", "cookies")},
-    "framing": {("id.sso.session", "framing")},
+    # The practice target drops its frame rule everywhere, so the server check on the headers sees it too.
+    "framing": {("id.sso.session", "framing"), ("srv.headers", "frame")},
     "admin-user": {("id.authz.admin", "user")},
     "admin-open": {("id.authz.admin", "anonymous")},
+    "git": {("host.files", "repository")},
+    "env-file": {("host.files", "environment")},
+    "actuator": {("app.manage", "anonymous")},
+    "api-docs": {("app.docs", "public")},
+    "cors": {("app.cors", "origin")},
+    "no-csp": {("app.csp", "policy")},
+    "vectors-open": {("ai.vectors", "anonymous")},
+    "model-open": {("model.open", "anonymous")},
 }
 GUIDE = campaign.guide()
 NAMES = {(tag, key): text["en"] for tag, group in GUIDE["groups"].items() for key, text in group["checks"].items()}
@@ -57,7 +66,7 @@ class Practice:
         self.target.update(changes)
 
     def play(self):
-        run = core.Run(self.target, campaign.catalogue(), GUIDE, ["survey", "identity"])
+        run = core.Run(self.target, campaign.catalogue(), GUIDE, list(campaign.LAYERS))
         run.client.gap = 0
         run.play("discover", say=lambda text: None)
         run.play("checks", say=lambda text: None)
@@ -81,7 +90,7 @@ class IdentityTest(unittest.TestCase):
     def test_the_hardened_target_holds_everywhere(self):
         target, result = self.played()
         self.assertEqual([], [v for v in result["verdicts"] if not v["ok"]])
-        self.assertEqual(26, result["total"])
+        self.assertEqual(40, result["total"])
         self.assertEqual([], result["capabilities"])
         self.assertEqual([], [row for row in result["plan"] if row["state"] != "played"])
 
@@ -252,7 +261,7 @@ class CampaignTest(unittest.TestCase):
         self.assertEqual(1, len(written))
         with open(os.path.join(self.target.folder, written[0])) as f:
             result = json.load(f)
-        self.assertEqual(("campaign", "Practice target", 31), (result["kind"], result["target"]["name"], result["passed"]))
+        self.assertEqual(("campaign", "Practice target", 39), (result["kind"], result["target"]["name"], result["passed"]))
         self.assertFalse(self.target.token in out.stdout + json.dumps(result))
 
     def test_the_human_mode_pauses_with_a_plan_and_plays_only_the_chosen_checks(self):
@@ -382,7 +391,7 @@ class CampaignTest(unittest.TestCase):
 
     def test_a_campaign_does_not_start_without_the_right_to_test(self):
         for changes, reason in (({"authorized": False}, "not_authorized"), ({"environment": "production"}, "environment"),
-                                ({"apiBase": "", "issuer": "", "redirectUri": ""}, "no_address")):
+                                ({"apiBase": "", "issuer": "", "redirectUri": "", "services": []}, "no_address")):
             out = self.start(**changes)
             self.assertNotEqual(0, out.returncode)
             self.assertIn(reason, out.stderr)
@@ -407,16 +416,17 @@ class Fake:
     """A client that answers what a test wrote, and sends nothing."""
 
     def __init__(self, answers):
-        self.answers, self.evidence, self.gap, self.sent = answers, [], 0, []
+        self.answers, self.evidence, self.gap, self.sent, self.carried = answers, [], 0, [], []
 
     def clean(self, text):
         return str(text)
 
     def send(self, method, url, headers=None, body=None, shown=None, note=""):
         self.sent.append((method, url))
-        status, seen = self.answers.get((method, url), self.answers.get(method, (404, {})))
+        self.carried.append(headers or {})
+        status, seen, *text = self.answers.get((method, url), self.answers.get(method, (404, {})))
         self.evidence.append({"id": f"x{len(self.sent)}"})
-        return core.Answer(status, seen, "", f"x{len(self.sent)}")
+        return core.Answer(status, seen, text[0] if text else "", f"x{len(self.sent)}")
 
 
 class DataCheckTest(unittest.TestCase):
@@ -482,6 +492,75 @@ PACK = {
 }
 
 
+class WiderCheckTest(unittest.TestCase):
+    """The checks of the other layers, played on written answers: what counts as the thing looked for."""
+
+    def play(self, layer, answers, stack=(), **more):
+        target = {"id": "tfake", "name": "Fake", "environment": "test", "authorized": True, "apiBase": "https://app.test",
+                  "stack": list(stack), **more}
+        run = core.Run(target, campaign.catalogue(), GUIDE, [layer], client=Fake(answers))
+        # In a campaign the survey, always played, reads these two from the target.
+        run.known.update(base="https://app.test", root="https://app.test")
+        run.play("checks", say=lambda text: None)
+        return run
+
+    def failed(self, run):
+        return {(v["finding"], v["name"]) for v in run.verdicts if not v["ok"]}
+
+    def name(self, group, key):
+        return (group, GUIDE["groups"][group]["checks"][key]["en"])
+
+    def test_a_page_that_answers_to_everything_is_not_a_file(self):
+        page = (200, {}, "<html><body class=app>Welcome</body></html>")
+        run = self.play("hosting", {"GET": page})
+        self.assertEqual(set(), self.failed(run))
+        self.assertEqual(2, len(run.verdicts))
+        self.assertEqual([], run.capabilities)
+        run = self.play("hosting", {"GET": page, ("GET", "https://app.test/.git/HEAD"): (200, {}, "ref: refs/heads/main\n"),
+                                    ("GET", "https://app.test/.env"): (200, {}, "DATABASE_PASSWORD=x\n")})
+        self.assertEqual({self.name("host.files", "repository"), self.name("host.files", "environment")}, self.failed(run))
+        self.assertEqual({"read_source", "read_settings"}, {cap["id"] for cap in run.capabilities})
+        detail = next(v["detail"] for v in run.verdicts if v["name"] == self.name("host.files", "repository")[1])
+        self.assertIn("/.git/HEAD", detail)
+        self.assertNotIn("/.git/config", detail)
+
+    def test_an_origin_nobody_declared_must_not_be_allowed_by_name(self):
+        for allowed, fails in (("https://octroi-check.invalid", True), ("*", False), ("https://partner.test", False), (None, False)):
+            with self.subTest(allowed=allowed):
+                run = self.play("application", {"GET": (200, {"access-control-allow-origin": allowed} if allowed else {})})
+                self.assertEqual(fails, self.name("app.cors", "origin") in self.failed(run))
+        asked = dict(zip([url for _, url in run.client.sent], run.client.carried))
+        self.assertEqual({"origin": "https://octroi-check.invalid"}, asked["https://app.test"])
+        # No request of a check written as data carries a credential.
+        self.assertFalse([sent for sent in run.client.carried if {"authorization", "cookie"} & {name.lower() for name in sent}])
+
+    def test_a_service_is_read_at_the_address_declared_for_it_and_nowhere_else(self):
+        service = {"services": [{"kind": "model", "url": "https://model.test:11434"}]}
+        listed = {("GET", "https://model.test:11434/api/tags"): (200, {}, '{"models": [{"name": "m"}]}')}
+        run = self.play("model", listed, stack=["ollama"], **service)
+        self.assertEqual({self.name("model.open", "anonymous")}, self.failed(run))
+        self.assertEqual(["use_model_freely"], [cap["id"] for cap in run.capabilities])
+        self.assertEqual([("GET", "https://model.test:11434/api/tags")], run.client.sent)
+        # A key is asked for: the list is not given, the server holds.
+        run = self.play("model", {"GET": (401, {}, '{"error": "unauthorized"}')}, stack=["ollama"], **service)
+        self.assertEqual(set(), self.failed(run))
+        # No server declared: the check lacks its address, it is left aside and says why.
+        run = self.play("model", listed, stack=["ollama"])
+        self.assertEqual([], run.client.sent)
+        self.assertEqual([("model.server", "skipped", "needs:model")], [(row["check"], row["state"], row["reason"]) for row in run.plan])
+        # The declared service is in the scope, its neighbour is not.
+        scope = core.Scope({"services": service["services"]})
+        self.assertTrue(scope.allows("https://model.test:11434/api/tags"))
+        self.assertFalse(scope.allows("https://model.test:8000/v1/models"))
+
+    def test_the_two_new_paths_are_read_from_the_ledger(self):
+        run = self.play("ai", {("GET", "https://store.test/collections"): (200, {}, '{"result": {"collections": []}}')}, stack=["qdrant", "ollama"],
+                        services=[{"kind": "vectors", "url": "https://store.test"}])
+        from engine import chains
+        path = {chain["id"]: chain for chain in chains.build(run)}["store-then-model"]
+        self.assertEqual(("reached", "untested"), tuple(link["state"] for link in path["links"]))
+
+
 class PackTest(unittest.TestCase):
     def folder(self, pack):
         folder = tempfile.mkdtemp(prefix="lab-pack-test-")
@@ -525,7 +604,9 @@ class PackTest(unittest.TestCase):
         self.assertIn("written twice", broken(lambda p: p["checks"][1].update(id="server.headers")))
         self.assertIn("unknown technology", broken(lambda p: p["checks"][0].update(selectedBy=["cobol"])))
         self.assertIn("text and no check", broken(lambda p: p.update(checks=[])))
-        self.assertIn("unknown capability", broken(lambda p: p.update(chains=[{"id": "x", "techs": [], "links": [
+        self.assertIn("sends no credential", broken(lambda p: p["checks"][0]["request"].update(headers={"authorization": "Bearer x"})))
+        self.assertIn("in two languages", broken(lambda p: p.update(capabilities=["fly"])))
+        self.assertIn("unknown capability", broken(lambda p: p.update(chains=[{"id": "x", "title": {"en": "x", "fr": "x"}, "techs": [], "links": [
             {"cap": "fly", "by": "srv.extra"}, {"cap": "forge_token", "by": "id.jwt.weak"}]}])))
 
     def installed(self, pack):
@@ -543,19 +624,20 @@ class PackTest(unittest.TestCase):
 
     def test_every_group_answers_to_frameworks_read_on_their_source(self):
         guide = campaign.guide()
-        self.assertEqual({"iso27002", "dora", "attack", "owasp-top10", "owasp-api", "cwe", "owasp-wstg"}, set(guide["frameworks"]))
+        self.assertEqual({"iso27002", "dora", "attack", "owasp-top10", "owasp-api", "cwe", "owasp-wstg", "owasp-llm", "atlas"},
+                         set(guide["frameworks"]))
         for tag, group in guide["groups"].items():
             self.assertTrue({"iso27002", "dora", "owasp-top10"} <= set(group["maps"]), tag)
         for name, framework in guide["frameworks"].items():
             self.assertTrue(framework["checked"].startswith("2026-"), name)
 
     def test_the_layers_and_what_is_written_come_from_the_packs(self):
-        self.assertEqual(("survey", "identity", "server"), campaign.LAYERS)
+        self.assertEqual(("survey", "identity", "server", "hosting", "application", "ai", "model"), campaign.LAYERS)
         self.assertEqual(("survey",), campaign.ALWAYS)
         stack = campaign.catalogue()
         self.assertEqual(["hosting", "server", "front", "identity", "application", "database", "ai", "model"],
                          [layer["id"] for layer in stack["layers"]])
-        self.assertEqual(44, len(stack["technologies"]))
+        self.assertEqual(50, len(stack["technologies"]))
         granted = set(core.CATALOGUE.capabilities)
         with open(os.path.join(HERE, "engine", "identity.py")) as f:
             self.assertTrue(set(__import__("re").findall(r'grants="([a-z_]+)"', f.read())) <= granted)

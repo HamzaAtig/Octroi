@@ -16,6 +16,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEPT_HEADERS = ("server", "x-powered-by", "www-authenticate", "location", "content-type", "set-cookie", "x-frame-options",
                 "content-security-policy", "strict-transport-security", "cache-control", "access-control-allow-origin",
+                "access-control-allow-credentials", "vary",
                 "via", "x-application-context", "x-content-type-options", "referrer-policy", "permissions-policy", "allow")
 BODY_KEPT = 600
 # What an answer may hold that must not be copied into a result file: a value next to a name that says
@@ -49,6 +50,8 @@ class Scope:
         self.urls, self.hosts = set(), set()
         declared = lines(target.get("appUrls")) + lines(target.get("apiBase")) + lines(target.get("issuer")) \
             + lines(target.get("openapi")) + lines(target.get("redirectUri"))
+        # A service declared beside the application (a model server, a vector store) is in the scope too.
+        declared += [row.get("url", "") for row in target.get("services") or []]
         for line in declared:
             url = urllib.parse.urlsplit(line)
             if url.scheme in ("http", "https") and url.hostname:
@@ -219,6 +222,8 @@ class Run:
         self.forced = {}                # check id -> who asked for it (human, llm) though the engine would leave it aside
         self.decisions = []             # who decided what, as codes and counts: the trace of the steering
         self.started = time.time()
+        for row in target.get("services") or []:
+            self.known.setdefault(row.get("kind"), row.get("url"))      # the first address of each kind
         for layer in self.layers:
             if layer in PREPARE:
                 PREPARE[layer](self)

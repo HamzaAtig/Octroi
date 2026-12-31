@@ -1,13 +1,14 @@
 {
  "pack": "hosting",
- "about": "Declared, not written yet: the technologies of this layer describe a target, no check plays on it.",
+ "about": "What a deployment leaves at the root of a server and should not. All read-only, all described as data.",
  "layer": {
   "id": "hosting",
   "order": 1,
   "title": {
    "en": "Hosting",
    "fr": "Hébergement"
-  }
+  },
+  "play": 3
  },
  "technologies": [
   {
@@ -94,5 +95,186 @@
     "fr": "Droits du compte de service d'un pod, secrets lisibles depuis l'application, console et serveur d'API exposés, règles réseau entre namespaces."
    }
   }
- ]
+ ],
+ "references": {
+  "WSTG-v42-CONF-04": {
+   "title": "OWASP WSTG 4.2: Review Old Backup and Unreferenced Files for Sensitive Information",
+   "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/04-Review_Old_Backup_and_Unreferenced_Files_for_Sensitive_Information"
+  },
+  "CWE-527": {
+   "title": "CWE-527: Exposure of Version-Control Repository to an Unauthorized Control Sphere",
+   "url": "https://cwe.mitre.org/data/definitions/527.html"
+  },
+  "CWE-538": {
+   "title": "CWE-538: Insertion of Sensitive Information into Externally-Accessible File or Directory",
+   "url": "https://cwe.mitre.org/data/definitions/538.html"
+  },
+  "GIT-LAYOUT": {
+   "title": "Git: repository layout",
+   "url": "https://git-scm.com/docs/gitrepository-layout"
+  }
+ },
+ "groups": {
+  "host.files": {
+   "severity": "high",
+   "family": "exposure",
+   "read": [
+    "WSTG-v42-CONF-04",
+    "CWE-527",
+    "CWE-538",
+    "GIT-LAYOUT"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.4",
+     "8.9",
+     "8.12"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "attack": [
+     "T1552.001",
+     "T1213"
+    ],
+    "owasp-top10": [
+     "A02:2025"
+    ],
+    "owasp-wstg": [
+     "WSTG-v42-CONF-04"
+    ],
+    "cwe": [
+     "CWE-527",
+     "CWE-538"
+    ]
+   },
+   "title": {
+    "en": "Files that should never be served",
+    "fr": "Fichiers qui ne devraient jamais être servis"
+   },
+   "goal": {
+    "en": "The server gives neither the version history of the code nor its environment file.",
+    "fr": "Le serveur ne donne ni l'historique des versions du code ni son fichier d'environnement."
+   },
+   "how": {
+    "en": "Three paths are read at the root of the server: the HEAD and the config of a Git repository, and an environment file. An answer counts only when its body looks like the file. A page that answers to everything does not count.",
+    "fr": "Trois chemins sont lus à la racine du serveur : le HEAD et le config d'un dépôt Git, et un fichier d'environnement. Une réponse ne compte que si son corps ressemble au fichier. Une page qui répond à tout ne compte pas."
+   },
+   "attack": {
+    "en": "A deployment copied the whole working folder. From the Git folder an attacker rebuilds the source and its history, with what was once committed by mistake. The environment file often holds the passwords and the keys of the application.",
+    "fr": "Un déploiement a copié tout le dossier de travail. À partir du dossier Git, un attaquant reconstruit le code source et son historique, avec ce qui a un jour été commité par erreur. Le fichier d'environnement contient souvent les mots de passe et les clés de l'application."
+   },
+   "control": {
+    "en": "The web root holds only what is meant to be served, and the server refuses hidden files.",
+    "fr": "La racine web ne contient que ce qui doit être servi, et le serveur refuse les fichiers cachés."
+   },
+   "fix": {
+    "en": "Deploy a build, not the working folder. Refuse every path that starts with a dot, at the server or in front of it. If a file was reachable, treat what it held as known: change the passwords and the keys.",
+    "fr": "Déployer un livrable, pas le dossier de travail. Refuser tout chemin qui commence par un point, sur le serveur ou devant lui. Si un fichier a été joignable, considérer son contenu comme connu : changer les mots de passe et les clés."
+   },
+   "limits": {
+    "en": "Only these names are read. A backup or an archive kept under another name is not found.",
+    "fr": "Seuls ces noms sont lus. Une sauvegarde ou une archive rangée sous un autre nom n'est pas trouvée."
+   },
+   "fixBy": {
+    "nginx": {
+     "en": "nginx: a location rule that matches the paths starting with a dot answers 404.",
+     "fr": "nginx : une règle location qui reconnaît les chemins commençant par un point répond 404."
+    },
+    "apache": {
+     "en": "Apache: a rule on the paths starting with a dot refuses them, and the Git folder is not under the document root.",
+     "fr": "Apache : une règle sur les chemins commençant par un point les refuse, et le dossier Git n'est pas sous la racine des documents."
+    }
+   },
+   "checks": {
+    "repository": {
+     "en": "no Git repository is served",
+     "fr": "aucun dépôt Git n'est servi"
+    },
+    "environment": {
+     "en": "no environment file is served",
+     "fr": "aucun fichier d'environnement n'est servi"
+    },
+    "reachable": {
+     "en": "the address answers",
+     "fr": "l'adresse répond"
+    }
+   }
+  }
+ },
+ "checks": [
+  {
+   "id": "hosting.files.git",
+   "group": "host.files",
+   "needs": [
+    "root"
+   ],
+   "kind": "http",
+   "unreachable": "reachable",
+   "request": {
+    "method": "GET",
+    "at": "root",
+    "note": "a file of a Git repository",
+    "paths": [
+     {
+      "path": "/.git/HEAD",
+      "has": "ref:"
+     },
+     {
+      "path": "/.git/config",
+      "has": "[core]"
+     }
+    ]
+   },
+   "rules": [
+    {
+     "key": "repository",
+     "noAnswer": "2xx",
+     "grants": "read_source",
+     "held": "no file of a Git repository is served",
+     "failed": "files of a Git repository that are served: {paths}"
+    }
+   ]
+  },
+  {
+   "id": "hosting.files.env",
+   "group": "host.files",
+   "needs": [
+    "root"
+   ],
+   "kind": "http",
+   "unreachable": "reachable",
+   "request": {
+    "method": "GET",
+    "at": "root",
+    "note": "an environment file",
+    "paths": [
+     {
+      "path": "/.env",
+      "has": "=",
+      "not": "<"
+     }
+    ]
+   },
+   "rules": [
+    {
+     "key": "environment",
+     "noAnswer": "2xx",
+     "grants": "read_settings",
+     "held": "no environment file is served",
+     "failed": "an environment file is served: {paths}"
+    }
+   ]
+  }
+ ],
+ "capabilities": {
+  "read_source": {
+   "en": "Read the source code and its history.",
+   "fr": "Lire le code source et son historique."
+  },
+  "read_settings": {
+   "en": "Read the settings of the application, with the secrets kept there.",
+   "fr": "Lire les réglages de l'application, avec les secrets qui s'y trouvent."
+  }
+ }
 }

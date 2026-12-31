@@ -43,7 +43,17 @@ WEAKNESSES = {
     "headers": "the answers carry no X-Content-Type-Options, Referrer-Policy or Permissions-Policy",
     "trace": "the server answers a TRACE request",
     "manager": "a default management application answers at /manager/html",
+    "git": "the Git folder of the application is served",
+    "env-file": "an environment file is served at /.env",
+    "actuator": "the management endpoints answer without a token",
+    "api-docs": "the description of the API is given without a token",
+    "cors": "any origin is allowed by name, with credentials",
+    "no-csp": "the answers carry no content security policy",
+    "vectors-open": "the vector store answers without a key",
+    "model-open": "the model server answers without a key",
 }
+# The key the practice vector store and the practice model server ask for, unless their weakness opens them.
+SERVICE_KEY = "practice-service-key"
 CLIENT, AUDIENCE, OTHER = "practice-app", "practice-app", "other-app"
 REGISTERED = "http://127.0.0.1/callback"
 KEYS = {}
@@ -234,6 +244,13 @@ def handler(practice):
                 self.send_header("Permissions-Policy", "geolocation=(), camera=()")
             if "framing" not in practice.weak:
                 self.send_header("X-Frame-Options", "DENY")
+            if "no-csp" not in practice.weak:
+                self.send_header("Content-Security-Policy", "default-src 'none'")
+            # The weakness copies any origin into the answer and allows credentials with it.
+            if "cors" in practice.weak and self.headers.get("Origin"):
+                self.send_header("Access-Control-Allow-Origin", self.headers["Origin"])
+                self.send_header("Access-Control-Allow-Credentials", "true")
+                self.send_header("Vary", "Origin")
             for name, value in headers:
                 self.send_header(name, value)
             self.end_headers()
@@ -264,6 +281,9 @@ def handler(practice):
                 if "manager" in practice.weak:
                     return self.reply(200, "<html><title>Tomcat Manager</title></html>", "text/html; charset=utf-8")
                 return self.reply(404, {"error": "not_found"})
+            served = self.left_behind(url.path)
+            if served is not None:
+                return served
             if url.path == "/issuer/.well-known/openid-configuration":
                 return self.reply(200, practice.metadata())
             if url.path == "/issuer/jwks":
@@ -292,6 +312,37 @@ def handler(practice):
                                        "GET " + url.path + "</pre></body></html>", "text/html; charset=utf-8")
             self.reply(404, {"error": "not_found"})
 
+        def left_behind(self, path):
+            """What a deployment or a default leaves reachable. Each answers only when its weakness is open."""
+            files = {"/.git/HEAD": ("git", "ref: refs/heads/main\n"),
+                     "/.git/config": ("git", "[core]\n\trepositoryformatversion = 0\n"),
+                     "/.env": ("env-file", "APP_ENV=practice\nDATABASE_PASSWORD=practice-only\n")}
+            if path in files:
+                weak, body = files[path]
+                if weak in practice.weak:
+                    return self.reply(200, body, "text/plain; charset=utf-8") or True
+                return self.reply(404, {"error": "not_found"}) or True
+            # Read without a token: a hardened application asks for one, the weakness answers.
+            anonymous = {"/actuator/env": ("actuator", {"activeProfiles": ["practice"], "defaultProfiles": ["default"], "propertySources": []}),
+                         "/actuator/configprops": ("actuator", {"contexts": {"application": {"beans": {}}}}),
+                         "/v3/api-docs": ("api-docs", {"openapi": "3.0.1", "paths": {"/api/me": {}, "/admin/status": {}}})}
+            if path in anonymous:
+                weak, body = anonymous[path]
+                if weak in practice.weak:
+                    return self.reply(200, body) or True
+                return self.reply(401, {"error": "unauthorized"}, headers=[("WWW-Authenticate", "Bearer")]) or True
+            # A vector store and a model server, at their own address under this one. Each asks for its key.
+            services = {"/vectors/collections": ("vectors-open", {"result": {"collections": [{"name": "practice-documents"}]}, "status": "ok"}),
+                        "/model/api/tags": ("model-open", {"models": [{"name": "practice-model"}]}),
+                        "/model/v1/models": ("model-open", {"object": "list", "data": [{"id": "practice-model"}]})}
+            if path in services:
+                weak, body = services[path]
+                keyed = self.headers.get("api-key") == SERVICE_KEY or self.headers.get("Authorization") == "Bearer " + SERVICE_KEY
+                if weak in practice.weak or keyed:
+                    return self.reply(200, body) or True
+                return self.reply(401, {"error": "unauthorized"}) or True
+            return None
+
         def authorize(self, query):
             address = query.get("redirect_uri", [""])[0]
             if query.get("client_id", [""])[0] != CLIENT or not practice.return_allowed(address):
@@ -316,7 +367,7 @@ def start(weak=(), port=0):
     return practice, server
 
 
-def target_of(practice, token_file, other_file="", stack=("jwt", "oidc", "sso", "java", "tomcat")):
+def target_of(practice, token_file, other_file="", stack=("jwt", "oidc", "sso", "java", "tomcat", "spring", "jsp", "qdrant", "ollama")):
     """The practice target, described the way a person would describe it on the Targets page."""
     accounts = [{"name": "alice", "role": "user", "tenant": "", "secretRef": "file:" + token_file}]
     if other_file:
@@ -326,6 +377,7 @@ def target_of(practice, token_file, other_file="", stack=("jwt", "oidc", "sso", 
             "apiExclude": "", "hosts": "", "ports": "", "adminEndpoints": "/admin/status", "decoyPaths": "", "issuer": practice.issuer,
             "clientId": CLIENT, "redirectUri": REGISTERED, "stack": sorted(stack), "ranges": "", "origin": "inside",
             "partners": [], "accounts": accounts, "window": "", "maxRate": "50", "destructive": False, "contact": "",
+            "services": [{"kind": "vectors", "url": practice.base + "/vectors"}, {"kind": "model", "url": practice.base + "/model"}],
             "authorized": True, "authorizationRef": "practice"}
 
 

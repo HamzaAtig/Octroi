@@ -290,5 +290,19 @@
   "user",
   "admin",
   "other-app"
- ]
+ ],
+ "families": {
+  "survey": {
+   "en": "Survey and disclosure",
+   "fr": "Reconnaissance et fuite d'information"
+  },
+  "hardening": {
+   "en": "Server hardening",
+   "fr": "Durcissement serveur"
+  },
+  "exposure": {
+   "en": "What should not be reachable",
+   "fr": "Ce qui ne devrait pas être joignable"
+  }
+ }
 }

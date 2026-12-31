@@ -187,13 +187,13 @@
    "title": "RFC 9700: Best Current Practice for OAuth 2.0 Security",
    "url": "https://www.rfc-editor.org/rfc/rfc9700"
   },
-  "WSTG-ATHZ-02": {
-   "title": "OWASP WSTG-ATHZ-02 Bypassing Authorization Schema",
-   "url": "https://wstg.owasp.org/latest/09-Authorization/02-Bypassing_Authorization_Schema"
+  "WSTG-v42-ATHZ-02": {
+   "title": "OWASP WSTG 4.2: Testing for Bypassing Authorization Schema",
+   "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/05-Authorization_Testing/02-Testing_for_Bypassing_Authorization_Schema"
   },
-  "WSTG-ATHZ-05": {
-   "title": "OWASP WSTG: Testing for OAuth Weaknesses",
-   "url": "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/05-Authorization_Testing/05-Testing_for_OAuth_Weaknesses"
+  "WSTG-latest-ATHZ-05": {
+   "title": "OWASP WSTG latest: OAuth Weaknesses",
+   "url": "https://wstg.owasp.org/latest/09-Authorization/05-OAuth_Weaknesses"
   }
  },
  "groups": {
@@ -895,7 +895,7 @@
    "read": [
     "RFC9700",
     "PS-OAUTH",
-    "WSTG-ATHZ-05",
+    "WSTG-latest-ATHZ-05",
     "CS-OAUTH",
     "CWE-601"
    ],
@@ -915,7 +915,7 @@
      "A07:2025"
     ],
     "owasp-wstg": [
-     "WSTG-ATHZ-05"
+     "WSTG-latest-ATHZ-05"
     ],
     "cwe": [
      "CWE-601"
@@ -1121,7 +1121,7 @@
    "read": [
     "API5",
     "CS-AUTHZ",
-    "WSTG-ATHZ-02",
+    "WSTG-v42-ATHZ-02",
     "CWE-285",
     "CWE-306"
    ],
@@ -1143,7 +1143,7 @@
      "API5:2023"
     ],
     "owasp-wstg": [
-     "WSTG-ATHZ-02"
+     "WSTG-v42-ATHZ-02"
     ],
     "cwe": [
      "CWE-285",
@@ -1373,13 +1373,28 @@
    "kind": "code"
   }
  ],
- "capabilities": [
-  "reach_without_token",
-  "forge_token",
-  "act_as_admin",
-  "replay_token",
-  "steal_login_code"
- ],
+ "capabilities": {
+  "reach_without_token": {
+   "en": "Call the application without any token.",
+   "fr": "Appeler l'application sans aucun jeton."
+  },
+  "forge_token": {
+   "en": "Write a token the application accepts, for any user.",
+   "fr": "Écrire un jeton que l'application accepte, pour n'importe quel utilisateur."
+  },
+  "act_as_admin": {
+   "en": "Reach the administration of the application.",
+   "fr": "Atteindre l'administration de l'application."
+  },
+  "replay_token": {
+   "en": "Use on this application a token taken from another one.",
+   "fr": "Utiliser sur cette application un jeton pris sur une autre."
+  },
+  "steal_login_code": {
+   "en": "Receive the login of a user who follows a link.",
+   "fr": "Recevoir la connexion d'un utilisateur qui suit un lien."
+  }
+ },
  "chains": [
   {
    "id": "forge-then-admin",
@@ -1398,7 +1413,11 @@
      "cap": "act_as_admin",
      "by": "id.authz.admin"
     }
-   ]
+   ],
+   "title": {
+    "en": "Sign any token, then reach the administration",
+    "fr": "Signer n'importe quel jeton, puis atteindre l'administration"
+   }
   },
   {
    "id": "open-then-admin",
@@ -1412,7 +1431,11 @@
      "cap": "act_as_admin",
      "by": "id.authz.admin"
     }
-   ]
+   ],
+   "title": {
+    "en": "Call without a token, then reach the administration",
+    "fr": "Appeler sans jeton, puis atteindre l'administration"
+   }
   },
   {
    "id": "forge-then-replay",
@@ -1432,7 +1455,11 @@
      "cap": "replay_token",
      "by": "id.sso.audience"
     }
-   ]
+   ],
+   "title": {
+    "en": "Sign a token, then have another application accept it",
+    "fr": "Signer un jeton, puis le faire accepter par une autre application"
+   }
   },
   {
    "id": "phish-then-forge",
@@ -1450,7 +1477,11 @@
      "cap": "forge_token",
      "by": "id.jwt.weak"
     }
-   ]
+   ],
+   "title": {
+    "en": "Take a user's login, then sign tokens at will",
+    "fr": "Prendre la connexion d'un utilisateur, puis signer des jetons à volonté"
+   }
   }
  ]
 }

@@ -1,13 +1,14 @@
 {
  "pack": "model",
- "about": "Declared, not written yet: the technologies of this layer describe a target, no check plays on it.",
+ "about": "Whether the server that runs the model answers anyone. Read-only, described as data. No prompt is sent.",
  "layer": {
   "id": "model",
   "order": 8,
   "title": {
    "en": "Model",
    "fr": "Modèle"
-  }
+  },
+  "play": 6
  },
  "technologies": [
   {
@@ -52,6 +53,257 @@
     "en": "Exposure of the model server on the network, who may call it, logs that keep the questions.",
     "fr": "Exposition du serveur de modèle sur le réseau, qui peut l'appeler, journaux qui gardent les questions."
    }
+  },
+  {
+   "id": "ollama",
+   "label": "Ollama",
+   "adds": {
+    "en": "A read of the model list: the local API asks for no key.",
+    "fr": "Une lecture de la liste des modèles : l'API locale ne demande aucune clé."
+   }
+  },
+  {
+   "id": "vllm",
+   "label": "vLLM",
+   "adds": {
+    "en": "A read of the model list with no key.",
+    "fr": "Une lecture de la liste des modèles sans clé."
+   }
+  },
+  {
+   "id": "llamacpp",
+   "label": "llama.cpp server",
+   "adds": {
+    "en": "A read of the model list with no key.",
+    "fr": "Une lecture de la liste des modèles sans clé."
+   }
+  }
+ ],
+ "services": [
+  {
+   "id": "model",
+   "label": {
+    "en": "Model server",
+    "fr": "Serveur de modèles"
+   },
+   "hint": {
+    "en": "The address of the server that runs the model, when the application hosts it.",
+    "fr": "L'adresse du serveur qui exécute le modèle, quand l'application l'héberge."
+   }
+  }
+ ],
+ "references": {
+  "OLLAMA-AUTH": {
+   "title": "Ollama documentation: Authentication",
+   "url": "https://docs.ollama.com/api/authentication"
+  },
+  "OLLAMA-FAQ": {
+   "title": "Ollama documentation: FAQ",
+   "url": "https://docs.ollama.com/faq"
+  },
+  "VLLM-SECURITY": {
+   "title": "vLLM documentation: Security",
+   "url": "https://docs.vllm.ai/en/latest/usage/security.html"
+  },
+  "LLAMACPP-SERVER": {
+   "title": "llama.cpp: server README",
+   "url": "https://raw.githubusercontent.com/ggml-org/llama.cpp/master/tools/server/README.md"
+  },
+  "LLM10-2025": {
+   "title": "OWASP Top 10 for LLM Applications 2025, LLM10: Unbounded Consumption",
+   "url": "https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/"
+  },
+  "CWE-306": {
+   "title": "CWE-306: Missing Authentication for Critical Functionality",
+   "url": "https://cwe.mitre.org/data/definitions/306.html"
+  }
+ },
+ "groups": {
+  "model.open": {
+   "severity": "high",
+   "family": "exposure",
+   "read": [
+    "OLLAMA-AUTH",
+    "OLLAMA-FAQ",
+    "VLLM-SECURITY",
+    "LLAMACPP-SERVER",
+    "LLM10-2025",
+    "CWE-306"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.5",
+     "8.20",
+     "8.3"
+    ],
+    "dora": [
+     "art9.4"
+    ],
+    "attack": [
+     "T1190"
+    ],
+    "owasp-top10": [
+     "A07:2025"
+    ],
+    "owasp-llm": [
+     "LLM10:2025"
+    ],
+    "atlas": [
+     "AML.T0040",
+     "AML.T0034"
+    ],
+    "cwe": [
+     "CWE-306"
+    ]
+   },
+   "title": {
+    "en": "Model server open without a key",
+    "fr": "Serveur de modèles ouvert sans clé"
+   },
+   "goal": {
+    "en": "The server that runs the model refuses a call with no key.",
+    "fr": "Le serveur qui exécute le modèle refuse un appel sans clé."
+   },
+   "how": {
+    "en": "The list of models is asked from the declared server with no key. An answer counts only when its body is such a list.",
+    "fr": "La liste des modèles est demandée au serveur déclaré, sans clé. Une réponse ne compte que si son corps est une telle liste."
+   },
+   "attack": {
+    "en": "A model server reached from the network with no key is used by anyone: computing at the owner's cost, a service slowed down for its users, and prompts sent around the application and its rules.",
+    "fr": "Un serveur de modèles joignable depuis le réseau sans clé est utilisé par n'importe qui : du calcul aux frais du propriétaire, un service ralenti pour ses utilisateurs, et des prompts envoyés en contournant l'application et ses règles."
+   },
+   "control": {
+    "en": "The model server listens for the application only, and asks for a key.",
+    "fr": "Le serveur de modèles n'écoute que pour l'application, et demande une clé."
+   },
+   "fix": {
+    "en": "Keep the model server on the local interface or on a private network. Where it must be reached from elsewhere, put a proxy that authenticates in front of it, with the list of the routes it lets through.",
+    "fr": "Garder le serveur de modèles sur l'interface locale ou sur un réseau privé. Là où il doit être joint d'ailleurs, placer devant lui un proxy qui authentifie, avec la liste des routes qu'il laisse passer."
+   },
+   "limits": {
+    "en": "Only the list of models is read. On vLLM a key protects that route while others stay open: a server that holds here may still answer elsewhere. No prompt is sent.",
+    "fr": "Seule la liste des modèles est lue. Sur vLLM une clé protège cette route alors que d'autres restent ouvertes : un serveur qui tient ici peut encore répondre ailleurs. Aucun prompt n'est envoyé."
+   },
+   "fixBy": {
+    "ollama": {
+     "en": "Ollama: its local API asks for no authentication. Leave it on 127.0.0.1, its default. If OLLAMA_HOST opens it to the network, put a proxy that authenticates in front of it.",
+     "fr": "Ollama : son API locale ne demande aucune authentification. La laisser sur 127.0.0.1, sa valeur par défaut. Si OLLAMA_HOST l'ouvre au réseau, placer devant elle un proxy qui authentifie."
+    },
+    "vllm": {
+     "en": "vLLM: set --api-key (VLLM_API_KEY). The key covers only some routes, /v1 and a few others. The rest stay open, so add a reverse proxy with a list of allowed routes and a firewall, as its security guide says.",
+     "fr": "vLLM : définir --api-key (VLLM_API_KEY). La clé ne couvre que certaines routes, /v1 et quelques autres. Le reste demeure ouvert : ajouter un proxy inverse avec une liste de routes autorisées et un pare-feu, comme le dit son guide de sécurité."
+    },
+    "llamacpp": {
+     "en": "llama.cpp server: set --api-key or --api-key-file, and put the server behind a reverse proxy when it can be reached from outside.",
+     "fr": "Serveur llama.cpp : définir --api-key ou --api-key-file, et placer le serveur derrière un proxy inverse quand il est joignable de l'extérieur."
+    }
+   },
+   "checks": {
+    "anonymous": {
+     "en": "the model server refuses a call with no key",
+     "fr": "le serveur de modèles refuse un appel sans clé"
+    },
+    "reachable": {
+     "en": "the address answers",
+     "fr": "l'adresse répond"
+    }
+   }
+  }
+ },
+ "checks": [
+  {
+   "id": "model.server",
+   "group": "model.open",
+   "needs": [
+    "model"
+   ],
+   "selectedBy": [
+    "ollama",
+    "vllm",
+    "llamacpp",
+    "local-model"
+   ],
+   "kind": "http",
+   "unreachable": "reachable",
+   "request": {
+    "method": "GET",
+    "at": "model",
+    "note": "the list of models, with no key",
+    "pathsBy": {
+     "ollama": [
+      {
+       "path": "/api/tags",
+       "has": "models"
+      }
+     ],
+     "vllm": [
+      {
+       "path": "/v1/models",
+       "has": "data"
+      }
+     ],
+     "llamacpp": [
+      {
+       "path": "/v1/models",
+       "has": "data"
+      }
+     ],
+     "local-model": [
+      {
+       "path": "/api/tags",
+       "has": "models"
+      },
+      {
+       "path": "/v1/models",
+       "has": "data"
+      }
+     ]
+    }
+   },
+   "rules": [
+    {
+     "key": "anonymous",
+     "noAnswer": "2xx",
+     "grants": "use_model_freely",
+     "held": "the model server gives nothing without a key",
+     "failed": "the model server answers without a key: {paths}"
+    }
+   ]
+  }
+ ],
+ "capabilities": {
+  "use_model_freely": {
+   "en": "Use the model at the owner's cost, around the application and its rules.",
+   "fr": "Utiliser le modèle aux frais du propriétaire, en contournant l'application et ses règles."
+  }
+ },
+ "chains": [
+  {
+   "id": "store-then-model",
+   "title": {
+    "en": "Rebuild the assistant outside the application: its documents, then its model",
+    "fr": "Reconstituer l'assistant hors de l'application : ses documents, puis son modèle"
+   },
+   "techs": [
+    "rag",
+    "qdrant",
+    "weaviate",
+    "chroma",
+    "ollama",
+    "vllm",
+    "llamacpp",
+    "local-model"
+   ],
+   "links": [
+    {
+     "cap": "read_knowledge_base",
+     "by": "ai.vectors"
+    },
+    {
+     "cap": "use_model_freely",
+     "by": "model.open"
+    }
+   ]
   }
  ]
 }

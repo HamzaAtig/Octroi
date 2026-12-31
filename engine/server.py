@@ -74,11 +74,10 @@ def guides():
     en["frameworks"] = more["frameworks"]
     en["layers"] = {layer: text["en"] for layer, text in more["layers"].items()}
     fr["layers"] = {layer: text["fr"] for layer, text in more["layers"].items()}
-    # The campaign adds a survey family (read-only fingerprinting and what it reveals).
-    en.setdefault("families", {})["survey"] = "Survey and disclosure"
-    fr.setdefault("families", {})["survey"] = "Reconnaissance et fuite d'information"
-    en["families"]["hardening"] = "Server hardening"
-    fr["families"]["hardening"] = "Durcissement serveur"
+    for lang, into in (("en", en), ("fr", fr)):
+        into.setdefault("families", {}).update({key: text[lang] for key, text in campaign.catalogue().get("families", {}).items()})
+        into["capabilities"] = {cap: text[lang] for cap, text in more["capabilities"].items()}
+        into["chains"] = {chain: text[lang] for chain, text in more["chains"].items()}
     for tag, group in more["groups"].items():
         for lang, into in (("en", en), ("fr", fr)):
             texts = {field: group[field][lang] for field in ("title", "goal", "how", "attack", "control", "fix", "limits")
@@ -341,7 +340,7 @@ class Targets:
              "apiExclude": 2000, "hosts": 2000, "ports": 200, "adminEndpoints": 300, "ranges": 2000, "window": 200,
              "maxRate": 6, "contact": 200, "authorizationRef": 200, "issuer": 300, "clientId": 120, "redirectUri": 300,
              "probePath": 300, "decoyPaths": 1000}
-    ROWS = {"partners": ("name", "url"), "accounts": ("name", "role", "tenant", "secretRef")}
+    ROWS = {"partners": ("name", "url"), "accounts": ("name", "role", "tenant", "secretRef"), "services": ("kind", "url")}
     ID = re.compile(r"^t[a-z0-9]{1,20}$")
     # Where a secret is kept, never the secret: a token typed here would be written to a file.
     SECRET = re.compile(r"^(|env:[A-Za-z_][A-Za-z0-9_]*|file:[^\n]+)$")
@@ -395,6 +394,11 @@ class Targets:
                 if field == "accounts":
                     kept["role"] = kept["role"] or self.catalogue["accountRoles"][0]
                     if kept["role"] not in self.catalogue["accountRoles"] or not self.SECRET.match(kept["secretRef"]):
+                        raise ValueError(field)
+                if field == "services":
+                    # A kind the packs name, and an address a request can be sent to.
+                    if kept["kind"] not in {s["id"] for s in self.catalogue.get("services", [])} \
+                            or not re.match(r"^https?://[^\s/]+", kept["url"]):
                         raise ValueError(field)
                 if field == "partners":
                     # A partner is out of scope unless the person says it agreed.
