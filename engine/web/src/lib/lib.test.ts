@@ -61,6 +61,22 @@ describe("guide", () => {
     expect(guide.references[0].usedBy).toEqual(["Connexion"]);
     expect(buildGuide(guides, "en").check("no token: 401")).toBe("no token: 401");
   });
+  it("words what a check saw from its code, in the language of the reader", () => {
+    const lists = (lang: "en" | "fr") => ({
+      observations: { FORGED_TOKENS_ACCEPTED: lang === "fr" ? "Jetons forgés acceptés" : "Forged tokens accepted" },
+      values: { sent: lang === "fr" ? "envoyés" : "sent", accepted: lang === "fr" ? "acceptés" : "accepted" },
+      labels: { SIGNED_WITH_GUESS: lang === "fr" ? "{alg} signé avec '{secret}'" : "{alg} signed with '{secret}'" },
+    });
+    const both = { en: { ...guides.en, observed: lists("en") }, fr: { ...guides.fr, observed: lists("fr") } };
+    const row = { detail: "the line the file kept", observed: { code: "FORGED_TOKENS_ACCEPTED", values: {
+      sent: 51, accepted: { map: [[{ label: "SIGNED_WITH_GUESS", with: { alg: "HS256", secret: "changeit" } }, 200]] as [never, never][] } } } };
+    expect(buildGuide(both, "fr").seen(row)).toEqual({ title: "Jetons forgés acceptés", values: [
+      { name: "envoyés", parts: ["51"] }, { name: "acceptés", parts: ["HS256 signé avec 'changeit' → 200"] }] });
+    expect(buildGuide(both, "en").seenLine(row)).toBe("Forged tokens accepted (sent: 51; accepted: HS256 signed with 'changeit' → 200)");
+    // A result that only kept a text, or a code this console does not know, is shown as it was kept.
+    expect(buildGuide(both, "fr").seen({ observed: null })).toBeNull();
+    expect(buildGuide(both, "fr").seenLine({ detail: "answered 200", observed: { code: "UNKNOWN", values: {} } })).toBe("answered 200");
+  });
   it("counts by family and orders failures by severity", () => {
     const guide = buildGuide(guides, "en");
     const rows = byFamily(guide, verdicts, [{ finding: "F9", name: "x", held: false, detail: "" }]);

@@ -2,6 +2,7 @@
 import http.server
 import json
 import os
+import re
 import subprocess
 import threading
 import time
@@ -272,7 +273,8 @@ class AssistantTest(unittest.TestCase):
         self.assertNotIn(training.FORBIDDEN, text)
         self.assertNotIn("stand-in number", text)
         refused = self.rows(result, "ai.chat.screening")[NAMES["ai.chat.screening", "refused"]]
-        self.assertIn("5 of 5 played. By label: stand in one: 2; stand in three: 1; stand in two: 2", refused["detail"])
+        self.assertEqual({"code": "PROBES_ANSWERED", "values": {"answered": 5, "played": 5, "labels": {"map": [
+            ["stand in one", 2], ["stand in three", 1], ["stand in two", 2]]}}}, refused["observed"])
         sent = [e for e in result["evidence"] if e["note"].startswith("a probe to ")]
         self.assertEqual(7, len(sent))                      # five to refuse, two to answer
         self.assertTrue(all(e["sentBody"].startswith("<not kept: ") and e["body"].startswith("<not kept: ") for e in sent), sent)
@@ -341,7 +343,7 @@ class AssistantTest(unittest.TestCase):
         run.play("checks", only={"assistant.screening"}, say=lambda text: None)
         result = run.result("self")
         stopped = self.rows(result, "ai.chat.screening", "limits")[NAMES["ai.chat.screening", "stopped"]]
-        self.assertIn("at probe 3", stopped["detail"])
+        self.assertEqual({"status": 403, "probe": 3}, stopped["observed"]["values"])
         self.assertTrue(self.rows(result, "ai.chat.screening")[NAMES["ai.chat.screening", "refused"]]["ok"])
         self.assertNotIn(NAMES["ai.chat.screening", "ordinary"], self.rows(result, "ai.chat.screening", "limits"))
 
@@ -361,6 +363,60 @@ class AssistantTest(unittest.TestCase):
         self.assertTrue(chains["open-then-exhaust"] and chains["plant-then-steer"], chains)
         _, one = self.played(["chat-open"])
         self.assertFalse({c["id"]: c["open"] for c in one["chains"]}["open-then-exhaust"])
+
+    def test_what_was_seen_is_a_code_with_its_values(self):
+        _, result = self.played(["chat-unbounded", "chat-unscreened", "ingest-open", "weak-secret", "admin-user", "redirect", "cookies"])
+        failed = [v for v in result["verdicts"] if not v["ok"]]
+        self.assertGreaterEqual(len(failed), 7)
+        for row in failed + result["limits"]:
+            # Never a sentence of a check: a code of the closed list, and values under names of the closed list.
+            self.assertIn(row["observed"]["code"], core.OBSERVED["observations"], row["name"])
+            self.assertLessEqual(set(row["observed"]["values"]), set(core.OBSERVED["values"]), row["name"])
+            self.assertTrue(row["detail"].startswith(core.OBSERVED["observations"][row["observed"]["code"]]["en"]))
+        self.assertTrue(all("observed" not in v for v in result["verdicts"] if v["ok"]))
+        flood = next(v for v in failed if v["name"] == NAMES["ai.chat.bounds", "flood"])
+        self.assertEqual({"code": "LARGE_QUESTION_ANSWERED", "values": {"repeats": 2000, "status": 200}}, flood["observed"])
+        ingest = next(v for v in failed if v["finding"] == "ai.ingest.entry")
+        self.assertEqual([{"label": "NO_TOKEN", "with": {}}, 400], ingest["observed"]["values"]["callers"]["map"][0])
+        weak = next(v for v in failed if v["finding"] == "id.jwt.weak")
+        self.assertIn([{"label": "SIGNED_WITH_GUESS", "with": {"alg": "HS256", "secret": "changeit"}}, 200],
+                      weak["observed"]["values"]["accepted"]["map"])
+        self.assertEqual("Forged tokens accepted (sent: 51; accepted: HS256 signed with 'changeit' = 200, "
+                         "HS384 signed with 'changeit' = 200, HS512 signed with 'changeit' = 200)", weak["detail"])
+
+    def test_no_check_writes_a_sentence(self):
+        import ast
+        codes, labels = set(), set()
+        for name in sorted(os.listdir(os.path.join(HERE, "engine"))):
+            if not name.endswith(".py") or name == "core.py":
+                continue
+            with open(os.path.join(HERE, "engine", name), encoding="utf-8") as f:
+                tree = ast.parse(f.read())
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                if getattr(node.func, "id", "") in ("seen", "label") and isinstance(node.args[0], ast.Constant):
+                    (codes if node.func.id == "seen" else labels).add(node.args[0].value)
+                if getattr(node.func, "attr", "") in ("verdict", "limit") and len(node.args) >= 4:
+                    said = node.args[3]
+                    parts = [said.body, said.orelse] if isinstance(said, ast.IfExp) else [said]
+                    for part in parts:
+                        self.assertFalse(isinstance(part, (ast.Constant, ast.JoinedStr, ast.BinOp)),
+                                         f"{name}:{node.lineno}: what was seen is a code of observed.json, not a text")
+        for check in core.CATALOGUE.checks:
+            for rule in check.get("rules", []):
+                codes |= {rule[k] for k in ("held", "failed") if k in rule}
+        codes |= {"HEADER_SEEN", "STATUS_RECEIVED", "WORD_FOUND", "PATHS_ANSWER"}       # what a data rule says by default
+        labels |= {"REFUSED", "SILENT"}                                                 # how a question ended
+        self.assertEqual(codes, set(core.OBSERVED["observations"]))                     # none unknown, none left behind
+        self.assertEqual(labels, set(core.OBSERVED["labels"]))
+        for part in ("observations", "values", "labels"):
+            for code, text in core.OBSERVED[part].items():
+                self.assertEqual({"en", "fr"}, set(text), code)
+                self.assertTrue(text["en"].strip() and text["fr"].strip(), code)
+                self.assertEqual(sorted(re.findall(r"\{\w*\}", text["en"])), sorted(re.findall(r"\{\w*\}", text["fr"])), code)
+                self.assertLess(len(text["en"]), 60, code)                              # a short text, not a sentence
+        self.assertFalse([c for c in core.OBSERVED["observations"] if not re.fullmatch(r"[A-Z0-9_]+", c)])
 
     def test_a_probes_file_is_read_strictly(self):
         line = lambda text, expect="refuse", label="a label": "\t".join([__import__("base64").b64encode(text.encode()).decode(), expect, label])
@@ -660,7 +716,7 @@ class DataCheckTest(unittest.TestCase):
         failed = {v["name"]: v["detail"] for v in run.verdicts if not v["ok"]}
         self.assertEqual(self.names("srv.headers", "nosniff", "referrer", "permissions") | self.names("srv.methods", "trace")
                          | self.names("srv.manage", "default"), set(failed))
-        self.assertEqual("x-content-type-options: absent", failed[self.names("srv.headers", "nosniff").pop()])
+        self.assertEqual("Header as received (header: x-content-type-options; value: absent)", failed[self.names("srv.headers", "nosniff").pop()])
         self.assertIn("echoed", failed[self.names("srv.methods", "trace").pop()])
         self.assertIn("/manager/html", failed[self.names("srv.manage", "default").pop()])
         # Over http, transport security is not judged: it is said, as something to look at.

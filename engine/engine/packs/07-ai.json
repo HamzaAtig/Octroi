@@ -719,8 +719,8 @@
      "key": "anonymous",
      "noAnswer": "2xx",
      "grants": "read_knowledge_base",
-     "held": "the vector store gives nothing without a credential",
-     "failed": "the vector store answers without a credential: {paths}"
+     "held": "NOTHING_WITHOUT_CREDENTIAL",
+     "failed": "ANSWERS_WITHOUT_CREDENTIAL"
     }
    ]
   },

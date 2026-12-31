@@ -462,8 +462,8 @@
      "key": "dump",
      "noAnswer": "2xx",
      "grants": "read_database",
-     "held": "no database dump is served",
-     "failed": "database dumps that are served: {paths}"
+     "held": "NOTHING_SERVED",
+     "failed": "FILES_SERVED"
     }
    ]
   },
@@ -499,8 +499,8 @@
      "key": "file",
      "noAnswer": "2xx",
      "grants": "read_database",
-     "held": "no database file is served",
-     "failed": "database files that are served: {paths}"
+     "held": "NOTHING_SERVED",
+     "failed": "FILES_SERVED"
     }
    ]
   },
@@ -542,8 +542,8 @@
      "key": "console",
      "noAnswer": "2xx",
      "grants": "reach_database_console",
-     "held": "no database console answers",
-     "failed": "database consoles that answer: {paths}"
+     "held": "NOTHING_ANSWERS",
+     "failed": "PATHS_ANSWER"
     }
    ]
   },
@@ -591,8 +591,8 @@
      "key": "anonymous",
      "noAnswer": "2xx",
      "grants": "read_database",
-     "held": "the data store gives nothing without a credential",
-     "failed": "the data store answers without a credential: {paths}"
+     "held": "NOTHING_WITHOUT_CREDENTIAL",
+     "failed": "ANSWERS_WITHOUT_CREDENTIAL"
     }
    ]
   }

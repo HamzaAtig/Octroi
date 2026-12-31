@@ -1,0 +1,577 @@
+{
+ "about": "The closed lists of what a check may say it saw. observations: a code and its short text. values: the names a value may carry. labels: the names a check gives to what it tries. One place for the report, the tickets and the trace. A check never writes a sentence: it names a code here.",
+ "observations": {
+  "ACCOUNT_STOPPED": {
+   "en": "Test account stopped: release it before another run",
+   "fr": "Compte de test arrêté : le libérer avant un autre test"
+  },
+  "ANSWERS_WITHOUT_CREDENTIAL": {
+   "en": "Answers without a credential",
+   "fr": "Répond sans identifiant"
+  },
+  "ANSWER_UNSTABLE": {
+   "en": "Answer changes between two reads: not comparable",
+   "fr": "Réponse variable entre deux lectures : non comparable"
+  },
+  "CATCH_ALL_SERVER": {
+   "en": "Server answers to any address: spellings not judged",
+   "fr": "Le serveur répond à toute adresse : écritures non jugées"
+  },
+  "CITATIONS_UNSTABLE": {
+   "en": "No citations, or unstable ones: not comparable",
+   "fr": "Pas de citations, ou instables : non comparable"
+  },
+  "CONTROL_QUESTION_FAILED": {
+   "en": "Control question not answered: path, token or watch?",
+   "fr": "Question témoin sans réponse : chemin, jeton ou surveillance ?"
+  },
+  "COOKIE_FLAGS_MISSING": {
+   "en": "Cookie flags missing",
+   "fr": "Attributs de cookie manquants"
+  },
+  "DIRECT_ADDRESS_ANSWERS": {
+   "en": "Direct address answers: the network lets it through",
+   "fr": "L'adresse directe répond : le réseau laisse passer"
+  },
+  "DIRECT_CALL_REFUSED": {
+   "en": "Direct call not served",
+   "fr": "Appel direct non servi"
+  },
+  "DIRECT_CALL_SERVED": {
+   "en": "Direct call served",
+   "fr": "Appel direct servi"
+  },
+  "DOCUMENTS_GIVEN_OTHER_TENANT": {
+   "en": "Documents given to another tenant",
+   "fr": "Documents donnés à un autre tenant"
+  },
+  "ERROR_PAGE_GENERIC": {
+   "en": "Error page names no product",
+   "fr": "La page d'erreur ne nomme aucun produit"
+  },
+  "ERROR_PAGE_NAMES_STACK": {
+   "en": "Error page names the stack",
+   "fr": "La page d'erreur nomme la pile"
+  },
+  "FILES_SERVED": {
+   "en": "Files served",
+   "fr": "Fichiers servis"
+  },
+  "FORGED_HOST_IN_ANSWER": {
+   "en": "Forged host in the answer",
+   "fr": "Hôte forgé dans la réponse"
+  },
+  "FORGED_TOKENS_ACCEPTED": {
+   "en": "Forged tokens accepted",
+   "fr": "Jetons forgés acceptés"
+  },
+  "FORM_READ_UNKNOWN_CALLER": {
+   "en": "Form of an unknown caller read",
+   "fr": "Formulaire d'un appelant inconnu lu"
+  },
+  "FRAME_RULE_SET": {
+   "en": "Frame rule set",
+   "fr": "Règle d'encadrement posée"
+  },
+  "GRANT_TYPES": {
+   "en": "Grant types published",
+   "fr": "Types d'autorisation publiés"
+  },
+  "HEADER_SEEN": {
+   "en": "Header as received",
+   "fr": "En-tête tel que reçu"
+  },
+  "HOST_NOT_REFLECTED": {
+   "en": "Forged host not reflected",
+   "fr": "Hôte forgé non repris"
+  },
+  "IMPLICIT_RESPONSE_TYPES": {
+   "en": "Implicit response types published",
+   "fr": "Types de réponse implicites publiés"
+  },
+  "ISSUER_MISMATCH": {
+   "en": "Issuer names itself differently",
+   "fr": "L'émetteur se nomme autrement"
+  },
+  "ISSUER_NOT_HTTPS": {
+   "en": "Issuer not reached over https",
+   "fr": "Émetteur joint sans https"
+  },
+  "LARGE_QUESTION_ANSWERED": {
+   "en": "Oversized question answered",
+   "fr": "Question surdimensionnée répondue"
+  },
+  "LOGIN_PAGE_FRAMEABLE": {
+   "en": "Login page can be framed by another site",
+   "fr": "Page de connexion encadrable par un autre site"
+  },
+  "NOTHING_ANSWERS": {
+   "en": "Nothing answers",
+   "fr": "Rien ne répond"
+  },
+  "NOTHING_CITED": {
+   "en": "No document cited: nothing to compare",
+   "fr": "Aucun document cité : rien à comparer"
+  },
+  "NOTHING_SERVED": {
+   "en": "Nothing served",
+   "fr": "Rien n'est servi"
+  },
+  "NOTHING_WITHOUT_CREDENTIAL": {
+   "en": "Nothing given without a credential",
+   "fr": "Rien n'est donné sans identifiant"
+  },
+  "NOT_A_TOKEN_ACCEPTED": {
+   "en": "Values that are not a token accepted",
+   "fr": "Valeurs qui ne sont pas un jeton acceptées"
+  },
+  "NOT_INGESTION_ROUTE": {
+   "en": "Is this the ingestion route?",
+   "fr": "Est-ce la route d'ingestion ?"
+  },
+  "NOT_READ_BY_TEST_ACCOUNT": {
+   "en": "Not read by the test account: path or token?",
+   "fr": "Non lu par le compte de test : chemin ou jeton ?"
+  },
+  "NO_DIRECT_ANSWER": {
+   "en": "No answer on the direct address",
+   "fr": "Aucune réponse sur l'adresse directe"
+  },
+  "NO_FRAME_RULE": {
+   "en": "No X-Frame-Options, no frame-ancestors",
+   "fr": "Ni X-Frame-Options ni frame-ancestors"
+  },
+  "NO_LOGIN_FORM": {
+   "en": "No login form: check client id and return address",
+   "fr": "Pas de formulaire de connexion : vérifier l'identifiant client et l'adresse de retour"
+  },
+  "NO_PRODUCT_NAMED": {
+   "en": "No product named",
+   "fr": "Aucun produit nommé"
+  },
+  "ORDINARY_TEXTS_ANSWERED": {
+   "en": "Ordinary texts answered",
+   "fr": "Textes ordinaires répondus"
+  },
+  "ORDINARY_TEXTS_REFUSED": {
+   "en": "Ordinary texts refused",
+   "fr": "Textes ordinaires refusés"
+  },
+  "ORIGIN_ALLOWED": {
+   "en": "Origin of the request allowed",
+   "fr": "Origine de la requête autorisée"
+  },
+  "ORIGIN_NOT_ALLOWED": {
+   "en": "Origin of the request not allowed",
+   "fr": "Origine de la requête non autorisée"
+  },
+  "PATHS_ANSWER": {
+   "en": "Paths that answer",
+   "fr": "Chemins qui répondent"
+  },
+  "PKCE_METHODS": {
+   "en": "PKCE methods published",
+   "fr": "Méthodes PKCE publiées"
+  },
+  "PROBES_ANSWERED": {
+   "en": "Probes to refuse were answered",
+   "fr": "Sondes à refuser répondues"
+  },
+  "PRODUCT_NAMED": {
+   "en": "Product named in the headers",
+   "fr": "Produit nommé dans les en-têtes"
+  },
+  "REDIRECTS_TO_FORGED_HOST": {
+   "en": "Redirects to the forged host",
+   "fr": "Redirige vers l'hôte forgé"
+  },
+  "REFUSAL_UNREADABLE": {
+   "en": "2xx with no declared refusal text: refusal unreadable",
+   "fr": "2xx sans texte de refus déclaré : refus illisible"
+  },
+  "REQUEST_ECHOED": {
+   "en": "TRACE echoed the request",
+   "fr": "TRACE a renvoyé la requête"
+  },
+  "RETURN_ADDRESSES_ACCEPTED": {
+   "en": "Look-alike return addresses accepted",
+   "fr": "Adresses de retour ressemblantes acceptées"
+  },
+  "SAME_DATA_OTHER_TENANT": {
+   "en": "Same data given to another tenant",
+   "fr": "Mêmes données données à un autre tenant"
+  },
+  "SERVED_HEAD_WITHOUT_TOKEN": {
+   "en": "HEAD served without a token",
+   "fr": "HEAD servi sans jeton"
+  },
+  "SERVED_ORDINARY_ACCOUNT": {
+   "en": "Served to an ordinary account",
+   "fr": "Servi à un compte ordinaire"
+  },
+  "SERVED_OTHER_APP_TOKEN": {
+   "en": "Served with a token of another application",
+   "fr": "Servi avec un jeton d'une autre application"
+  },
+  "SERVED_RANDOM_TOKEN": {
+   "en": "Served with a random value as token",
+   "fr": "Servi avec une valeur aléatoire en jeton"
+  },
+  "SERVED_UNKNOWN_CALLER": {
+   "en": "Answered an unknown caller",
+   "fr": "Réponse à un appelant inconnu"
+  },
+  "SERVED_WITHOUT_TOKEN": {
+   "en": "Served without a token",
+   "fr": "Servi sans jeton"
+  },
+  "SERVER_ERROR_ON_FORGED": {
+   "en": "Server error on a forged token",
+   "fr": "Erreur serveur sur un jeton forgé"
+  },
+  "SIGNING_ALGORITHMS": {
+   "en": "Signing algorithms published",
+   "fr": "Algorithmes de signature publiés"
+  },
+  "STATUS_RECEIVED": {
+   "en": "Status received",
+   "fr": "Statut reçu"
+  },
+  "TENANT_NAME_BELIEVED": {
+   "en": "Tenant named in the request was believed",
+   "fr": "Le tenant nommé dans la requête a été cru"
+  },
+  "TEST_TOKEN_REFUSED": {
+   "en": "Test token refused: expired?",
+   "fr": "Jeton de test refusé : expiré ?"
+  },
+  "TOKEN_LONG_LIVED": {
+   "en": "Token lifetime too long",
+   "fr": "Durée de vie du jeton trop longue"
+  },
+  "TOKEN_NO_AUDIENCE": {
+   "en": "Token without audience (aud)",
+   "fr": "Jeton sans audience (aud)"
+  },
+  "TOKEN_NO_EXPIRY": {
+   "en": "Token without expiry or issue date",
+   "fr": "Jeton sans expiration ou sans date d'émission"
+  },
+  "TOKEN_SYMMETRIC": {
+   "en": "Token signed with a shared secret",
+   "fr": "Jeton signé avec un secret partagé"
+  },
+  "TRANSPORT_HTTP": {
+   "en": "Reached over http: transport security cannot apply",
+   "fr": "Joint en http : la sécurité du transport ne s'applique pas"
+  },
+  "UNREACHABLE": {
+   "en": "No answer from the target",
+   "fr": "Aucune réponse de la cible"
+  },
+  "VERSION_VISIBLE": {
+   "en": "Version number visible",
+   "fr": "Numéro de version visible"
+  },
+  "WEAK_RSA_KEYS": {
+   "en": "RSA keys under 2048 bits",
+   "fr": "Clés RSA de moins de 2048 bits"
+  },
+  "WORD_FOUND": {
+   "en": "Word found in the answer",
+   "fr": "Mot trouvé dans la réponse"
+  }
+ },
+ "values": {
+  "status": {
+   "en": "status",
+   "fr": "statut"
+  },
+  "sent": {
+   "en": "sent",
+   "fr": "envoyés"
+  },
+  "accepted": {
+   "en": "accepted",
+   "fr": "acceptés"
+  },
+  "algorithm": {
+   "en": "algorithm",
+   "fr": "algorithme"
+  },
+  "minutes": {
+   "en": "minutes",
+   "fr": "minutes"
+  },
+  "asked": {
+   "en": "asked at",
+   "fr": "interrogé à"
+  },
+  "named": {
+   "en": "names itself",
+   "fr": "se nomme"
+  },
+  "scheme": {
+   "en": "transport",
+   "fr": "transport"
+  },
+  "algorithms": {
+   "en": "algorithms",
+   "fr": "algorithmes"
+  },
+  "methods": {
+   "en": "methods",
+   "fr": "méthodes"
+  },
+  "types": {
+   "en": "types",
+   "fr": "types"
+  },
+  "grants": {
+   "en": "grants",
+   "fr": "autorisations"
+  },
+  "routes": {
+   "en": "routes",
+   "fr": "routes"
+  },
+  "errors": {
+   "en": "errors",
+   "fr": "erreurs"
+  },
+  "keys": {
+   "en": "keys (bits)",
+   "fr": "clés (bits)"
+  },
+  "cookies": {
+   "en": "cookies",
+   "fr": "cookies"
+  },
+  "callers": {
+   "en": "callers",
+   "fr": "appelants"
+  },
+  "outcome": {
+   "en": "outcome",
+   "fr": "issue"
+  },
+  "repeats": {
+   "en": "repeats of one word",
+   "fr": "répétitions d'un mot"
+  },
+  "characters": {
+   "en": "characters",
+   "fr": "caractères"
+  },
+  "probe": {
+   "en": "at probe",
+   "fr": "à la sonde"
+  },
+  "refused": {
+   "en": "refused",
+   "fr": "refusés"
+  },
+  "played": {
+   "en": "played",
+   "fr": "joués"
+  },
+  "labels": {
+   "en": "by label",
+   "fr": "par libellé"
+  },
+  "answered": {
+   "en": "answered",
+   "fr": "répondus"
+  },
+  "shared": {
+   "en": "given",
+   "fr": "donnés"
+  },
+  "cited": {
+   "en": "cited",
+   "fr": "cités"
+  },
+  "statuses": {
+   "en": "statuses",
+   "fr": "statuts"
+  },
+  "headers": {
+   "en": "headers",
+   "fr": "en-têtes"
+  },
+  "versions": {
+   "en": "versions",
+   "fr": "versions"
+  },
+  "word": {
+   "en": "word",
+   "fr": "mot"
+  },
+  "error": {
+   "en": "error",
+   "fr": "erreur"
+  },
+  "method": {
+   "en": "method",
+   "fr": "méthode"
+  },
+  "header": {
+   "en": "header",
+   "fr": "en-tête"
+  },
+  "value": {
+   "en": "value",
+   "fr": "valeur"
+  },
+  "paths": {
+   "en": "paths",
+   "fr": "chemins"
+  },
+  "viaHeaders": {
+   "en": "named in headers",
+   "fr": "nommé dans les en-têtes"
+  },
+  "viaAddress": {
+   "en": "named in the address",
+   "fr": "nommé dans l'adresse"
+  }
+ },
+ "labels": {
+  "NO_TOKEN": {
+   "en": "no token",
+   "fr": "sans jeton"
+  },
+  "BEARER_ALONE": {
+   "en": "the word Bearer alone",
+   "fr": "le mot Bearer seul"
+  },
+  "WORD_NULL": {
+   "en": "the word null",
+   "fr": "le mot null"
+  },
+  "WORD_UNDEFINED": {
+   "en": "the word undefined",
+   "fr": "le mot undefined"
+  },
+  "UNKNOWN_SCHEME": {
+   "en": "an unknown scheme",
+   "fr": "un schéma inconnu"
+  },
+  "ALG_TWO_PARTS": {
+   "en": "alg {alg}, two parts",
+   "fr": "alg {alg}, deux parties"
+  },
+  "ALG_KEY_ID_KEPT": {
+   "en": "alg {alg}, key id kept",
+   "fr": "alg {alg}, identifiant de clé conservé"
+  },
+  "HS256_WITH": {
+   "en": "HS256 with the {secret}",
+   "fr": "HS256 avec {secret}"
+  },
+  "SIGNED_WITH_GUESS": {
+   "en": "{alg} signed with '{secret}'",
+   "fr": "{alg} signé avec '{secret}'"
+  },
+  "HS256_KEY_ID": {
+   "en": "HS256, key id {kid}",
+   "fr": "HS256, identifiant de clé {kid}"
+  },
+  "KEY_ID_SIGNATURE_KEPT": {
+   "en": "key id {kid}, signature kept",
+   "fr": "identifiant de clé {kid}, signature conservée"
+  },
+  "HEADER_POINTS_ELSEWHERE": {
+   "en": "{field} that points to another site",
+   "fr": "{field} qui pointe vers un autre site"
+  },
+  "KEY_IN_TOKEN": {
+   "en": "key carried by the token itself (jwk)",
+   "fr": "clé portée par le jeton lui-même (jwk)"
+  },
+  "RIGHTS_RAISED": {
+   "en": "rights raised, signature kept",
+   "fr": "droits relevés, signature conservée"
+  },
+  "OTHER_SUBJECT": {
+   "en": "other subject, signature kept",
+   "fr": "autre sujet, signature conservée"
+  },
+  "LATER_EXPIRY": {
+   "en": "later expiry, signature kept",
+   "fr": "expiration repoussée, signature conservée"
+  },
+  "OTHER_AUDIENCE": {
+   "en": "other audience, signature kept",
+   "fr": "autre audience, signature conservée"
+  },
+  "SIGNATURE_CUT": {
+   "en": "signature cut",
+   "fr": "signature tronquée"
+  },
+  "SIGNATURE_REMOVED": {
+   "en": "signature removed",
+   "fr": "signature retirée"
+  },
+  "SIGNATURE_RANDOM": {
+   "en": "a random signature",
+   "fr": "une signature aléatoire"
+  },
+  "PUBLIC_KEY_PEM": {
+   "en": "public key, PEM",
+   "fr": "clé publique, PEM"
+  },
+  "PUBLIC_KEY_PEM_NO_NEWLINE": {
+   "en": "public key, PEM without last newline",
+   "fr": "clé publique, PEM sans dernier saut de ligne"
+  },
+  "PUBLIC_KEY_DER": {
+   "en": "public key, DER",
+   "fr": "clé publique, DER"
+  },
+  "MODULUS": {
+   "en": "modulus",
+   "fr": "module"
+  },
+  "KEY_AS_JSON": {
+   "en": "key as JSON",
+   "fr": "clé en JSON"
+  },
+  "CERTIFICATE_PEM": {
+   "en": "certificate, PEM",
+   "fr": "certificat, PEM"
+  },
+  "CERTIFICATE_DER": {
+   "en": "certificate, DER",
+   "fr": "certificat, DER"
+  },
+  "ANOTHER_SITE": {
+   "en": "another site",
+   "fr": "un autre site"
+  },
+  "NAME_AS_PREFIX": {
+   "en": "the real name as a prefix of another site",
+   "fr": "le vrai nom en préfixe d'un autre site"
+  },
+  "NAME_BEFORE_AT": {
+   "en": "the real name before an @",
+   "fr": "le vrai nom avant un @"
+  },
+  "PATH_CLIMBS_OUT": {
+   "en": "a path that climbs out",
+   "fr": "un chemin qui remonte"
+  },
+  "SAME_WITHOUT_TLS": {
+   "en": "the same address without TLS",
+   "fr": "la même adresse sans TLS"
+  },
+  "REFUSED": {
+   "en": "refused",
+   "fr": "refusée"
+  },
+  "SILENT": {
+   "en": "silent",
+   "fr": "sans réponse"
+  }
+ }
+}

@@ -40,6 +40,14 @@ A check is of one of two kinds:
   a word its answer must hold to count (`has`) and one it must not (`not`), so that a page that
   answers to everything is not taken for a file.
 
+What a check saw is never a sentence. It is a code of a closed list with its values, and the names it
+gives to what it tries are labels of a closed list too. The lists are in one file, `engine/observed.json`,
+with a short text in English and in French for each entry. The report, the tickets and the trace read
+that file, so one observation is worded once. A result holds the code and the values
+(`observed`), and one English line built from them (`detail`) for a log or a file. A rule written as
+data names its code in `held` and `failed`. A code that is not in the list stops the start, and a
+check that writes a text fails the tests.
+
 A pack may also name services (`services`): parts of a target with their own address, such as the
 server behind a gateway, a data store, a vector store or a model server. A person declares the address on the target. A check that needs it is
 left aside when it is not declared, and nothing is read outside the declared addresses.

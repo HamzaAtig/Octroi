@@ -35,7 +35,7 @@ export function ticketText(ticket: Ticket, subjectName: string, guide: Guide, t:
   const section = (title: string, body: string[]) => { if (body.some(Boolean)) lines.push("", `## ${title}`, ...body.filter(Boolean)); };
   const before = ticket.before;
   section(t("team.observed"), before ? [
-    `${before.detail || t("team.observed.none")} (${t("tickets.test", { date: dateTime(before.at, lang) })}, ${before.run})`,
+    `${guide.seenLine(before) || t("team.observed.none")} (${t("tickets.test", { date: dateTime(before.at, lang) })}, ${before.run})`,
     ...before.evidence.map((e) => `- ${e.method} ${e.url} : ${e.status === 0 ? t("proof.noanswer") : e.status}`),
   ] : [t("tickets.before.gone")]);
   section(t("team.why"), [group.attack]);

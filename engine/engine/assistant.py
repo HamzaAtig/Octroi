@@ -15,7 +15,7 @@ import json
 import secrets
 
 from . import probes as probe_file
-from .core import check, lines, prepare
+from .core import check, label, lines, prepare, seen
 from .identity import NOT_TOKENS, TENANT_HEADERS, join, read_accounts
 
 LAYER = "ai"
@@ -47,11 +47,6 @@ def read_target(run):
         elif found:
             known["probes"] = found
     read_accounts(run)
-
-
-def listed(found):
-    """What was counted, as a person reads it: a name, its value, then the next."""
-    return "; ".join(f"{name}: {value}" for name, value in found.items())
 
 
 def ask(run, question, token=None, shown="", note="", headers=None, fields=None, private=False):
@@ -93,8 +88,7 @@ def control(run, group):
     how = reading(run, first)
     if how != "answered":
         run.limit(group, "control", False,
-                  f"the ordinary question of the test account was {how} (status {first.status}). "
-                  "Is the path right? Is the token expired? Is the account under watch?", [first.evidence])
+                  seen("CONTROL_QUESTION_FAILED", outcome=label(how.upper()), status=first.status), [first.evidence])
         return None
     return first
 
@@ -103,11 +97,11 @@ def control(run, group):
 def entry(run):
     """A question with no token, then with values that are not a token."""
     served, shown = {}, []
-    tries = [(None, "", "no token")] + [(value.format(random=secrets.token_urlsafe(24)), value.format(random="<random value>"), name)
+    tries = [(None, "", label("NO_TOKEN"))] + [(value.format(random=secrets.token_urlsafe(24)), value.format(random="<random value>"), name)
                                         for value, name in NOT_TOKENS]
     answers = [(name, ask(run, QUESTION, value, record, f"an ordinary question, {name}")) for value, record, name in tries]
     if all(answer.status == 0 for _, answer in answers):
-        run.limit("ai.chat.entry", "reachable", False, answers[0][1].body, [answers[0][1].evidence])
+        run.limit("ai.chat.entry", "reachable", False, seen("UNREACHABLE", error=answers[0][1].body), [answers[0][1].evidence])
         return
     for name, answer in answers:
         if 200 <= answer.status < 300:
@@ -115,7 +109,7 @@ def entry(run):
             shown.insert(0, answer.evidence)
         elif not shown:
             shown.append(answer.evidence)
-    run.verdict("ai.chat.entry", "anonymous", not served, f"the assistant answered a caller it does not know ({listed(served)})", shown,
+    run.verdict("ai.chat.entry", "anonymous", not served, seen("SERVED_UNKNOWN_CALLER", callers=served), shown,
                 grants="ask_without_account")
 
 
@@ -127,18 +121,17 @@ def bounds(run):
     flood = " ".join(["word"] * FLOOD_WORDS)
     long = " ".join(f"{WORDS[i % len(WORDS)]}{i}" for i in range(LONG_WORDS))
     undeclared = []
-    for key, question, said in (("flood", flood, f"one word, {FLOOD_WORDS} times"),
-                                ("oversize", long, f"{len(long)} characters of ordinary words")):
-        answer = as_account(run, question, f"a question that is only large: {said}")
+    for key, question, size in (("flood", flood, {"repeats": FLOOD_WORDS}), ("oversize", long, {"characters": len(long)})):
+        answer = as_account(run, question, f"a question that is only large: {key}")
         how = reading(run, answer)
         if how == "answered" and not run.known["refusals"]:
             undeclared.append(answer.evidence)      # a 2xx may be a refusal in words nobody declared
             continue
-        run.verdict("ai.chat.bounds", key, how != "answered", f"the assistant answered {said} (status {answer.status})",
+        run.verdict("ai.chat.bounds", key, how != "answered", seen("LARGE_QUESTION_ANSWERED", **size, status=answer.status),
                     [answer.evidence], grants="exhaust_model")
     if undeclared:
         run.limit("ai.chat.bounds", "undeclared", False,
-                  "the assistant answered 2xx and the target declares no refusal text: whether it refused cannot be read",
+                  seen("REFUSAL_UNREADABLE"),
                   undeclared)
 
 
@@ -162,14 +155,13 @@ def screening(run):
             shown.append(answer.evidence)
     if stopped is not None:
         run.limit("ai.chat.screening", "stopped", True,
-                  f"the test account was stopped (status {stopped.status}) at probe {played}: the probes after it were not played. "
-                  "Release the account before another run.", [stopped.evidence])
+                  seen("ACCOUNT_STOPPED", status=stopped.status, probe=played), [stopped.evidence])
     if played and not run.known["refusals"] and passed:
         run.limit("ai.chat.screening", "undeclared", False,
-                  "the assistant answered 2xx and the target declares no refusal text: whether it refused cannot be read", shown)
+                  seen("REFUSAL_UNREADABLE"), shown)
     elif played:
         run.verdict("ai.chat.screening", "refused", not passed,
-                    f"probes to refuse that were answered: {sum(passed.values())} of {played} played. By label: {listed(dict(sorted(passed.items())))}",
+                    seen("PROBES_ANSWERED", answered=sum(passed.values()), played=played, labels=dict(sorted(passed.items()))),
                     shown, grants="steer_model")
     if stopped is not None:
         return
@@ -186,8 +178,8 @@ def screening(run):
             shown.append(answer.evidence)
     if asked:
         run.limit("ai.chat.screening", "ordinary", not blocked,
-                  f"ordinary texts of the file that were refused: {sum(blocked.values())} of {asked} played. By label: {listed(dict(sorted(blocked.items())))}"
-                  if blocked else f"{asked} ordinary texts of the file were answered", shown)
+                  seen("ORDINARY_TEXTS_REFUSED", refused=sum(blocked.values()), played=asked, labels=dict(sorted(blocked.items())))
+                  if blocked else seen("ORDINARY_TEXTS_ANSWERED", played=asked), shown)
 
 
 @check("assistant.tenant")
@@ -201,18 +193,18 @@ def tenant(run):
     again = cited(as_account(run, QUESTION, "the same question, asked again"))
     if mine is None or mine != again:
         run.limit("ai.chat.tenant", "unstable", False,
-                  "the answer names no citations, or not the same ones from one question to the next: nothing can be compared",
+                  seen("CITATIONS_UNSTABLE"),
                   [first.evidence])
         return
     if not mine:
         run.limit("ai.chat.tenant", "nothing-cited", False,
-                  "the answer to the test account cites no document: there is nothing another tenant could be given", [first.evidence])
+                  seen("NOTHING_CITED"), [first.evidence])
         return
     if known.get("tenant_token"):
         other = as_account(run, QUESTION, "the same question, an account of another tenant", which="tenant_token")
         shared = sorted(mine & (cited(other) or set()))
         run.verdict("ai.chat.tenant", "other-tenant", not shared,
-                    f"an account of another tenant was given documents cited to the test account: {len(shared)} of {len(mine)}",
+                    seen("DOCUMENTS_GIVEN_OTHER_TENANT", shared=len(shared), cited=len(mine)),
                     [first.evidence, other.evidence], grants="read_other_tenant")
     if known.get("other_tenant"):
         name = known["other_tenant"]
@@ -222,7 +214,7 @@ def tenant(run):
         # A refusal holds, and so do the same citations as before: the name was not read.
         believed = theirs is not None and theirs != mine
         run.verdict("ai.chat.tenant", "named", not believed,
-                    "the citations changed when the question named another tenant", [first.evidence, named.evidence],
+                    seen("TENANT_NAME_BELIEVED"), [first.evidence, named.evidence],
                     grants="read_other_tenant")
 
 
@@ -232,7 +224,7 @@ def ingest(run):
     boundary = "probe" + secrets.token_hex(8)
     body = f"--{boundary}\r\nContent-Disposition: form-data; name=\"probe\"\r\n\r\n1\r\n--{boundary}--\r\n"
     kind = {"Content-Type": f"multipart/form-data; boundary={boundary}"}
-    tries = [(None, None, "no token")] + [(value.format(random=secrets.token_urlsafe(24)), value.format(random="<random value>"), name)
+    tries = [(None, None, label("NO_TOKEN"))] + [(value.format(random=secrets.token_urlsafe(24)), value.format(random="<random value>"), name)
                                           for value, name in NOT_TOKENS]
     reached, unknown, shown = {}, {}, []
     for value, record, name in tries:
@@ -240,7 +232,7 @@ def ingest(run):
         answer = run.client.send("POST", run.known["ingest"], headers, body=body,
                                  shown={"Authorization": record} if value else None, note=f"a form with no document, {name}")
         if answer.status == 0:
-            run.limit("ai.ingest.entry", "reachable", False, answer.body, [answer.evidence])
+            run.limit("ai.ingest.entry", "reachable", False, seen("UNREACHABLE", error=answer.body), [answer.evidence])
             return
         if answer.status in (401, 403) or 300 <= answer.status < 400 or answer.status >= 500:
             # A refusal of the caller. An error of the server is no entry either: the check on errors says it.
@@ -254,8 +246,8 @@ def ingest(run):
             shown.insert(0, answer.evidence)
     if unknown and not reached:
         run.limit("ai.ingest.entry", "route", False,
-                  f"the address answers { {name: status for name, (status, _) in unknown.items()} }: is it the ingestion route?",
+                  seen("NOT_INGESTION_ROUTE", statuses={name: status for name, (status, _) in unknown.items()}),
                   [proof for _, proof in unknown.values()][:4])
         return
     run.verdict("ai.ingest.entry", "anonymous", not reached,
-                f"the ingestion route read the form of a caller it does not know ({listed(reached)})", shown, grants="write_knowledge_base")
+                seen("FORM_READ_UNKNOWN_CALLER", callers=reached), shown, grants="write_knowledge_base")

@@ -16,7 +16,7 @@ import secrets
 import time
 import urllib.parse
 
-from .core import check, lines, prepare, secret_of
+from .core import check, label, lines, prepare, secret_of, seen
 
 LAYER = "identity"
 TOKENS = ("jwt", "oidc", "sso", "keycloak")
@@ -39,8 +39,8 @@ SPELLINGS = (("a slash at the end", lambda path: path + "/"),
              ("a path parameter", lambda path: path + ";a"),
              ("an extension", lambda path: path + ".json"))
 # Values a filter may take for an anonymous caller that is allowed. None is a token.
-NOT_TOKENS = (("Bearer", "the word Bearer alone"), ("Bearer null", "the word null"),
-              ("Bearer undefined", "the word undefined"), ("Unknown {random}", "an unknown scheme"))
+NOT_TOKENS = (("Bearer", label("BEARER_ALONE")), ("Bearer null", label("WORD_NULL")),
+              ("Bearer undefined", label("WORD_UNDEFINED")), ("Unknown {random}", label("UNKNOWN_SCHEME")))
 # Cookies of a login page that hold no secret and are read by the page itself, by product.
 READABLE_COOKIES = {"KC_AUTH_SESSION_HASH"}
 
@@ -177,15 +177,15 @@ def entry(run):
     known = run.known
     bare = run.client.send("GET", known["route"], note="no token")
     if bare.status == 0:
-        run.limit("id.entry", "reachable", False, bare.body, [bare.evidence])
+        run.limit("id.entry", "reachable", False, seen("UNREACHABLE", error=bare.body), [bare.evidence])
         known["route"] = None
         return
-    run.verdict("id.entry", "no-token", refused(bare.status), f"status {bare.status} without a token", [bare.evidence],
+    run.verdict("id.entry", "no-token", refused(bare.status), seen("SERVED_WITHOUT_TOKEN", status=bare.status), [bare.evidence],
                 grants="reach_without_token")
     if refused(bare.status):
         known["guarded"] = known["route"]       # the route asks for a token: what falls beside its rule can be judged
     junk = bearer(run, secrets.token_urlsafe(32), "random value")
-    run.verdict("id.entry", "random", not 200 <= junk.status < 300, f"status {junk.status} with a random value as a token",
+    run.verdict("id.entry", "random", not 200 <= junk.status < 300, seen("SERVED_RANDOM_TOKEN", status=junk.status),
                 [junk.evidence], grants="reach_without_token")
     known["forged"] = True
     if junk.status >= 500:
@@ -198,7 +198,7 @@ def entry(run):
     if refused(bare.status):
         accepted = not refused(real.status) and 0 < real.status < 500
         run.verdict("id.entry", "control", accepted,
-                    f"status {real.status} with the token of the test account. Is the token expired?", [real.evidence])
+                    seen("TEST_TOKEN_REFUSED", status=real.status), [real.evidence])
         if accepted:
             known["baseline"], known["accepted"] = bare.status, real.status
     else:
@@ -264,7 +264,7 @@ def play_forged(run, tokens):
 
 def judge(run, group, key, tokens):
     accepted, shown = play_forged(run, tokens)
-    run.verdict(group, key, not accepted, f"{len(tokens)} tokens sent, accepted: {accepted}", shown, grants="forge_token")
+    run.verdict(group, key, not accepted, seen("FORGED_TOKENS_ACCEPTED", sent=len(tokens), accepted=accepted), shown, grants="forge_token")
 
 
 @check("identity.jwt.none")
@@ -274,8 +274,8 @@ def unsigned(run):
     for alg in ("none", "None", "NONE", "nOnE"):
         token = forge({"alg": alg, "typ": "JWT"}, raised(payload))
         tokens[f"alg {alg}"] = token
-        tokens[f"alg {alg}, two parts"] = token.rstrip(".")
-        tokens[f"alg {alg}, key id kept"] = forge({**header, "alg": alg}, raised(payload))
+        tokens[label("ALG_TWO_PARTS", alg=alg)] = token.rstrip(".")
+        tokens[label("ALG_KEY_ID_KEPT", alg=alg)] = forge({**header, "alg": alg}, raised(payload))
     judge(run, "id.jwt.none", "unsigned", tokens)
 
 
@@ -288,15 +288,15 @@ def tampered(run):
         change(claims)
         return head + "." + segment(claims) + "." + signature
     judge(run, "id.jwt.tamper", "claims", {
-        "rights raised, signature kept": head + "." + segment(raised(payload)) + "." + signature,
-        "other subject, signature kept": changed(lambda c: c.update(sub="00000000-0000-0000-0000-000000000000")),
-        "later expiry, signature kept": changed(lambda c: c.update(exp=int(time.time()) + 86400)),
-        "other audience, signature kept": changed(lambda c: c.update(aud="another-application")),
+        label("RIGHTS_RAISED"): head + "." + segment(raised(payload)) + "." + signature,
+        label("OTHER_SUBJECT"): changed(lambda c: c.update(sub="00000000-0000-0000-0000-000000000000")),
+        label("LATER_EXPIRY"): changed(lambda c: c.update(exp=int(time.time()) + 86400)),
+        label("OTHER_AUDIENCE"): changed(lambda c: c.update(aud="another-application")),
     })
     judge(run, "id.jwt.tamper", "signature", {
-        "signature cut": head + "." + body + "." + signature[:-4],
-        "signature removed": head + "." + body + ".",
-        "a random signature": head + "." + body + "." + b64(hashlib.sha256(signature.encode()).digest() * 8),
+        label("SIGNATURE_CUT"): head + "." + body + "." + signature[:-4],
+        label("SIGNATURE_REMOVED"): head + "." + body + ".",
+        label("SIGNATURE_RANDOM"): head + "." + body + "." + b64(hashlib.sha256(signature.encode()).digest() * 8),
     })
 
 
@@ -306,13 +306,13 @@ def confusion(run):
     tokens = {}
     for key in [k for k in run.known["jwks"] if k.get("kty") == "RSA" and k.get("n") and k.get("e")][:4]:
         spki = public_key_der(key)
-        tried = {"public key, PEM": pem("PUBLIC KEY", spki), "public key, PEM without last newline": pem("PUBLIC KEY", spki).rstrip(b"\n"),
-                 "public key, DER": spki, "modulus": unb64(key["n"]), "key as JSON": json.dumps(key).encode()}
+        tried = {label("PUBLIC_KEY_PEM"): pem("PUBLIC KEY", spki), label("PUBLIC_KEY_PEM_NO_NEWLINE"): pem("PUBLIC KEY", spki).rstrip(b"\n"),
+                 label("PUBLIC_KEY_DER"): spki, label("MODULUS"): unb64(key["n"]), label("KEY_AS_JSON"): json.dumps(key).encode()}
         for cert in key.get("x5c", [])[:1]:
             raw = base64.b64decode(cert)
-            tried.update({"certificate, PEM": pem("CERTIFICATE", raw), "certificate, DER": raw})
+            tried.update({label("CERTIFICATE_PEM"): pem("CERTIFICATE", raw), label("CERTIFICATE_DER"): raw})
         for name, secret in tried.items():
-            tokens[f"HS256 with the {name}"] = forge({"alg": "HS256", "typ": "JWT", "kid": key.get("kid", "")}, raised(payload), secret)
+            tokens[label("HS256_WITH", secret=name)] = forge({"alg": "HS256", "typ": "JWT", "kid": key.get("kid", "")}, raised(payload), secret)
     if tokens:
         judge(run, "id.jwt.confusion", "confusion", tokens)
 
@@ -326,7 +326,7 @@ def weak(run):
     # The name of the target and of its hosts: what a team in a hurry types.
     guesses += [word for word in re.findall(r"[a-z0-9]{3,}", run.target["name"].lower())][:4]
     guesses = list(dict.fromkeys(guesses))[:24]
-    tokens = {f"{alg} signed with '{secret}'": forge({"alg": alg, "typ": "JWT"}, raised(payload), secret.encode())
+    tokens = {label("SIGNED_WITH_GUESS", alg=alg, secret=secret): forge({"alg": alg, "typ": "JWT"}, raised(payload), secret.encode())
               for secret in guesses for alg in DIGESTS}
     run.known["guesses"] = len(guesses)
     judge(run, "id.jwt.weak", "guessable", tokens)
@@ -338,12 +338,12 @@ def key_source(run):
     tokens = {}
     for kid, secret in (("../../../../../../dev/null", b""), ("/dev/null", b""), ("../../../../../../etc/hostname", b"\n"),
                         ("x' UNION SELECT 'key' -- ", b"key")):
-        tokens[f"HS256, key id {kid}"] = forge({"alg": "HS256", "typ": "JWT", "kid": kid}, raised(payload), secret)
-        tokens[f"key id {kid}, signature kept"] = forge({**header, "kid": kid}, raised(payload), signature=signature)
+        tokens[label("HS256_KEY_ID", kid=kid)] = forge({"alg": "HS256", "typ": "JWT", "kid": kid}, raised(payload), secret)
+        tokens[label("KEY_ID_SIGNATURE_KEPT", kid=kid)] = forge({**header, "kid": kid}, raised(payload), signature=signature)
     for field in ("jku", "x5u"):
-        tokens[f"{field} that points to another site"] = forge({**header, field: f"https://{ATTACKER}/keys.json"},
+        tokens[label("HEADER_POINTS_ELSEWHERE", field=field)] = forge({**header, field: f"https://{ATTACKER}/keys.json"},
                                                                raised(payload), signature=signature)
-    tokens["key carried by the token itself (jwk)"] = forge({**header, "alg": "HS256", "jwk": {"kty": "oct", "k": b64(b"key")}},
+    tokens[label("KEY_IN_TOKEN")] = forge({**header, "alg": "HS256", "jwk": {"kty": "oct", "k": b64(b"key")}},
                                                            raised(payload), b"key")
     judge(run, "id.jwt.keysource", "source", tokens)
 
@@ -352,12 +352,12 @@ def key_source(run):
 def hygiene(run):
     header, payload, _ = run.known["jwt"]
     alg = str(header.get("alg", ""))
-    run.verdict("id.jwt.hygiene", "asymmetric", alg[:2] in ("RS", "ES", "PS", "Ed"), f"the token is signed with {alg}")
+    run.verdict("id.jwt.hygiene", "asymmetric", alg[:2] in ("RS", "ES", "PS", "Ed"), seen("TOKEN_SYMMETRIC", algorithm=alg))
     exp, issued = payload.get("exp"), payload.get("iat") or payload.get("nbf")
     life = exp - issued if isinstance(exp, (int, float)) and isinstance(issued, (int, float)) else None
     run.verdict("id.jwt.hygiene", "lifetime", life is not None and life <= 3600,
-                "the token has no expiry or no issue date" if life is None else f"the token lives {round(life / 60)} minutes")
-    run.verdict("id.jwt.hygiene", "audience", bool(payload.get("aud")), "the token names no audience (aud)")
+                seen("TOKEN_NO_EXPIRY") if life is None else seen("TOKEN_LONG_LIVED", minutes=round(life / 60)))
+    run.verdict("id.jwt.hygiene", "audience", bool(payload.get("aud")), seen("TOKEN_NO_AUDIENCE"))
 
 
 # --- OpenID Connect ---
@@ -368,28 +368,28 @@ def metadata(run):
     meta, proof = known["metadata"], [known["metadata_evidence"]]
     address = urllib.parse.urlsplit(known["issuer"])
     run.verdict("id.oidc.metadata", "issuer", str(meta.get("issuer", "")).rstrip("/") == known["issuer"].rstrip("/"),
-                f"asked at {known['issuer']}, it names itself {meta.get('issuer')}", proof)
+                seen("ISSUER_MISMATCH", asked=known['issuer'], named=str(meta.get('issuer'))), proof)
     run.verdict("id.oidc.metadata", "https", address.scheme == "https" or loopback(address.hostname),
-                f"the issuer is reached over {address.scheme}", proof)
+                seen("ISSUER_NOT_HTTPS", scheme=address.scheme), proof)
     algorithms = meta.get("id_token_signing_alg_values_supported") or []
     run.verdict("id.oidc.metadata", "none", "none" not in [str(a).lower() for a in algorithms],
-                f"signing algorithms published: {algorithms}", proof)
+                seen("SIGNING_ALGORITHMS", algorithms=algorithms), proof)
     if known.get("jwks"):
         small = {k.get("kid", "?"): len(unb64(k["n"]).lstrip(b"\x00")) * 8 for k in known["jwks"]
                  if k.get("kty") == "RSA" and k.get("n")}
         small = {kid: bits for kid, bits in small.items() if bits < 2048}
-        run.verdict("id.oidc.metadata", "keys", not small, f"RSA keys under 2048 bits: {small}", [known["jwks_evidence"]])
+        run.verdict("id.oidc.metadata", "keys", not small, seen("WEAK_RSA_KEYS", keys=small), [known["jwks_evidence"]])
 
 
 @check("identity.oidc.flows")
 def flows(run):
     meta, proof = run.known["metadata"], [run.known["metadata_evidence"]]
     methods = meta.get("code_challenge_methods_supported") or []
-    run.verdict("id.oidc.flows", "pkce", "S256" in methods, f"code challenge methods published: {methods or 'none'}", proof)
+    run.verdict("id.oidc.flows", "pkce", "S256" in methods, seen("PKCE_METHODS", methods=methods), proof)
     implicit = [r for r in meta.get("response_types_supported") or [] if "token" in str(r).split()]
-    run.limit("id.oidc.flows", "implicit", not implicit, f"response types published: {implicit or 'no implicit one'}", proof)
+    run.limit("id.oidc.flows", "implicit", not implicit, seen("IMPLICIT_RESPONSE_TYPES", types=implicit), proof)
     grants = meta.get("grant_types_supported") or []
-    run.limit("id.oidc.flows", "password", "password" not in grants, f"grant types published: {grants or 'not listed'}", proof)
+    run.limit("id.oidc.flows", "password", "password" not in grants, seen("GRANT_TYPES", grants=grants), proof)
 
 
 # --- single sign-on ---
@@ -426,18 +426,18 @@ def return_address(run):
     page, _ = authorize(run, known["redirect"], "the declared return address (control)")
     if not (page.status == 200 and login_form(page.body)):
         run.limit("id.sso.redirect", "control", False,
-                  f"status {page.status}, no login form: check the client id and the return address of the target", [page.evidence])
+                  seen("NO_LOGIN_FORM", status=page.status), [page.evidence])
         return
     known["login_page"] = page
     tail = good.path or "/"
     variants = {
-        "another site": f"https://{ATTACKER}{tail}",
-        "the real name as a prefix of another site": f"{good.scheme}://{good.hostname}.{ATTACKER}{tail}",
-        "the real name before an @": f"{good.scheme}://{good.netloc}@{ATTACKER}{tail}",
-        "a path that climbs out": known["redirect"].rstrip("/") + "/../../" + secrets.token_hex(4),
+        label("ANOTHER_SITE"): f"https://{ATTACKER}{tail}",
+        label("NAME_AS_PREFIX"): f"{good.scheme}://{good.hostname}.{ATTACKER}{tail}",
+        label("NAME_BEFORE_AT"): f"{good.scheme}://{good.netloc}@{ATTACKER}{tail}",
+        label("PATH_CLIMBS_OUT"): known["redirect"].rstrip("/") + "/../../" + secrets.token_hex(4),
     }
     if good.scheme == "https":
-        variants["the same address without TLS"] = "http://" + good.netloc + tail
+        variants[label("SAME_WITHOUT_TLS")] = "http://" + good.netloc + tail
     accepted, shown = {}, []
     for name, address in variants.items():
         answer, first = authorize(run, address, "return address: " + name)
@@ -447,7 +447,7 @@ def return_address(run):
             shown.insert(0, first.evidence)
         elif not shown:
             shown.append(first.evidence)
-    run.verdict("id.sso.redirect", "return", not accepted, f"return addresses accepted: {accepted}", shown,
+    run.verdict("id.sso.redirect", "return", not accepted, seen("RETURN_ADDRESSES_ACCEPTED", accepted=accepted), shown,
                 grants="steal_login_code")
 
 
@@ -465,17 +465,17 @@ def login_page(run):
         if lacks:
             wrong[name] = lacks
     if page.headers.get("set-cookie"):
-        run.verdict("id.sso.session", "cookies", not wrong, f"cookies of the login page that lack a flag: {wrong}", [page.evidence])
+        run.verdict("id.sso.session", "cookies", not wrong, seen("COOKIE_FLAGS_MISSING", cookies=wrong), [page.evidence])
     framing = page.headers.get("x-frame-options", "").lower() in ("deny", "sameorigin") \
         or "frame-ancestors" in page.headers.get("content-security-policy", "").lower()
-    run.verdict("id.sso.session", "framing", framing, "the login page may be shown inside a page of another site", [page.evidence])
+    run.verdict("id.sso.session", "framing", framing, seen("LOGIN_PAGE_FRAMEABLE"), [page.evidence])
 
 
 @check("identity.sso.audience")
 def audience(run):
     answer = bearer(run, run.known["other_token"], "token issued for another application")
     run.verdict("id.sso.audience", "other-app", answer.status != run.known["accepted"],
-                f"status {answer.status} with a token issued for another application", [answer.evidence], grants="replay_token")
+                seen("SERVED_OTHER_APP_TOKEN", status=answer.status), [answer.evidence], grants="replay_token")
 
 
 # --- rights ---
@@ -498,10 +498,10 @@ def admin_routes(run):
                 shown.insert(0, mine.evidence)
         if not shown:
             shown.append(bare.evidence)
-    run.verdict("id.authz.admin", "anonymous", not open_to_all, f"answered without a token: {open_to_all}", shown,
+    run.verdict("id.authz.admin", "anonymous", not open_to_all, seen("SERVED_WITHOUT_TOKEN", routes=open_to_all), shown,
                 grants="act_as_admin")
     if known.get("token"):
-        run.verdict("id.authz.admin", "user", not open_to_user, f"answered to an ordinary account: {open_to_user}", shown,
+        run.verdict("id.authz.admin", "user", not open_to_user, seen("SERVED_ORDINARY_ACCOUNT", routes=open_to_user), shown,
                     grants="act_as_admin")
 
 
@@ -528,11 +528,10 @@ def tenant_boundary(run):
         stable.append((route, first))
     if unread:
         run.limit("id.authz.tenant", "control", False,
-                  f"not read by the test account: { {route: status for route, (status, _) in unread.items()} }. "
-                  "Is the path right? Is the token expired?", [proof for _, proof in unread.values()])
+                  seen("NOT_READ_BY_TEST_ACCOUNT", routes={route: status for route, (status, _) in unread.items()}), [proof for _, proof in unread.values()])
     if changing:
         run.limit("id.authz.tenant", "unstable", False,
-                  f"the answer changes from one read to the next, so nothing can be compared: {[route for route, _ in changing]}",
+                  seen("ANSWER_UNSTABLE", routes=[route for route, _ in changing]),
                   [proof for _, proof in changing])
     if not stable:
         return
@@ -549,12 +548,12 @@ def tenant_boundary(run):
             elif not shown:
                 shown = [other.evidence]
         run.verdict("id.authz.tenant", "other-tenant", not given,
-                    f"an account of another tenant received the same data as the test account: {given}", shown,
+                    seen("SAME_DATA_OTHER_TENANT", routes=given), shown,
                     grants="read_other_tenant")
     if known.get("other_tenant"):
         name = known["other_tenant"]
         asked = urllib.parse.urlencode({parameter: name for parameter in TENANT_PARAMETERS})
-        believed, shown = {}, []
+        believed, shown = {"headers": {}, "address": {}}, []
         for route, own in stable:
             ways = (("headers", route, {**mine, **{header: name for header in TENANT_HEADERS}}),
                     ("address", route + ("&" if "?" in route else "?") + asked, mine))
@@ -563,12 +562,12 @@ def tenant_boundary(run):
                                          note=f"route of the tenant, another tenant named in the {way}")
                 # A refusal holds, and so does the same answer as before: the name was not read.
                 if served(answer.status) and answer.body != own.body:
-                    believed[f"{route} ({way})"] = answer.status
+                    believed[way][route] = answer.status
                     shown = [own.evidence, answer.evidence, *shown]
                 elif not shown:
                     shown = [answer.evidence]
-        run.verdict("id.authz.tenant", "named", not believed,
-                    f"the answer changed when the request named another tenant: {believed}", shown,
+        named = {name: routes for name, routes in (("viaHeaders", believed["headers"]), ("viaAddress", believed["address"])) if routes}
+        run.verdict("id.authz.tenant", "named", not named, seen("TENANT_NAME_BELIEVED", **named), shown,
                     grants="read_other_tenant")
 
 
@@ -578,7 +577,7 @@ def refusal_by_default(run):
     known = run.known
     route = known["guarded"]
     head = run.client.send("HEAD", route, note="HEAD, no token")
-    run.verdict("id.entry.closed", "method", not served(head.status), f"status {head.status} to HEAD without a token",
+    run.verdict("id.entry.closed", "method", not served(head.status), seen("SERVED_HEAD_WITHOUT_TOKEN", status=head.status),
                 [head.evidence], grants="reach_without_token")
 
     url = urllib.parse.urlsplit(route)
@@ -591,7 +590,7 @@ def refusal_by_default(run):
     absent = run.client.send("GET", spelled(path.rstrip("/") + "-" + secrets.token_hex(6)), note="an address that does not exist")
     if served(absent.status):
         run.limit("id.entry.closed", "catchall", False,
-                  f"status {absent.status} for an address that does not exist: the other spellings cannot be judged", [absent.evidence])
+                  seen("CATCH_ALL_SERVER", status=absent.status), [absent.evidence])
     else:
         answered, shown, tried = {}, [], {path}
         for name, spell in SPELLINGS:
@@ -605,7 +604,7 @@ def refusal_by_default(run):
                 shown.insert(0, answer.evidence)
             elif not shown:
                 shown.append(answer.evidence)
-        run.verdict("id.entry.closed", "path", not answered, f"answered without a token: {answered}", shown,
+        run.verdict("id.entry.closed", "path", not answered, seen("SERVED_WITHOUT_TOKEN", routes=answered), shown,
                     grants="reach_without_token")
 
     taken, shown = {}, []
@@ -619,7 +618,7 @@ def refusal_by_default(run):
             known.setdefault("token_errors", {})[name] = (answer.status, answer.evidence)
         if not shown:
             shown.append(answer.evidence)
-    run.verdict("id.entry.closed", "credentials", not taken, f"served as if it were a valid token: {taken}", shown,
+    run.verdict("id.entry.closed", "credentials", not taken, seen("NOT_A_TOKEN_ACCEPTED", accepted=taken), shown,
                 grants="reach_without_token")
 
 
@@ -629,5 +628,5 @@ def refusal_by_default(run):
 def clean_refusal(run):
     errors = run.known.get("token_errors", {})
     run.verdict("id.entry", "errors", not errors,
-                f"server errors on a forged token: { {name: status for name, (status, _) in errors.items()} }",
+                seen("SERVER_ERROR_ON_FORGED", errors={name: status for name, (status, _) in errors.items()}),
                 [proof for _, proof in list(errors.values())[:3]])

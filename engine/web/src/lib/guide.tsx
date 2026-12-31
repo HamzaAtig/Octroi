@@ -2,7 +2,10 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { get } from "./api";
 import { rank } from "./posture";
 import { usePrefs } from "./prefs";
-import type { GuideGroup, Guides, Lang, Limit, Severity, Verdict } from "./types";
+import type { GuideGroup, Guides, Lang, Limit, Observed, SeenValue, Severity, Verdict } from "./types";
+
+/** What a check saw, worded for the reader: the short text of its code, then each value under its name. */
+export interface SeenText { title: string; values: { name: string; parts: string[] }[] }
 
 /** The guide of the lab, read in the language of the interface. English fills what French lacks. */
 export interface Guide {
@@ -23,6 +26,10 @@ export interface Guide {
   /** What a capability lets an attacker do, and the title of an attack path, as the packs word them. */
   capability: (id: string) => string;
   chain: (id: string) => string;
+  /** What a check saw, from its code of the closed list. Null for a result that only kept a text. */
+  seen: (row: { observed?: Observed | null }) => SeenText | null;
+  /** The same on one line, or the text the result kept. */
+  seenLine: (row: { detail: string; observed?: Observed | null }) => string;
 }
 
 const Context = createContext<Guide | null>(null);
@@ -49,6 +56,27 @@ export function buildGuide(guides: Guides | null, lang: Lang, failed = false): G
     };
   };
   const tags = Object.keys(en?.groups ?? {});
+  const word = (part: "observations" | "values" | "labels", code: string) =>
+    local?.observed?.[part]?.[code] ?? en?.observed?.[part]?.[code] ?? code;
+  const none = lang === "fr" ? "aucun" : "none";
+  const one = (value: SeenValue | undefined): string => {
+    if (value === null || value === undefined) return none;
+    if (Array.isArray(value)) return value.length ? value.map(one).join(", ") : none;
+    if (typeof value === "object" && "label" in value) return word("labels", value.label).replace(/\{(\w+)\}/g, (_, name) => one(value.with[name]));
+    if (typeof value === "object") return value.map.length ? value.map.map(([name, held]) => `${one(name)} → ${one(held)}`).join(", ") : none;
+    return String(value);
+  };
+  const parts = (value: SeenValue): string[] => {
+    if (Array.isArray(value)) return value.length ? value.map(one) : [none];
+    if (value && typeof value === "object" && "map" in value) return value.map.length ? value.map.map(([name, held]) => `${one(name)} → ${one(held)}`) : [none];
+    return [one(value)];
+  };
+  const seen = (row: { observed?: Observed | null }): SeenText | null => {
+    const code = row.observed?.code;
+    if (!code || !(en?.observed?.observations?.[code])) return null;
+    return { title: word("observations", code),
+             values: Object.entries(row.observed?.values ?? {}).map(([name, value]) => ({ name: word("values", name), parts: parts(value) })) };
+  };
   return {
     ready: Boolean(guides),
     failed,
@@ -58,6 +86,13 @@ export function buildGuide(guides: Guides | null, lang: Lang, failed = false): G
     layer: (id) => local?.layers?.[id] ?? en?.layers?.[id] ?? id,
     capability: (id) => local?.capabilities?.[id] ?? en?.capabilities?.[id] ?? id,
     chain: (id) => local?.chains?.[id] ?? en?.chains?.[id] ?? id,
+    seen,
+    seenLine: (row) => {
+      const said = seen(row);
+      if (!said) return row.detail;
+      const values = said.values.map((value) => `${value.name}${lang === "fr" ? " : " : ": "}${value.parts.join(", ")}`).join("; ");
+      return values ? `${said.title} (${values})` : said.title;
+    },
     family: (key) => local?.families[key] ?? en?.families[key] ?? key,
     families: Object.keys(en?.families ?? {}),
     severityText: (severity) => local?.severities[severity] ?? en?.severities[severity] ?? "",

@@ -364,8 +364,8 @@
        "contains": "frame-ancestors"
       }
      ],
-     "held": "a frame rule is set",
-     "failed": "no X-Frame-Options and no frame-ancestors"
+     "held": "FRAME_RULE_SET",
+     "failed": "NO_FRAME_RULE"
     },
     {
      "key": "hsts",
@@ -375,7 +375,7 @@
     {
      "limit": "http",
      "when": "http",
-     "failed": "the server is reached over http, so transport security cannot apply"
+     "failed": "TRANSPORT_HTTP"
     }
    ]
   },
@@ -395,8 +395,8 @@
     {
      "key": "trace",
      "statusNot": "2xx",
-     "held": "status {status} to TRACE",
-     "failed": "status {status} to TRACE (the request was echoed)"
+     "held": "STATUS_RECEIVED",
+     "failed": "REQUEST_ECHOED"
     }
    ]
   },
@@ -435,8 +435,8 @@
     {
      "key": "default",
      "noAnswer": "2xx",
-     "held": "no default management path answers",
-     "failed": "default management paths that answer: {paths}"
+     "held": "NOTHING_ANSWERS",
+     "failed": "PATHS_ANSWER"
     }
    ]
   }

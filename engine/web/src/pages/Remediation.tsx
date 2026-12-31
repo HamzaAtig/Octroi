@@ -1,3 +1,4 @@
+import { Seen } from "../components/Seen";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronDown, ChevronRight, ClipboardCopy, RotateCcw } from "lucide-react";
@@ -31,8 +32,8 @@ function ProofOf({ proof, showDetail }: { proof: Proof; showDetail: boolean }) {
     <div className="space-y-1">
       <div>
         <Link to={`/runs/${proof.run}`} className="underline decoration-lab-border">{t("tickets.test", { date: dateTime(proof.at, lang) })}</Link>
-        {showDetail && <span className="text-lab-ink"> : {proof.detail || t("team.observed.none")}</span>}
       </div>
+      {showDetail && <Seen row={proof} />}
       {proof.evidence.length > 0 && <Exchanges ids={proof.evidence.map((e) => e.id)} evidence={proof.evidence} />}
     </div>
   );

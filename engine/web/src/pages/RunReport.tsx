@@ -1,3 +1,4 @@
+import { Seen } from "../components/Seen";
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ExternalLink, RotateCcw } from "lucide-react";
@@ -372,7 +373,7 @@ function Team({ run, guide }: { run: RunDetail; guide: Guide }) {
                         {mine.map((one) => (
                           <li key={one.name}>
                             <div className="text-lab-ink">{guide.check(one.name)}</div>
-                            <div className="text-xs text-lab-ink2 break-words">{t("team.observed")} : {one.detail || t("team.observed.none")}</div>
+                            <div className="mt-1 text-sm text-lab-ink2"><Seen row={one} /></div>
                           </li>
                         ))}
                       </ul>
@@ -409,7 +410,7 @@ function Team({ run, guide }: { run: RunDetail; guide: Guide }) {
                   </div>
                   <dl className="space-y-2">
                     <Field label={t("architect.result")}>{t(m.held ? "team.limit.stopped" : "team.limit.open")}</Field>
-                    <Field label={t("team.observed")}><code className="font-mono text-xs break-all">{m.detail}</code></Field>
+                    <Field label={t("team.observed")}><Seen row={m} /></Field>
                     <Field label={t("team.fix")}><span className="text-lab-ink">{group.limits ?? group.fix}</span></Field>
                     {run.campaign && <Field label={t("team.proof")}><Exchanges ids={m.evidence} evidence={evidence} /></Field>}
                     <Field label={t("team.read")}><References guide={guide} tag={m.finding} /></Field>

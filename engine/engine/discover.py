@@ -10,7 +10,7 @@ does not exist. The engine learns from the answers, it does not force them."""
 import re
 import secrets
 
-from .core import check, prepare, lines
+from .core import check, prepare, lines, seen
 
 LAYER = "survey"
 
@@ -83,7 +83,7 @@ def banner(run):
     """What the server and the front say about themselves in their headers."""
     answer = run.client.send("GET", run.known["base"], note="reading the banners")
     if answer.status == 0:
-        run.limit("survey.banner", "reachable", False, answer.body, [answer.evidence])
+        run.limit("survey.banner", "reachable", False, seen("UNREACHABLE", error=answer.body), [answer.evidence])
         run.known["base"] = None
         return
     headers = answer.headers
@@ -115,11 +115,11 @@ def banner(run):
     # version is worse, it points a reader straight at the known flaws of that build.
     version = any(ch.isdigit() for part in (server, powered) for ch in part)
     run.verdict("survey.banner", "quiet", not named,
-                "the server names: " + "; ".join(f"{name}: {value}" for name, value in named) if named
-                else "no product named in the headers", [answer.evidence])
+                seen("PRODUCT_NAMED", headers=dict(named)) if named
+                else seen("NO_PRODUCT_NAMED"), [answer.evidence])
     if named and version:
         run.limit("survey.banner", "version", True,
-                  "a version number is in the open: " + "; ".join(v for _, v in named), [answer.evidence])
+                  seen("VERSION_VISIBLE", versions=[v for _, v in named]), [answer.evidence])
 
 
 @check("survey.errors")
@@ -133,7 +133,7 @@ def errors(run):
     if technology:
         run.fact("error_stack", word, [answer.evidence], technology)
         run.verdict("survey.errors", "generic", False,
-                    f"the error page names the stack: {word} (status {answer.status})", [answer.evidence])
+                    seen("ERROR_PAGE_NAMES_STACK", word=word, status=answer.status), [answer.evidence])
     else:
         run.verdict("survey.errors", "generic", True,
-                    f"the error page names no product (status {answer.status})", [answer.evidence])
+                    seen("ERROR_PAGE_GENERIC", status=answer.status), [answer.evidence])

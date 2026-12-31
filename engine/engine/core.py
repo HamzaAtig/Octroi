@@ -209,6 +209,67 @@ def check(check_id):
     return register
 
 
+# What a check saw is a code of a closed list with its values, never a sentence. The list is observed.json:
+# one place, shared by the report, the tickets and the trace, with a short text for each language of the pages.
+LANGUAGES = ("en", "fr")
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "observed.json"), encoding="utf-8") as _f:
+    OBSERVED = json.load(_f)
+
+
+class Label(str):
+    """A name of the closed list for what a check tries, with what completes it. Read as a text it is the
+    English one, so it can still be a key or a part of a note."""
+
+    def __new__(cls, code, values=None):
+        values = dict(values or {})
+        self = super().__new__(cls, OBSERVED["labels"][code]["en"].format(**values))
+        self.code, self.values = code, values
+        return self
+
+
+def label(code, **values):
+    return Label(code, values)
+
+
+class Seen(str):
+    """What a check saw: a code of the closed list, and its values under names of the closed list. Read as
+    a text it is one English line, for a log or a file. The pages word it from the code."""
+
+    def __new__(cls, code, values=None):
+        values = dict(values or {})
+        said = "; ".join(f'{OBSERVED["values"][name]["en"]}: {plain(value)}' for name, value in values.items())
+        self = super().__new__(cls, OBSERVED["observations"][code]["en"] + (f" ({said})" if said else ""))
+        self.code, self.values = code, values
+        return self
+
+
+def seen(code, **values):
+    return Seen(code, values)
+
+
+def plain(value):
+    """A value on one line: a list with commas, what was counted as a name and its value."""
+    if isinstance(value, dict):
+        return ", ".join(f"{plain(name)} = {plain(one)}" for name, one in value.items()) or "none"
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return ", ".join(plain(one) for one in value) or "none"
+    return "none" if value is None else str(value)
+
+
+def kept(value, clean):
+    """A value as the result file holds it: a number, a text, a label of the closed list, a list, or what
+    was counted (map), each bounded."""
+    if isinstance(value, Label):
+        return {"label": value.code, "with": {name: kept(one, clean) for name, one in value.values.items()}}
+    if isinstance(value, dict):
+        return {"map": [[kept(name, clean), kept(one, clean)] for name, one in list(value.items())[:40]]}
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return [kept(one, clean) for one in list(value)[:40]]
+    if value is None or (isinstance(value, (int, float)) and not isinstance(value, bool)):
+        return value
+    return clean(str(value))[:300]
+
+
 class Run:
     """One campaign on one target: what is known, what was played, what held."""
 
@@ -259,14 +320,21 @@ class Run:
     def verdict(self, group, key, ok, detail="", evidence=(), grants=None):
         """One check. ok: the defense held. grants: what an attacker gains when it did not."""
         self.verdicts.append({"finding": group, "name": self.name(group, key), "ok": bool(ok),
-                              "detail": "" if ok else self.client.clean(detail)[:900], "evidence": list(evidence)[:4]})
+                              "detail": "" if ok else self.client.clean(detail)[:900], "evidence": list(evidence)[:4],
+                              **({} if ok else self.observed(detail))})
         if not ok and grants:
             self.capabilities.append({"id": grants, "by": group, "check": self.name(group, key), "evidence": list(evidence)[:4]})
 
     def limit(self, group, key, held, detail="", evidence=()):
         """Something to look at that is not counted: an observation, or a case no check could settle."""
         self.limits.append({"finding": group, "name": self.name(group, key), "held": bool(held),
-                            "detail": self.client.clean(detail)[:900], "evidence": list(evidence)[:4]})
+                            "detail": self.client.clean(detail)[:900], "evidence": list(evidence)[:4], **self.observed(detail)})
+
+    def observed(self, detail):
+        """The code and the values of what was seen, for the pages. An older check that wrote a text has none."""
+        if not isinstance(detail, Seen):
+            return {}
+        return {"observed": {"code": detail.code, "values": {name: kept(value, self.client.clean) for name, value in detail.values.items()}}}
 
     # --- what is played ---
 

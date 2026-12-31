@@ -292,14 +292,14 @@
      "key": "direct",
      "statusNot": "2xx",
      "grants": "skip_the_front",
-     "held": "the server behind does not serve a direct call (status {status})",
-     "failed": "the server behind serves a direct call (status {status})"
+     "held": "DIRECT_CALL_REFUSED",
+     "failed": "DIRECT_CALL_SERVED"
     },
     {
      "limit": "silent",
      "statusIs": "0",
-     "held": "no answer on the direct address",
-     "failed": "the server answers on its direct address (status {status}): the network lets the call through"
+     "held": "NO_DIRECT_ANSWER",
+     "failed": "DIRECT_ADDRESS_ANSWERS"
     }
    ]
   },
@@ -324,15 +324,15 @@
      "key": "redirect",
      "header": "location",
      "lacks": "octroi-check.invalid",
-     "held": "the forged host is not in a redirection",
-     "failed": "the answer redirects to the forged host ({header}: {value})"
+     "held": "HOST_NOT_REFLECTED",
+     "failed": "REDIRECTS_TO_FORGED_HOST"
     },
     {
      "key": "page",
      "bodyLacks": "octroi-check.invalid",
      "grants": "choose_the_links",
-     "held": "the forged host is not in the answer",
-     "failed": "the answer holds the forged host"
+     "held": "HOST_NOT_REFLECTED",
+     "failed": "FORGED_HOST_IN_ANSWER"
     }
    ]
   }

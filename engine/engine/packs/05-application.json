@@ -456,8 +456,8 @@
      "key": "anonymous",
      "noAnswer": "2xx",
      "grants": "read_settings",
-     "held": "no management endpoint answers without a token",
-     "failed": "management endpoints that answer without a token: {paths}"
+     "held": "NOTHING_ANSWERS",
+     "failed": "PATHS_ANSWER"
     }
    ]
   },
@@ -497,8 +497,8 @@
      "key": "public",
      "noAnswer": "2xx",
      "grants": "read_api_map",
-     "held": "no API description is given without a token",
-     "failed": "API descriptions given without a token: {paths}"
+     "held": "NOTHING_ANSWERS",
+     "failed": "PATHS_ANSWER"
     }
    ]
   },
@@ -524,8 +524,8 @@
      "header": "access-control-allow-origin",
      "lacks": "octroi-check.invalid",
      "grants": "read_across_origins",
-     "held": "the origin of the request is not allowed ({header}: {value})",
-     "failed": "the answer allows the origin of the request ({header}: {value})"
+     "held": "ORIGIN_NOT_ALLOWED",
+     "failed": "ORIGIN_ALLOWED"
     }
    ]
   },

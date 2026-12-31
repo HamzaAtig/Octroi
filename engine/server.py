@@ -82,6 +82,9 @@ def guides():
         into.setdefault("families", {}).update({key: text[lang] for key, text in campaign.catalogue().get("families", {}).items()})
         into["capabilities"] = {cap: text[lang] for cap, text in more["capabilities"].items()}
         into["chains"] = {chain: text[lang] for chain, text in more["chains"].items()}
+        # What a check may say it saw: the closed lists, one place for the report, the tickets and the trace.
+        into["observed"] = {part: {code: text[lang] for code, text in campaign.core.OBSERVED[part].items()}
+                            for part in ("observations", "values", "labels")}
     for tag, group in more["groups"].items():
         for lang, into in (("en", en), ("fr", fr)):
             texts = {field: group[field][lang] for field in ("title", "goal", "how", "attack", "control", "fix", "limits")
@@ -325,7 +328,7 @@ class Index:
         records = {e.get("id"): e for e in data.get("evidence", []) if isinstance(e, dict)}
         stack = data.get("stack") or {}
         return {"run": row["id"], "at": row["at"], "kind": row["kind"], "ok": bool(verdict.get("ok")),
-                "detail": verdict.get("detail") or "",
+                "detail": verdict.get("detail") or "", "observed": verdict.get("observed"),
                 "evidence": [records[i] for i in verdict.get("evidence", []) if i in records],
                 "stack": sorted({*stack.get("declared", []), *stack.get("discovered", [])})}
 

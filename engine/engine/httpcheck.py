@@ -20,11 +20,12 @@ rules     each writes one verdict (key) or one observation (limit) of the group.
             bodyLacks    the body of the answer does not hold the word
             noAnswer     none of the paths or pathsBy requests got a status of the class
           when: "https" or "http" keeps a rule for one transport. grants: what failing it gives.
-          held, failed: the detail, with {status}, {method}, {header}, {value}, {paths}.
+          held, failed: a code of the closed list of observations (observed.json). Its values come from
+          the condition: header and value, status and method, or the paths that answered.
 unreachable  the observation written, alone, when the target did not answer.
 
 Only the methods below are allowed: a check written as data reads, it never changes the target."""
-from .core import OutOfScope, PackError
+from .core import OBSERVED, OutOfScope, PackError, seen
 
 METHODS = ("GET", "HEAD", "OPTIONS", "TRACE")
 REQUEST_KEYS = {"method", "at", "path", "note", "paths", "pathsBy", "headers"}
@@ -106,6 +107,9 @@ def validate(entry, group_keys, technologies, where):
         for spec in (rule.get(c) for c in ("statusIs", "statusNot", "noAnswer")):
             if spec is not None and not valid_class(spec):
                 raise PackError(f"{where}.{name}: a status is a class (2xx) or a number")
+        for code in (rule[k] for k in ("held", "failed") if k in rule):
+            if code not in OBSERVED["observations"]:
+                raise PackError(f"{where}.{name}: held and failed name a code of the closed list of observations")
         if "bodyLacks" in rule and not (isinstance(rule["bodyLacks"], str) and rule["bodyLacks"]):
             raise PackError(f"{where}.{name}: bodyLacks names a word")
         if several != ("noAnswer" in rule) and ("key" in rule or "noAnswer" in rule):
@@ -156,43 +160,45 @@ def runner(entry):
             if not answers:
                 return                          # no path for what this target is made of: nothing was read, nothing is said
             if all(a.status == 0 for _, a in answers) and "unreachable" in entry:
-                run.limit(group, entry["unreachable"], False, answers[0][1].body, [answers[0][1].evidence])
+                run.limit(group, entry["unreachable"], False, seen("UNREACHABLE", error=answers[0][1].body), [answers[0][1].evidence])
                 return
         else:
             answer = run.client.send(request["method"], join(base, request.get("path", "")), sent, note=note)
             answers = [("", answer)]
             if answer.status == 0 and "unreachable" in entry:
-                run.limit(group, entry["unreachable"], False, answer.body, [answer.evidence])
+                run.limit(group, entry["unreachable"], False, seen("UNREACHABLE", error=answer.body), [answer.evidence])
                 return
         for rule in entry["rules"]:
             if rule.get("when") and (rule["when"] == "https") != secure:
                 continue
             shown = [a.evidence for _, a in answers][:4]
-            words = {"method": request["method"], "status": answer.status if answer else "", "header": "", "value": "", "paths": ""}
+            values = {}
             if "header" in rule:
                 ok = header_holds(answer.headers, rule)
-                words.update(header=rule["header"], value=answer.headers.get(rule["header"]) or "absent")
-                default = "{header}: {value}"
+                values = {"header": rule["header"], "value": answer.headers.get(rule["header"]) or "absent"}
+                default = "HEADER_SEEN"
             elif "any" in rule:
                 ok = any(header_holds(answer.headers, condition) for condition in rule["any"])
                 default = ""
             elif "statusIs" in rule or "statusNot" in rule:
                 inside = in_class(answer.status, rule.get("statusIs", rule.get("statusNot")))
                 ok = inside if "statusIs" in rule else not inside
-                default = "status {status} to {method}"
+                values = {"status": answer.status, "method": request["method"]}
+                default = "STATUS_RECEIVED"
             elif "bodyLacks" in rule:
                 ok = rule["bodyLacks"].lower() not in answer.body.lower()
-                default = "the answer holds the word looked for"
+                default = "WORD_FOUND"
             elif "noAnswer" in rule:
                 answered = {path: a.status for path, a in answers if in_class(a.status, rule["noAnswer"])
                             and counts(a.body, words_of.get(path, ("", "")))}
                 ok = not answered
                 shown = [a.evidence for path, a in answers if path in answered][:4]
-                words["paths"] = str(answered)
-                default = "paths that answer: {paths}"
+                values = {"paths": answered} if answered else {}
+                default = "PATHS_ANSWER"
             else:
                 ok, default = False, ""          # an observation with no condition: said whenever its transport matches
-            detail = (rule.get("held" if ok else "failed") or default).format(**words)
+            code = rule.get("held" if ok else "failed") or default
+            detail = seen(code, **values) if code else ""
             if "limit" in rule:
                 run.limit(group, rule["limit"], ok, detail, shown)
             else:

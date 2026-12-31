@@ -231,8 +231,8 @@
      "key": "repository",
      "noAnswer": "2xx",
      "grants": "read_source",
-     "held": "no file of a Git repository is served",
-     "failed": "files of a Git repository that are served: {paths}"
+     "held": "NOTHING_SERVED",
+     "failed": "FILES_SERVED"
     }
    ]
   },
@@ -261,8 +261,8 @@
      "key": "environment",
      "noAnswer": "2xx",
      "grants": "read_settings",
-     "held": "no environment file is served",
-     "failed": "an environment file is served: {paths}"
+     "held": "NOTHING_SERVED",
+     "failed": "FILES_SERVED"
     }
    ]
   }

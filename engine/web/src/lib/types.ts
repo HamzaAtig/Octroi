@@ -1,8 +1,12 @@
 export type Severity = "critical" | "high" | "medium" | "low";
 export type Lang = "en" | "fr";
 
-export interface Verdict { finding: string; name: string; ok: boolean; detail: string; evidence?: string[] }
-export interface Limit { finding: string; name: string; held: boolean; detail: string; evidence?: string[] }
+/** What a check saw: a code of the closed list of the engine, and its values. A value is a number, a text,
+ *  a label of the closed list, a list, or what was counted (map). */
+export type SeenValue = number | string | null | { label: string; with: Record<string, SeenValue> } | { map: [SeenValue, SeenValue][] } | SeenValue[];
+export interface Observed { code: string; values: Record<string, SeenValue> }
+export interface Verdict { finding: string; name: string; ok: boolean; detail: string; observed?: Observed | null; evidence?: string[] }
+export interface Limit { finding: string; name: string; held: boolean; detail: string; observed?: Observed | null; evidence?: string[] }
 export interface CheckRef { finding: string; name: string }
 export interface Version { commit: string; subject: string; date: string }
 
@@ -49,7 +53,7 @@ export interface LedgerEntry {
 }
 /** What one test kept of one check: its verdict, the exchanges behind it, the technologies of the target. */
 export interface Proof {
-  run: string; at: string; kind: "battery" | "campaign"; ok: boolean; detail: string; evidence: Exchange[]; stack: string[];
+  run: string; at: string; kind: "battery" | "campaign"; ok: boolean; detail: string; observed?: Observed | null; evidence: Exchange[]; stack: string[];
 }
 /** A remediation ticket. Its state comes from the tests; a person sets the owner, the due date and the note. */
 export interface Ticket extends LedgerEntry {
@@ -133,6 +137,8 @@ export interface GuideLang {
   /** What a failed check lets an attacker do, and the title of each attack path: texts of the packs. */
   capabilities?: Record<string, string>;
   chains?: Record<string, string>;
+  /** The closed lists of what a check may say it saw, in this language. */
+  observed?: { observations: Record<string, string>; values: Record<string, string>; labels: Record<string, string> };
 }
 export interface Guides { en: GuideLang; fr: GuideLang }
 

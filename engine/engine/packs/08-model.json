@@ -265,8 +265,8 @@
      "key": "anonymous",
      "noAnswer": "2xx",
      "grants": "use_model_freely",
-     "held": "the model server gives nothing without a key",
-     "failed": "the model server answers without a key: {paths}"
+     "held": "NOTHING_WITHOUT_CREDENTIAL",
+     "failed": "ANSWERS_WITHOUT_CREDENTIAL"
     }
    ]
   }
