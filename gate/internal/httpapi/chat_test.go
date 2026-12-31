@@ -72,6 +72,13 @@ func TestChatEndpoint(t *testing.T) {
 		t.Fatalf("defaults: %d %s %+v", w.Code, w.Body, service.command)
 	}
 
+	// A number or a boolean is read as the text that writes it.
+	service = &asker{result: chat.Result{Answer: "Yes."}}
+	w = postChat(Chat{Service: service}, "application/json", `{"question":5,"sessionId":12,"documentId":true}`)
+	if w.Code != 200 || service.command != (chat.Command{Session: "12", Question: "5", Provider: ingest.Mistral, Document: "true"}) {
+		t.Fatalf("scalars: %d %s %+v", w.Code, w.Body, service.command)
+	}
+
 	var signals []string
 	signal := func(_ context.Context, name, detail string) { signals = append(signals, name+" "+detail) }
 	for _, c := range []struct {

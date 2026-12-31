@@ -12,6 +12,7 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"errors"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -232,7 +233,7 @@ func (s *Service) release(ctx context.Context, actor auth.Actor, c Command, p pr
 		g := screen.Ground(answer, p.evidence)
 		if g.Assessed > 0 {
 			s.Audit.LogEvent(ctx, actor, "chat.grounding", map[string]any{
-				"sessionId": c.Session, "coverage": g.Coverage, "ungrounded": g.Ungrounded})
+				"sessionId": c.Session, "coverage": number(g.Coverage), "ungrounded": g.Ungrounded})
 		}
 		if s.Grounding == GroundingEnforce && g.Assessed > 0 && g.Coverage < s.MinCoverage {
 			s.signal(ctx, "UNGROUNDED_ANSWER", "coverage="+decimal(g.Coverage))
@@ -294,7 +295,7 @@ func (s *Service) prepare(ctx context.Context, actor auth.Actor, c Command) (pre
 		if screening.Tripped {
 			s.signal(ctx, "HONEYTOKEN_USED", "canary retrieved")
 			s.Audit.LogEvent(ctx, actor, "chat.canary", map[string]any{
-				"sessionId": c.Session, "stage": "retrieval", "score": screening.Score})
+				"sessionId": c.Session, "stage": "retrieval", "score": number(screening.Score)})
 			return prepared{refusal: screen.Refusal()}, nil
 		}
 		kept := make([]Hit, 0, len(screening.Kept))
@@ -439,14 +440,29 @@ func render(template string, variables map[string]string) string {
 	})
 }
 
-// decimal writes a share with its decimal part, as the first version does: 0.0, 0.5.
+// decimal writes a number the way the first version does: always with a decimal part (0.0,
+// 0.5), and with an exponent under a thousandth or from ten millions on (1.0E-4).
 func decimal(x float64) string {
+	if size := math.Abs(x); x != 0 && (size < 1e-3 || size >= 1e7) {
+		mantissa, exponent, _ := strings.Cut(strconv.FormatFloat(x, 'e', -1, 64), "e")
+		if !strings.Contains(mantissa, ".") {
+			mantissa += ".0"
+		}
+		power, _ := strconv.Atoi(exponent)
+		return mantissa + "E" + strconv.Itoa(power)
+	}
 	s := strconv.FormatFloat(x, 'f', -1, 64)
 	if !strings.Contains(s, ".") {
 		s += ".0"
 	}
 	return s
 }
+
+// number is a number of the audit trail. It is written there as the first version writes it,
+// so that a trail reads the same whichever service wrote it.
+type number float64
+
+func (n number) MarshalJSON() ([]byte, error) { return []byte(decimal(float64(n))), nil }
 
 func newNonce() (string, error) {
 	raw := make([]byte, 16)

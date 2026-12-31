@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
@@ -124,7 +125,7 @@ func TestAQuestionIsAnsweredFromTheDocuments(t *testing.T) {
 	if policy["outcome"] != "ALLOW_WITH_SANITIZATION" || policy["provider"] != "MISTRAL" || policy["sessionId"] != "s1" {
 		t.Fatalf("policy: %v", policy)
 	}
-	if b.last("chat.response")["citations"] != 1 || b.last("chat.grounding")["coverage"] != 1.0 {
+	if b.last("chat.response")["citations"] != 1 || b.last("chat.grounding")["coverage"] != number(1) {
 		t.Fatalf("response: %v, grounding: %v", b.last("chat.response"), b.last("chat.grounding"))
 	}
 }
@@ -234,7 +235,7 @@ func TestADecoyIsNoEvidenceAndAnAlarmWhenSearchedFor(t *testing.T) {
 		t.Fatalf("a searched decoy: %+v %v", result, err)
 	}
 	if !reflect.DeepEqual(b.signals, []string{"HONEYTOKEN_USED canary retrieved"}) || !reflect.DeepEqual(b.events, []string{"chat.canary"}) ||
-		b.data[0]["stage"] != "retrieval" || b.data[0]["score"] != 0.95 {
+		b.data[0]["stage"] != "retrieval" || b.data[0]["score"] != number(0.95) {
 		t.Fatalf("signals %v, trail %v %v", b.signals, b.events, b.data)
 	}
 	// In the answer of the model: withheld.
@@ -276,7 +277,7 @@ func TestAnAnswerIsCheckedBeforeItLeaves(t *testing.T) {
 	b = newBench()
 	b.answer = unrelated
 	result, _ = b.Ask(ctx, user, ask)
-	if result.Refused || b.last("chat.grounding")["coverage"] != 0.0 || b.last("chat.grounding")["ungrounded"] != 1 {
+	if result.Refused || b.last("chat.grounding")["coverage"] != number(0) || b.last("chat.grounding")["ungrounded"] != 1 {
 		t.Fatalf("flagged: %+v %v", result, b.last("chat.grounding"))
 	}
 	b = newBench()
@@ -356,5 +357,15 @@ func TestAnAnswerAsEvents(t *testing.T) {
 	blank.Question = ""
 	if err := b.AskStream(ctx, user, blank, b); err == nil || b.refusal != "" || b.finished {
 		t.Fatalf("an invalid question: %v", err)
+	}
+}
+
+func TestANumberOfTheTrail(t *testing.T) {
+	for x, want := range map[float64]string{0: "0.0", 1: "1.0", 0.5: "0.5", 0.9333333373069763: "0.9333333373069763",
+		0.0001: "1.0E-4", 0.00025: "2.5E-4", 12345678: "1.2345678E7", 0.001: "0.001"} {
+		got, err := json.Marshal(map[string]any{"x": number(x)})
+		if err != nil || string(got) != `{"x":`+want+`}` {
+			t.Errorf("%v: %s %v", x, got, err)
+		}
 	}
 }

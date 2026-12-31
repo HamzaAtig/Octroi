@@ -23,15 +23,19 @@ deterministic.
 | Antivirus scan of an upload (clamd) | `internal/antivirus` | tests on a fake daemon |
 | Vectors asked from a provider (Mistral, Ollama) | `internal/embed` | tests on a fake provider |
 | The corpus: chunks and vectors in Postgres, the tenant boundary held by the database too | `internal/store` | Postgres integration test, run as an ordinary role |
+| Vector search: the chunks a caller may read, by tenant, level and audience, checked again on each row | `internal/chat`, `internal/store` | unit tests, Postgres integration test, comparison with the first version |
+| The rules on a question and on the chunks found for it: oversize and flooding, requests for the system prompt or for secrets, persona overrides, data sent to an address, encoded instructions, moderation, self-harm | `internal/screen` | 2598 vectors computed by the first version (kept out of the repository), unit tests |
+| Chat: masking of the question, the prompt with untrusted context between markers drawn for the request, the model, then the checks on the answer (system prompt disclosed, links and images, personal data, a decoy quoted, grounding) | `internal/chat`, `internal/httpapi` | unit tests, handler tests, 77 scenarios compared with the first version |
+| The models asked for an answer (Mistral, Ollama) | `internal/generate` | tests on a fake provider |
 | Errors, request id, response headers | `internal/httpapi`, `internal/correlation`, `internal/server` | scenarios |
 | Settings and the deployment guard | `internal/config` | unit tests |
 
 ## What is next
 
-The rest of the path of the calls to the model: vector search, chat, screening of prompts and
-answers. The screening of documents is written; the rules that read a question or an answer use
-the same package and come with chat. The decoy documents are in the corpus; they are checked on each search and each answer
-with chat, through `internal/canary`, which is ready.
+The path of a call to the model is written end to end: ingestion, search, the rules on a
+question, the model, the checks on its answer. What is left is listed under *Known limits*: an
+answer sent piece by piece as the model writes it, the JSON listing of the metrics, the rename of
+the management prefix.
 
 ## Layout
 
@@ -47,10 +51,14 @@ internal/canary      decoy documents: registry, marker check, screening of a sea
 internal/ingest      what happens to an upload: checks, masking, level, chunks
 internal/privacy     masking of personal data and secrets, level of a document
 internal/textnorm    invisible characters
-internal/screen      what a document must not carry: patterns as data, the normal form of a text,
-                     the decoding of encoded runs
+internal/screen      what a document, a question or an answer must not carry: patterns as data,
+                     the normal form of a text, the decoding of encoded runs, the rules on a
+                     question, the checks on an answer
 internal/antivirus   the scan of an upload, through clamd
 internal/embed       the providers of vectors: Mistral, Ollama, and which one is used
+internal/chat        a question answered from the documents of a tenant: search, rules, prompt,
+                     model, checks on the answer
+internal/generate    the models asked for an answer: Mistral, Ollama
 internal/metrics     counters and gauges, written in the Prometheus text format
 internal/snapshot    a value read from the database and reused for a short time
 internal/audit       the audit recorder: structured log and database
@@ -65,7 +73,8 @@ internal/testissuer  a throwaway token issuer for tests
 `threat`, `ident`, `metrics`, `snapshot`, `textnorm` and `privacy` depend on nothing. `screen`
 depends on `textnorm` only. `store`
 implements the ports `threat`, `limit`, `canary` and `ingest` define. `ingest` knows no provider,
-no database and no HTTP: it is given an embedder, a store and a scanner. The handlers
+no database and no HTTP: it is given an embedder, a store and a scanner. `chat` is built the
+same way: it is given an embedder, a corpus and a generator. The handlers
 still use the `store` types for tenant policy and quota: that moves to a domain package with the
 data plane, when the same rules are needed by the chat and ingest paths.
 
@@ -128,6 +137,15 @@ tolerated. Audit, policy and quota are scoped to the caller's own tenant. Sentin
   `attributes` (a JSON object of texts). A field may come in the query. A field given twice is
   never a silent choice: the readers add up, two levels or two providers are refused. Answers
   `{"documentId": "..."}`. Not served when no provider of vectors is set up. See *Ingestion*.
+- `POST /api/v1/chat`: one question, as JSON. Fields: `question` (required), `sessionId`
+  (default `default`), `provider` (`MISTRAL` or `OLLAMA`, default `MISTRAL`), `documentId` (to
+  search one document only). A number or a boolean is read as the text that writes it. Answers
+  `{"answer": "...", "citations": [{"documentId", "chunkId", "score"}]}`. A question the rules
+  refuse gets a 200 with a fixed refusal text and no citation: the model is not called. Not
+  JSON is a 415, more than 1 MiB a 413. Not served when no provider of vectors is set up. See
+  *Chat*.
+- `POST /api/v1/chat/stream`: the same, answered as server-sent events: `delta` (text), then
+  `done` (the citations), or `refusal` alone.
 - `GET /actuator/prometheus`: the metrics, as text (`text/plain; version=0.0.4`). Like every
   management endpoint it needs the `OPS` role: give the scraper a token of its own.
 
@@ -226,6 +244,41 @@ A pattern the gate cannot play as written stops the start, and names the constru
 change of it in the first version stops the load. The script is `scripts/ScreeningDump.java` in
 the repository of the first version; its header gives the command.
 
+## Chat
+
+A question goes through these steps, in this order. Nothing of the model reaches the caller
+before the last one.
+
+1. Personal data and secrets of the question are replaced by tokens drawn for the request. The
+   model never sees them. They are put back in the answer.
+2. The question is turned into a vector by the provider of vectors, and the six nearest chunks
+   are searched. The search is bound to the tenant of the token, to the levels the roles of the
+   caller are cleared for (`OPS` up to `RESTRICTED`, `HR` up to `CONFIDENTIAL`, everyone else up
+   to `INTERNAL`) and to the audience of each document. Each row that comes back is checked
+   again: one that the caller may not read is dropped and scored as `ISOLATION_MISMATCH`.
+3. A decoy document among the results scores `HONEYTOKEN_USED` and never reaches the model.
+4. The rules of `internal/screen` read the question and the chunks, in a fixed order. The first
+   rule that blocks ends it: the caller gets the refusal text, the event `chat.policy` holds the
+   reasons, and the signal `BLOCKED_PROMPT` is scored. A question that expresses an intent of
+   its author to harm themself gets a text of support, not a refusal. A rule that finds
+   something in a chunk does not block: the chunk is cleaned.
+5. The prompt is built. The chunks sit between two markers that hold a value drawn for the
+   request, and the rules given to the model say that what is between them is data.
+6. The model answers. An answer that repeats that value or a line of its rules is withheld
+   (`PROMPT_LEAK`). In any other answer, what would make a page fetch something is defused,
+   links lose the queries that carry data, personal data and secrets are masked.
+7. A marker of a decoy in the answer withholds it. Then the answer is compared with the chunks,
+   by a count of words: `OCTROI_GROUNDING_MODE` says whether a low coverage is only recorded
+   (`FLAG`), refuses the answer (`ENFORCE`), or is not computed (`OFF`). It catches an answer
+   that owes nothing to the documents, not a wrong one.
+
+Events written: `chat.policy`, `chat.output_guard`, `chat.grounding`, `chat.response`. None
+holds the question or the answer.
+
+The rules on a question are proven like the screening of documents: `testdata/chat.tsv` holds
+2598 lines computed by the first version, the gate must agree on each, the file stays out of the
+repository and its SHA-256 is in `chat.sha256`.
+
 ## Decoy documents
 
 A decoy is a document no honest question needs. It carries a unique marker and reads like a note
@@ -273,6 +326,12 @@ Read from the environment. A value that cannot be read stops the start.
 | `OLLAMA_EMBED_MODEL` | `nomic-embed-text:latest` | model that computes the vectors |
 | `OCTROI_EMBEDDING_PRIMARY` | `MISTRAL` | provider used when the one asked for is not set up |
 | `OCTROI_EMBEDDING_TIMEOUT_SECONDS` | `30` | time given to a request to a provider |
+| `MISTRAL_CHAT_MODEL` | `mistral-large-latest` | model that writes the answers |
+| `OLLAMA_CHAT_MODEL` | `llama3.1:8b` | model that writes the answers |
+| `OCTROI_GENERATION_TIMEOUT_SECONDS` | `60` | time given to a model for one answer |
+| `OCTROI_GROUNDING_MODE` | `FLAG` | `OFF`, `FLAG` (record a low coverage) or `ENFORCE` (refuse the answer) |
+| `OCTROI_GROUNDING_MIN_COVERAGE` | `0.3` | share of an answer the chunks must support |
+| `OCTROI_CANARY_MIN_SCORE` | `0.5` | how near a decoy must be to a question to count as used |
 | `OCTROI_EMBEDDING_DIMENSIONS` | read from the table | size of the vectors; needed once, to create the vector table |
 | `OCTROI_REQUIRE_RLS` | `false` | refuse to start when the database does not hold the tenant boundary |
 | `OCTROI_CANARY_TENANTS` | empty | tenants that get a decoy document |
@@ -285,7 +344,7 @@ Off a loopback address the service refuses to start with an http issuer or the d
 database password.
 
 With no provider of vectors (`MISTRAL_API_KEY` and `OLLAMA_BASE_URL` both empty) the service runs
-without a corpus: ingestion is not served and no decoy is written. One corpus has one size of
+without a corpus: ingestion and chat are not served and no decoy is written. One corpus has one size of
 vector: a vector of another size is refused at the first upload. Two models that give vectors
 of the same size are not told apart, and their vectors cannot be compared: keep one model for the
 life of a corpus.
@@ -315,7 +374,8 @@ whole chain against a throwaway token issuer: a token forger, a decoy thief, a t
 a path sweep, an operator crossing tenants, a caller behind the proxy, a busy account, an address
 that sends bad tokens, a tenant over its quota, an operator who reads on the metrics what happened,
 an ingester whose document is stored masked under her tenant, a holder of the ingestion role who
-tries to plant documents.
+tries to plant documents. The chat has its own bench in `internal/chat`: who may read what, a
+refused question that never reaches the model, decoys, each check on an answer.
 
 The database tests need a throwaway Postgres with the pgvector extension
 (`pgvector/pgvector:pg16`), reached as a superuser: the vector test creates an ordinary role and
@@ -331,7 +391,16 @@ TEST_DATABASE_URL=postgres://octroi:octroi@localhost:5433/octroi \
 
 - The audit log line goes to the standard output. Sending it to a file or a collector is left to
   the platform.
-- The screening reads a document, not yet a question or an answer: those rules come with chat.
+- The stream route asks the model for its whole answer, checks it, then sends it. The first
+  version did the same. Sending the answer as the model writes it needs the check of
+  `StreamGuard`, which is written, and a streaming client of each provider, which is not.
+- The grounding counts words. An answer that uses the words of the documents to say something
+  false passes it.
+- The score of a chunk in a prompt is written with four decimals, rounded to the nearest even
+  digit on the exact value. The first version rounds the decimal writing of the number, and
+  writes the decimal sign of the machine it runs on. A tie between the two is possible on the
+  last digit.
+- The first line of the rules given to the model names this product, not the first version.
 - The screening looks for known wordings, in English and French. A wording it does not know is
   not seen. It is one layer: the level, the readers and the tenant boundary do not depend on it.
 - A pattern that ignores case does so for every alphabet in the gate, for the Latin letters only
@@ -341,16 +410,12 @@ TEST_DATABASE_URL=postgres://octroi:octroi@localhost:5433/octroi \
   encoded run. It is linear, never worse, and bounded by `OCTROI_INGEST_MAX_BYTES`. Lower that
   limit if uploads are small, since one account may send 60 a minute.
 - A document is plain text, markdown or JSON. No PDF, no office format.
-- Nothing reads the corpus yet: vector search comes with chat. The decoys are in place and
-  cannot trip before that.
 - The level and the masking recognise formats (addresses, phone numbers, bank and card numbers,
   national numbers, keys). They do not understand a text: a secret written in words is not seen.
 - A marker written by the first version starts with its product name. It is still recognised. A
   new one starts with `ref-`.
 - The first version also listed its metrics as JSON, under `/actuator/metrics`. That is not
   written: the text format is the one scrapers read.
-- Under `/api/v1/` only ingestion answers. The limits apply to the whole prefix already: a call
-  that passes them ends in 404 until chat is written.
 - The rates by address and by account are counted by each instance, in memory.
 - The management endpoints sit under `/actuator/`, the prefix of the first version. A rename is
   planned with the public API.

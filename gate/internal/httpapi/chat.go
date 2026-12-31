@@ -34,10 +34,31 @@ type Chat struct {
 const maxQuestion = 1 << 20
 
 type chatRequest struct {
-	SessionID  *string `json:"sessionId"`
-	Question   *string `json:"question"`
-	Provider   *string `json:"provider"`
-	DocumentID *string `json:"documentId"`
+	SessionID  *scalar `json:"sessionId"`
+	Question   *scalar `json:"question"`
+	Provider   *scalar `json:"provider"`
+	DocumentID *scalar `json:"documentId"`
+}
+
+// scalar is a text field of a body. A number or a boolean is read as the text that writes it,
+// as the first version does: a client that sends 5 for "5" is not refused. A list or an
+// object is not a text.
+type scalar string
+
+func (s *scalar) UnmarshalJSON(raw []byte) error {
+	if len(raw) > 0 && raw[0] == '"' {
+		var text string
+		if err := json.Unmarshal(raw, &text); err != nil {
+			return err
+		}
+		*s = scalar(text)
+		return nil
+	}
+	if len(raw) == 0 || raw[0] == '{' || raw[0] == '[' {
+		return errors.New("not a text")
+	}
+	*s = scalar(raw)
+	return nil
 }
 
 type chatAnswer struct {
@@ -74,19 +95,19 @@ func (h Chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// A field that is absent has a default. One that is there and empty is refused by name.
 	command := chat.Command{Session: "default", Provider: ingest.Mistral}
 	if body.Provider != nil {
-		if command.Provider, err = ingest.ParseProvider(*body.Provider); err != nil {
+		if command.Provider, err = ingest.ParseProvider(string(*body.Provider)); err != nil {
 			h.refuse(w, r, err)
 			return
 		}
 	}
-	if body.DocumentID != nil && strings.TrimSpace(*body.DocumentID) != "" {
-		command.Document = *body.DocumentID
+	if body.DocumentID != nil && strings.TrimSpace(string(*body.DocumentID)) != "" {
+		command.Document = string(*body.DocumentID)
 	}
 	if body.SessionID != nil {
-		command.Session = *body.SessionID
+		command.Session = string(*body.SessionID)
 	}
 	if body.Question != nil {
-		command.Question = *body.Question
+		command.Question = string(*body.Question)
 	}
 
 	if h.Stream {
@@ -135,7 +156,6 @@ func (e *eventStream) send(event, data string) {
 	if !e.started {
 		e.started = true
 		e.w.Header().Set("Content-Type", "text/event-stream")
-		e.w.Header().Set("Cache-Control", "no-store")
 		e.w.WriteHeader(http.StatusOK)
 	}
 	var b strings.Builder
