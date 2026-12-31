@@ -974,8 +974,10 @@ def practice_target(folder, targets):
     played by the engine, on a target that lives in this process and holds nothing.
     Returns what to call before each campaign: the practice tokens live five minutes."""
     import training
-    practice, _ = training.start(["redirect", "cookies", "admin-user", "weak-secret", "chat-unbounded", "chat-unscreened", "ingest-open"])
+    practice, _ = training.start(["redirect", "cookies", "admin-user", "weak-secret", "chat-unbounded", "chat-unscreened", "ingest-open",
+                                  "chat-level"])
     files = [os.path.join(folder, name) for name in ("practice-token", "practice-other-token", "practice-tenant-token")]
+    ingest = os.path.join(folder, "practice-ingest-token")
     # The probes of the practice assistant are stand-ins: one made-up word that its rule stops. A real file
     # holds the texts of the person who tests, and stays with that person.
     probes = os.path.join(folder, "practice-probes")
@@ -983,12 +985,13 @@ def practice_target(folder, targets):
         f.write(training.practice_probes())
 
     def refresh():
-        for path, token in zip(files, (practice.mint(), practice.mint("bob", audience=training.OTHER),
-                                       practice.mint("carol", tenant=training.OTHER_TENANT))):
+        for path, token in zip([*files, ingest], (practice.mint(), practice.mint("bob", audience=training.OTHER),
+                                                  practice.mint("carol", tenant=training.OTHER_TENANT),
+                                                  practice.mint("dave", roles=training.INGEST_ROLES))):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(token)
     refresh()
-    target = training.target_of(practice, *files, probes_file=probes)
+    target = training.target_of(practice, *files, probes_file=probes, ingest_file=ingest)
     targets.save(target["id"], {**target, "maxRate": "20"})
     return refresh
 

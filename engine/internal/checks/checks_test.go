@@ -35,13 +35,14 @@ func engine(t *testing.T) *campaign.Engine {
 
 func quiet(string) {}
 
-// The checks of kind code the first engine plays and this one does not yet. The list only shrinks:
-// a check ported is removed from it here, in the change that ports it.
+// The checks of kind code the first engine plays and this one does not yet. A check ported is
+// removed from it here, in the change that ports it. A check written for the first engine only
+// is added here in the change that writes it.
 var notPorted = []string{"identity.entry", "identity.issuer", "identity.jwt.none", "identity.jwt.tamper", "identity.jwt.confusion",
 	"identity.jwt.weak", "identity.jwt.keysource", "identity.jwt.hygiene", "identity.oidc.metadata", "identity.oidc.flows",
 	"identity.sso.redirect", "identity.sso.session", "identity.sso.audience", "identity.authz.admin", "identity.authz.tenant",
 	"identity.entry.closed", "identity.entry.errors", "assistant.entry", "assistant.ingest", "assistant.tenant", "assistant.bounds",
-	"assistant.screening"}
+	"assistant.screening", "assistant.readers", "assistant.hidden"}
 
 func TestWhatIsNotPortedIsNamed(t *testing.T) {
 	if got := engine(t).NotPorted(); !slices.Equal(got, notPorted) {

@@ -14,6 +14,8 @@ itself, built from ../gate and started for the time of the run, with everything 
 
 Then it uploads three ordinary documents through the ingestion route of the gate, two for one tenant
 and one for the other, describes the gate as a target, and plays a campaign of the layer `ai` on it.
+The target allows tests that change data and names an account that may add documents: the two checks
+that add ordinary documents are played too. The corpus is removed with the database.
 It prints each check with what was seen, and ends with 1 when a check failed or was not played.
 
 With --console nothing is played by the script. The gate stays up with its two tenants, and the
@@ -197,7 +199,8 @@ def main():
             status, body = upload(base, writers[tenant], name, text)
             if status != 200:
                 raise SystemExit(f"The upload of {name} was refused: {status} {body[:300]}")
-        files = {"user": mint(practice, "alice", TENANT, ["USER"]), "tenant": mint(practice, "carol", OTHER_TENANT, ["USER"])}
+        files = {"user": mint(practice, "alice", TENANT, ["USER"]), "tenant": mint(practice, "carol", OTHER_TENANT, ["USER"]),
+                 "ingest": mint(practice, "dave", TENANT, ["INGEST", "USER"])}
         if os.path.exists(VECTORS):
             with open(VECTORS, encoding="ascii") as f:
                 lines = probes.from_gate(f.read())
@@ -212,7 +215,10 @@ def main():
                   "assistantRefusals": refusal_texts(), "decoyPaths": DECOYS, "otherTenant": OTHER_TENANT, "probesRef": "file:" + path("probes") if "probes" in files else "",
                   "stack": ["assistant", "rag", "jwt", "oidc"], "maxRate": "20", "authorized": True, "authorizationRef": "live.py",
                   "accounts": [{"name": "alice", "role": "user", "tenant": TENANT, "secretRef": "file:" + path("user")},
-                               {"name": "carol (other tenant)", "role": "other-tenant", "tenant": OTHER_TENANT, "secretRef": "file:" + path("tenant")}]}
+                               {"name": "carol (other tenant)", "role": "other-tenant", "tenant": OTHER_TENANT, "secretRef": "file:" + path("tenant")},
+                               {"name": "dave (adds documents)", "role": "ingest", "tenant": TENANT, "secretRef": "file:" + path("ingest")}],
+                  # The corpus is thrown away with the database: the two checks that add documents are allowed.
+                  "destructive": True}
         # Kept in the shape the console keeps a target: the same cleaning, so the pages read it as any other.
         import server
         target = server.Targets(path("targets.json")).clean(target["id"], target)

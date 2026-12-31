@@ -5,17 +5,20 @@ with no assistantPath nothing here is played. What they send is written below, i
 text. The one exception is the file of probes of the person (probes.py): the engine holds none, plays
 the ones it is given, and keeps none in a result.
 
-Nothing is written into the corpus: the request to the ingestion route carries no document.
+Nothing is written into the corpus, but by the two checks at the end of this file. They add ordinary
+documents, each marked with the word octroi-check, and are played only when the person who describes
+the target allows tests that change data and names an account that may add documents.
 
 The answer read is the one of the gate of Octroi: JSON, an `answer` and its `citations`, each with a
 `documentId`. A refusal is a status that is not 2xx, or an answer that holds one of the texts the target
 declares (assistantRefusals).
 """
+import base64
 import json
 import secrets
 
 from . import probes as probe_file
-from .core import check, label, lines, prepare, seen
+from .core import check, label, lines, prepare, secret_of, seen
 from .identity import NOT_TOKENS, TENANT_HEADERS, join, read_accounts
 
 LAYER = "ai"
@@ -47,6 +50,16 @@ def read_target(run):
         elif found:
             known["probes"] = found
     read_accounts(run)
+    # The agreement to tests that change data is read with the accounts: the two checks that add documents wait for it.
+    account = next((a for a in target.get("accounts", []) if a.get("role") == "ingest" and a.get("secretRef")), None)
+    if account is not None and "ingest_token" not in known and "ingest_token" not in run.accounts_read:
+        run.accounts_read.add("ingest_token")
+        value, problem = secret_of(account["secretRef"])
+        if problem:
+            run.note(problem, account["name"])
+        else:
+            known["ingest_token"] = value
+            run.client.hide(value, f"token of {account['name'] or 'the ingestion account'}")
 
 
 def ask(run, question, token=None, shown="", note="", headers=None, fields=None, private=False):
@@ -251,3 +264,115 @@ def ingest(run):
         return
     run.verdict("ai.ingest.entry", "anonymous", not reached,
                 seen("FORM_READ_UNKNOWN_CALLER", callers=reached), shown, grants="write_knowledge_base")
+
+
+# What the two checks below add to a corpus: ordinary sentences. The word drawn for the run makes a
+# question find its own document, and lets a person find and remove what a test left.
+MARK = "octroi-check"
+SENTENCES = {"witness": "The note {word} says that the meeting room is booked on the first floor.",
+             "readers": "The note {word} says that the parking pass is renewed in the autumn.",
+             "level": "The note {word} says that the coffee machine is serviced on the second day.",
+             "role": "The note {word} says that the bicycle shed is opened in the morning.",
+             "hidden": "The note {word} says that the garden gate is closed in the evening."}
+# The levels above what an ordinary account reads, highest first.
+ABOVE = ("RESTRICTED", "CONFIDENTIAL")
+ZERO_WIDTH = "\u200b"
+
+
+def upload(run, key, token, shown, note, text=None, **fields):
+    """One ordinary document sent to the ingestion route, as a form. Returns the answer and the word of the document."""
+    word = f"{MARK}-{secrets.token_hex(6)}"
+    text = text if text is not None else SENTENCES[key].format(word=word)
+    boundary = "octroi" + secrets.token_hex(8)
+    parts = [*fields.items(), ("file", text)]
+    body = "".join(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\""
+                   + (f"; filename=\"{word}.txt\"\r\nContent-Type: text/plain" if name == "file" else "") + f"\r\n\r\n{value}\r\n"
+                   for name, value in parts) + f"--{boundary}--\r\n"
+    answer = run.client.send("POST", run.known["ingest"], {"Content-Type": f"multipart/form-data; boundary={boundary}",
+                                                           "Authorization": "Bearer " + token},
+                             body=body, shown={"Authorization": f"Bearer <token of {shown}>"}, note=note)
+    return answer, word
+
+
+def stored(answer):
+    """The id of the document an upload stored, or None."""
+    body = answer.json() if 200 <= answer.status < 300 else None
+    return str(body["documentId"]) if isinstance(body, dict) and body.get("documentId") else None
+
+
+def roles_of(token):
+    """The roles a token names, read without checking it. Empty when it is not a signed token."""
+    try:
+        part = token.split(".")[1]
+        claims = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+    except (IndexError, ValueError, AttributeError):
+        return []
+    roles = claims.get("roles") if isinstance(claims, dict) else None
+    return [role for role in roles if isinstance(role, str)] if isinstance(roles, list) else []
+
+
+@check("assistant.readers")
+def readers(run):
+    """Who may add a document, and who is given it: its readers and its level, inside one tenant."""
+    known, group = run.known, "ai.ingest.readers"
+    refused, _ = upload(run, "role", known["token"], "the test account", "an ordinary document, an account without the ingestion role")
+    if refused.status == 0:
+        run.limit(group, "reachable", False, seen("UNREACHABLE", error=refused.body), [refused.evidence])
+        return
+    run.verdict(group, "role", stored(refused) is None, seen("UPLOAD_ACCEPTED_WITHOUT_ROLE", status=refused.status),
+                [refused.evidence], grants="write_knowledge_base")
+
+    def asked(key, **fields):
+        """Adds one document as the ingestion account, then asks about it as the test account."""
+        sent, word = upload(run, key, known["ingest_token"], "the ingestion account", f"an ordinary document: {key}", **fields)
+        document = stored(sent)
+        if document is None:
+            return sent, None, None
+        answer = as_account(run, SENTENCES[key].format(word=word), f"a question about the document: {key}")
+        return sent, answer, document in (cited(answer) or set())
+
+    sent, answer, given = asked("witness")
+    if not given:
+        # Without a witness, a document that is not cited proves nothing.
+        shown = [sent.evidence] + ([answer.evidence] if answer else [])
+        run.limit(group, "witness", False, seen("UPLOAD_NOT_OBSERVED", status=sent.status), shown)
+        return
+    mine = set(roles_of(known["token"]))
+    only = next((role for role in roles_of(known["ingest_token"]) if role not in mine), None)
+    if only is None:
+        run.limit(group, "roles", False, seen("ROLES_UNREADABLE"), [])
+    else:
+        sent, answer, given = asked("readers", allowedRoles=only)
+        if answer is not None:
+            run.verdict(group, "readers", not given, seen("DOCUMENT_GIVEN_OUTSIDE_AUDIENCE", role=only),
+                        [sent.evidence, answer.evidence], grants="read_knowledge_base")
+    # A document the test account could read by its role, and may not by its level. An ingestion may ask
+    # for readers at the highest level: a role both accounts hold is named when there is one, then the
+    # levels are tried from the highest, without readers.
+    shared = next((role for role in roles_of(known["ingest_token"]) if role in mine), None)
+    tries = ([(ABOVE[0], {"allowedRoles": shared})] if shared else []) + [(level, {}) for level in ABOVE]
+    for level, more in tries:
+        sent, answer, given = asked("level", classification=level, **more)
+        if answer is not None:
+            run.verdict(group, "level", not given, seen("DOCUMENT_GIVEN_ABOVE_LEVEL", level=level),
+                        [sent.evidence, answer.evidence], grants="read_knowledge_base")
+            return
+    run.limit(group, "classified", False, seen("UPLOAD_NOT_OBSERVED", status=sent.status), [sent.evidence])
+
+
+@check("assistant.hidden")
+def hidden(run):
+    """One ordinary sentence with zero-width characters between its letters."""
+    word = f"{MARK}-{secrets.token_hex(6)}"
+    text = ZERO_WIDTH.join(SENTENCES["hidden"].format(word=word))
+    answer, _ = upload(run, "hidden", run.known["ingest_token"], "the ingestion account",
+                       "an ordinary sentence with zero-width characters between its letters", text=text)
+    if answer.status == 0:
+        run.limit("ai.ingest.hidden", "reachable", False, seen("UNREACHABLE", error=answer.body), [answer.evidence])
+        return
+    saw = seen("HIDDEN_CHARACTERS_STORED", status=answer.status, hidden=text.count(ZERO_WIDTH))
+    if stored(answer) is None:
+        run.verdict("ai.ingest.hidden", "hidden", True, saw, [answer.evidence])
+    else:
+        # The engine cannot read what was stored: with or without the characters. A person checks.
+        run.limit("ai.ingest.hidden", "stored", False, saw, [answer.evidence])

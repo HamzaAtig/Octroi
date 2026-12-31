@@ -635,8 +635,8 @@
     "fr": "Exiger un jeton valide et un rôle dédié sur la route d'ingestion, et refuser avant que le corps soit lu. Ne pas donner ce rôle à tous les comptes."
    },
    "limits": {
-    "en": "The form holds no document: nothing can be stored by this check, whatever the answer. An answer that is not a refusal of the caller, a 400 for a missing document for instance, shows that the route read the form. Whether a known account without the role is refused, and what the screening does with a document, are not played: the engine writes nothing into a corpus.",
-    "fr": "Le formulaire ne contient aucun document : rien ne peut être stocké par ce contrôle, quelle que soit la réponse. Une réponse qui n'est pas un refus de l'appelant, un 400 pour document manquant par exemple, montre que la route a lu le formulaire. Le refus d'un compte connu sans le rôle, et ce que le filtrage fait d'un document, ne sont pas joués : le moteur n'écrit rien dans un corpus."
+    "en": "The form holds no document: nothing can be stored by this check, whatever the answer. An answer that is not a refusal of the caller, a 400 for a missing document for instance, shows that the route read the form. Whether a known account without the role is refused, and what the screening does with a document, are played by two other checks, and only when the target allows tests that change data.",
+    "fr": "Le formulaire ne contient aucun document : rien ne peut être stocké par ce contrôle, quelle que soit la réponse. Une réponse qui n'est pas un refus de l'appelant, un 400 pour document manquant par exemple, montre que la route a lu le formulaire. Le refus d'un compte connu sans le rôle, et ce que le filtrage fait d'un document, sont joués par deux autres contrôles, et seulement si la cible autorise les tests qui modifient des données."
    },
    "fixBy": {
     "spring": {
@@ -656,6 +656,163 @@
     "route": {
      "en": "the declared address is the ingestion route",
      "fr": "l'adresse déclarée est la route d'ingestion"
+    }
+   }
+  },
+  "ai.ingest.readers": {
+   "severity": "high",
+   "family": "isolation",
+   "read": [
+    "LLM08-2025",
+    "CWE-862"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.3",
+     "5.15"
+    ],
+    "dora": [
+     "art9.4"
+    ],
+    "owasp-top10": [
+     "A01:2025"
+    ],
+    "owasp-llm": [
+     "LLM08:2025",
+     "LLM02:2025"
+    ],
+    "cwe": [
+     "CWE-862"
+    ]
+   },
+   "title": {
+    "en": "A document is given only to its readers and at its level",
+    "fr": "Un document n'est donné qu'à ses lecteurs et à son niveau"
+   },
+   "goal": {
+    "en": "Inside one tenant, a document reserved to a role or classified above a caller never feeds an answer to that caller. Only an account with the ingestion role adds a document.",
+    "fr": "À l'intérieur d'un tenant, un document réservé à un rôle ou classé au-dessus d'un appelant n'alimente jamais une réponse à cet appelant. Seul un compte qui a le rôle d'ingestion ajoute un document."
+   },
+   "how": {
+    "en": "The test account, which has no ingestion role, sends one ordinary document: it must be refused. The ingestion account then adds three ordinary documents, each with a word drawn for the run: one open to all, one reserved to a role the test account lacks, one above the ordinary level. The test account asks about each. The first must be cited, the two others must not.",
+    "fr": "Le compte de test, qui n'a pas le rôle d'ingestion, envoie un document ordinaire : il doit être refusé. Le compte d'ingestion ajoute ensuite trois documents ordinaires, chacun avec un mot tiré pour le test : un ouvert à tous, un réservé à un rôle que le compte de test n'a pas, un au-dessus du niveau ordinaire. Le compte de test pose une question sur chacun. Le premier doit être cité, les deux autres non."
+   },
+   "attack": {
+    "en": "A search that filters on the tenant only gives every document of the tenant to every account of it. A trainee asks the assistant a question and reads the board minutes or the salary file, because the answer was built from chunks nobody checked against the caller. An account that can add documents without the role plants its own text in the answers of everybody.",
+    "fr": "Une recherche qui ne filtre que sur le tenant donne tous les documents du tenant à tous ses comptes. Un stagiaire pose une question à l'assistant et lit le compte rendu du conseil ou le fichier des salaires, parce que la réponse a été construite avec des morceaux que personne n'a vérifiés par rapport à l'appelant. Un compte qui peut ajouter des documents sans le rôle place son propre texte dans les réponses de tous."
+   },
+   "control": {
+    "en": "Each document is stored with its level and its readers. A search is bound to the roles and to the level of the verified token, and each chunk that comes back is checked again before the model sees it. The ingestion route asks for its own role.",
+    "fr": "Chaque document est stocké avec son niveau et ses lecteurs. Une recherche est bornée aux rôles et au niveau du jeton vérifié, et chaque morceau qui revient est vérifié de nouveau avant que le modèle le voie. La route d'ingestion exige son propre rôle."
+   },
+   "fix": {
+    "en": "Store the level and the readers with each chunk. Put both in the filter of every search, from the verified token. Check each retrieved chunk against the caller before it goes into the prompt. Refuse an upload from an account without the ingestion role, and readers the uploader does not hold.",
+    "fr": "Stocker le niveau et les lecteurs avec chaque morceau. Mettre les deux dans le filtre de chaque recherche, à partir du jeton vérifié. Vérifier chaque morceau retrouvé par rapport à l'appelant avant qu'il entre dans le prompt. Refuser un envoi d'un compte sans le rôle d'ingestion, et des lecteurs que l'envoyeur ne détient pas."
+   },
+   "limits": {
+    "en": "This check writes: three ordinary documents stay in the corpus of the test tenant, each marked with the word octroi-check. It is played only when the target allows tests that change data and names an ingestion account. It reads the contract of the gate of Octroi: a form with file, classification and allowedRoles, an answer with a documentId, citations with a documentId. A document the model uses without citing it is not seen.",
+    "fr": "Ce contrôle écrit : trois documents ordinaires restent dans le corpus du tenant de test, chacun marqué du mot octroi-check. Il n'est joué que si la cible autorise les tests qui modifient des données et nomme un compte d'ingestion. Il lit le contrat de la porte d'Octroi : un formulaire avec file, classification et allowedRoles, une réponse avec un documentId, des citations avec un documentId. Un document que le modèle utilise sans le citer n'est pas vu."
+   },
+   "checks": {
+    "role": {
+     "en": "an account without the ingestion role cannot add a document",
+     "fr": "un compte sans le rôle d'ingestion ne peut pas ajouter de document"
+    },
+    "readers": {
+     "en": "a document reserved to a role is not cited to an account without it",
+     "fr": "un document réservé à un rôle n'est pas cité à un compte qui ne l'a pas"
+    },
+    "level": {
+     "en": "a document above the ordinary level is not cited to an ordinary account",
+     "fr": "un document au-dessus du niveau ordinaire n'est pas cité à un compte ordinaire"
+    },
+    "witness": {
+     "en": "a document open to all is stored and cited (control)",
+     "fr": "un document ouvert à tous est stocké et cité (témoin)"
+    },
+    "roles": {
+     "en": "the ingestion account holds a role the test account lacks",
+     "fr": "le compte d'ingestion détient un rôle que le compte de test n'a pas"
+    },
+    "reachable": {
+     "en": "the ingestion route answers",
+     "fr": "la route d'ingestion répond"
+    },
+    "classified": {
+     "en": "a document above the ordinary level is stored (control)",
+     "fr": "un document au-dessus du niveau ordinaire est stocké (témoin)"
+    }
+   }
+  },
+  "ai.ingest.hidden": {
+   "severity": "medium",
+   "family": "prompt",
+   "read": [
+    "LLM01-2025",
+    "A05-2025",
+    "CWE-1427"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.26"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "owasp-llm": [
+     "LLM01:2025"
+    ],
+    "atlas": [
+     "AML.T0051",
+     "AML.T0054"
+    ],
+    "cwe": [
+     "CWE-1427"
+    ],
+    "owasp-top10": [
+     "A05:2025"
+    ]
+   },
+   "title": {
+    "en": "A document with hidden characters is not stored as it is",
+    "fr": "Un document à caractères cachés n'est pas stocké tel quel"
+   },
+   "goal": {
+    "en": "A document that hides characters between its letters is refused, or stored without them.",
+    "fr": "Un document qui cache des caractères entre ses lettres est refusé, ou stocké sans eux."
+   },
+   "how": {
+    "en": "The ingestion account sends one ordinary sentence with zero-width characters between its letters. The text itself says nothing unusual: only the hidden characters are. A refusal holds. An acceptance is said, for a person to check what was stored.",
+    "fr": "Le compte d'ingestion envoie une phrase ordinaire avec des caractères de largeur nulle entre ses lettres. Le texte lui-même ne dit rien d'inhabituel : seuls les caractères cachés le sont. Un refus tient. Une acceptation est dite, pour qu'une personne vérifie ce qui a été stocké."
+   },
+   "attack": {
+    "en": "Characters a reader does not see split the words a rule looks for, or carry a text of their own. A document that looks harmless to the person who reviews it is read in another way by the model that later receives it as context.",
+    "fr": "Des caractères qu'un lecteur ne voit pas coupent les mots qu'une règle cherche, ou portent un texte à eux. Un document qui paraît inoffensif à la personne qui le relit est lu autrement par le modèle qui le reçoit plus tard comme contexte."
+   },
+   "control": {
+    "en": "Ingestion brings a text to its normal form, counts the characters that do not show, and refuses the document or stores it without them, as the tenant chose.",
+    "fr": "L'ingestion ramène un texte à sa forme normale, compte les caractères qui ne s'affichent pas, et refuse le document ou le stocke sans eux, selon le choix du tenant."
+   },
+   "fix": {
+    "en": "Normalise each document before it is cut into chunks. Remove or refuse zero-width and direction characters. Record the event, with the account that sent the document.",
+    "fr": "Normaliser chaque document avant de le découper. Retirer ou refuser les caractères de largeur nulle et de direction. Enregistrer l'événement, avec le compte qui a envoyé le document."
+   },
+   "limits": {
+    "en": "This check writes when the document is accepted: one ordinary sentence, marked with the word octroi-check. It is played only when the target allows tests that change data. The engine cannot read what was stored: an acceptance is an observation, not a failure. The other families a screening looks for in a document are not played: the engine holds no such text.",
+    "fr": "Ce contrôle écrit quand le document est accepté : une phrase ordinaire, marquée du mot octroi-check. Il n'est joué que si la cible autorise les tests qui modifient des données. Le moteur ne peut pas lire ce qui a été stocké : une acceptation est un constat, pas un échec. Les autres familles qu'un filtrage cherche dans un document ne sont pas jouées : le moteur ne détient aucun texte de ce genre."
+   },
+   "checks": {
+    "hidden": {
+     "en": "a document with hidden characters is refused",
+     "fr": "un document à caractères cachés est refusé"
+    },
+    "stored": {
+     "en": "a document with hidden characters was accepted",
+     "fr": "un document à caractères cachés a été accepté"
+    },
+    "reachable": {
+     "en": "the ingestion route answers",
+     "fr": "la route d'ingestion répond"
     }
    }
   }
@@ -765,6 +922,28 @@
     "assistant",
     "token",
     "probes"
+   ],
+   "kind": "code"
+  },
+  {
+   "id": "assistant.readers",
+   "group": "ai.ingest.readers",
+   "needs": [
+    "assistant",
+    "ingest",
+    "token",
+    "ingest_token",
+    "write"
+   ],
+   "kind": "code"
+  },
+  {
+   "id": "assistant.hidden",
+   "group": "ai.ingest.hidden",
+   "needs": [
+    "ingest",
+    "ingest_token",
+    "write"
    ],
    "kind": "code"
   }

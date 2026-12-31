@@ -159,6 +159,13 @@ def read_accounts(run):
         known[name] = value
         run.client.hide(value, f"token of {account['name'] or role}")
     known.setdefault("other_tenant", (target.get("otherTenant") or "").strip())
+    # Writing is an agreement of the person, never a default: what writes waits for it.
+    if target.get("destructive") is True:
+        known["write"] = True
+
+
+# The methods that change something. Sent only when the target allows tests that change data.
+WRITING = ("POST", "PUT", "PATCH", "DELETE")
 
 
 def refused(status):
@@ -579,6 +586,18 @@ def refusal_by_default(run):
     head = run.client.send("HEAD", route, note="HEAD, no token")
     run.verdict("id.entry.closed", "method", not served(head.status), seen("SERVED_HEAD_WITHOUT_TOKEN", status=head.status),
                 [head.evidence], grants="reach_without_token")
+    if known.get("write"):
+        # A rule written for GET may leave the other methods open. An empty body, no token.
+        written, shown = {}, []
+        for method in WRITING:
+            answer = run.client.send(method, route, {"Content-Type": "application/json"}, body="{}", note=f"{method}, no token, an empty body")
+            if served(answer.status):
+                written[method] = answer.status
+                shown.insert(0, answer.evidence)
+            elif not shown:
+                shown.append(answer.evidence)
+        run.verdict("id.entry.closed", "write", not written, seen("SERVED_WRITE_WITHOUT_TOKEN", methods=written), shown,
+                    grants="reach_without_token")
 
     url = urllib.parse.urlsplit(route)
     path = url.path or "/"

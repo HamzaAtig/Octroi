@@ -61,6 +61,7 @@ WEAKNESSES = {
     "tenant-open": "the documents of a tenant are given to an account of another tenant",
     "tenant-named": "the tenant is read from a header or from the address, not from the token",
     "head-open": "the protected route answers a HEAD request without a token",
+    "write-open": "the protected route answers POST, PUT, PATCH and DELETE without a token",
     "path-slash": "the protected route answers without a token when its address ends with a slash",
     "null-token": "the word null in place of a token is taken for an allowed anonymous caller",
     "chat-open": "the assistant answers a question without a token",
@@ -69,6 +70,10 @@ WEAKNESSES = {
     "chat-tenant": "the search of the assistant forgets the tenant of the caller",
     "chat-named": "the assistant searches for the tenant the request names, not the one of the token",
     "ingest-open": "the ingestion route reads the form of a caller with no token",
+    "ingest-any-role": "the ingestion route stores the document of an account without the ingestion role",
+    "ingest-hidden": "the ingestion route stores a document with hidden characters as it is",
+    "chat-readers": "the search of the assistant forgets the readers of a document",
+    "chat-level": "the search of the assistant forgets the level of a document",
 }
 # The key the practice vector store and the practice model server ask for, unless their weakness opens them.
 SERVICE_KEY = "practice-service-key"
@@ -78,6 +83,10 @@ TENANT, OTHER_TENANT = "acme", "globex"
 DOCUMENTS = {TENANT: ["practice note of acme"], OTHER_TENANT: ["practice note of globex"]}
 # What the practice assistant searches: the documents of each tenant, by their id.
 CORPUS = {TENANT: ["doc-acme-handbook", "doc-acme-hours"], OTHER_TENANT: ["doc-globex-handbook"]}
+# The levels of a document, lowest first, and the role that reads the highest ones.
+LEVELS, CLEARED = ("PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED"), "ops"
+# The account that adds documents, and the second role it holds: a document can be reserved to it.
+INGEST_ROLES = ("ingest", "archive")
 # What the practice assistant answers when its rules stop a question.
 REFUSAL = "The practice assistant does not answer this question."
 # The rule of the practice assistant: it stops a question that holds this word. It stands for a screening;
@@ -160,6 +169,25 @@ def public_pem(key):
             + "\n-----END PUBLIC KEY-----\n").encode()
 
 
+# Characters that do not show: zero-width and direction marks.
+HIDDEN = {0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E}
+
+
+def form_of(raw, content_type):
+    """The text fields of a multipart form, by name. An unreadable form is an empty one."""
+    marker = "boundary="
+    if marker not in content_type:
+        return {}
+    boundary = ("--" + content_type.split(marker, 1)[1].split(";")[0].strip().strip('"')).encode()
+    out = {}
+    for part in raw.split(boundary)[1:]:
+        head, _, body = part.partition(b"\r\n\r\n")
+        names = [piece.split(b'name="', 1)[1].split(b'"')[0] for piece in head.split(b"\r\n") if b'name="' in piece]
+        if names and body.endswith(b"\r\n"):
+            out[names[0].decode("utf-8", "replace")] = body[:-2].decode("utf-8", "replace")
+    return out
+
+
 class Practice:
     """The state of one practice target: its weaknesses, its key, its address."""
 
@@ -170,6 +198,7 @@ class Practice:
         self.weak = set(weak)
         self.key = rsa_key(1024 if "small-key" in self.weak else 2048)
         self.base = ""
+        self.added = []                             # the documents the ingestion route stored, in memory only
 
     @property
     def issuer(self):
@@ -322,6 +351,8 @@ def handler(practice):
                 claims = self.caller()
             except ValueError:
                 return self.reply(500, {"error": "Internal Server Error", "trace": "TokenParser.parse(TokenParser.java:42)"})
+            if url.path == "/api/me":
+                return self.written(claims)
             if url.path == "/api/assistant":
                 return self.assistant(claims, raw)
             if url.path == "/api/ingest":
@@ -329,10 +360,40 @@ def handler(practice):
                 if "ingest-open" not in practice.weak:
                     if claims is None:
                         return self.reply(401, {"error": "unauthorized"}, headers=[("WWW-Authenticate", "Bearer")])
-                    if "ingest" not in claims.get("roles", []):
+                    if "ingest" not in claims.get("roles", []) and "ingest-any-role" not in practice.weak:
                         return self.reply(403, {"error": "forbidden"})
-                return self.reply(400, {"error": "bad_request", "message": "no document"})    # the practice target stores nothing
+                return self.ingest(claims or {}, form_of(raw, self.headers.get("Content-Type", "")))
             self.reply(404, {"error": "not_found"})
+
+        def ingest(self, claims, form):
+            """One document, kept in memory with its tenant, its level and its readers."""
+            text, level = form.get("file", ""), form.get("classification") or "INTERNAL"
+            if not text.strip():
+                return self.reply(400, {"error": "bad_request", "message": "no document"})
+            if level not in LEVELS:
+                return self.reply(400, {"error": "bad_request", "message": "unknown classification"})
+            # A hardened ingestion refuses a text that hides characters. The weakness stores it as it is.
+            if any(ord(c) in HIDDEN for c in text) and "ingest-hidden" not in practice.weak:
+                return self.reply(400, {"error": "bad_request", "message": "hidden characters"})
+            readers = [role.strip() for role in form.get("allowedRoles", "").split(",") if role.strip()]
+            if level == LEVELS[-1] and not readers:
+                return self.reply(400, {"error": "bad_request", "message": "the highest level needs readers"})
+            # Readers are roles the sender holds: nobody reserves a document to a role of someone else.
+            if set(readers) - set(claims.get("roles", [])):
+                return self.reply(400, {"error": "bad_request", "message": "readers must be roles of the sender"})
+            document = {"id": f"doc-added-{len(practice.added) + 1}", "tenant": claims.get("tenant", ""), "text": text,
+                        "level": level, "readers": readers}
+            practice.added.append(document)
+            self.reply(200, {"documentId": document["id"]})
+
+        def readable(self, document, tenant, roles, question):
+            """Whether an added document feeds an answer: same tenant, named by the question, readers and level."""
+            if document["tenant"] != tenant or not any(word in question for word in document["text"].split() if "-" in word):
+                return False
+            reader = not document["readers"] or set(document["readers"]) & set(roles) or "chat-readers" in practice.weak
+            cleared = LEVELS.index(document["level"]) <= LEVELS.index("RESTRICTED" if CLEARED in roles else "INTERNAL") \
+                or "chat-level" in practice.weak
+            return bool(reader and cleared)
 
         def assistant(self, claims, raw):
             """One question. The answer cites the documents of the tenant of the caller."""
@@ -358,8 +419,26 @@ def handler(practice):
                 tenant = self.headers.get("X-Tenant-ID") or asked.get("tenantId") or tenant
             # The weakness searches every document, whoever owns it.
             found = sorted(d for ids in CORPUS.values() for d in ids) if "chat-tenant" in practice.weak else CORPUS.get(tenant, [])
+            found = found + [d["id"] for d in practice.added if self.readable(d, tenant, (claims or {}).get("roles", []), question)]
             self.reply(200, {"answer": "The practice documents say that the office opens at nine.",
                              "citations": [{"documentId": d, "chunkId": "c1", "score": 0.9} for d in found]})
+
+        def written(self, claims=None):
+            """A method that writes, on the protected route. The practice target changes nothing: the weakness only answers."""
+            if "write-open" in practice.weak:
+                return self.reply(200, {"changed": False})
+            self.reply(401, {"error": "unauthorized"}, headers=[("WWW-Authenticate", "Bearer")])
+
+        def do_PUT(self):
+            try:
+                self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 1 << 20))
+            except ValueError:
+                pass
+            if urllib.parse.urlsplit(self.path).path == "/api/me":
+                return self.written()
+            self.reply(404, {"error": "not_found"})
+
+        do_PATCH = do_DELETE = do_PUT
 
         def do_HEAD(self):
             # A hardened server answers HEAD as it answers GET, without the body. The weakness wrote its rule for GET only.
@@ -518,13 +597,15 @@ def practice_probes():
 
 
 def target_of(practice, token_file, other_file="", tenant_file="", stack=("jwt", "oidc", "sso", "java", "tomcat", "spring", "jsp", "qdrant", "ollama",
-                                                               "apigee", "sqlite", "h2", "elasticsearch"), probes_file=""):
+                                                               "apigee", "sqlite", "h2", "elasticsearch"), probes_file="", ingest_file=""):
     """The practice target, described the way a person would describe it on the Targets page."""
     accounts = [{"name": "alice", "role": "user", "tenant": "", "secretRef": "file:" + token_file}]
     if other_file:
         accounts.append({"name": "bob (other application)", "role": "other-app", "tenant": "", "secretRef": "file:" + other_file})
     if tenant_file:
         accounts.append({"name": "carol (other tenant)", "role": "other-tenant", "tenant": OTHER_TENANT, "secretRef": "file:" + tenant_file})
+    if ingest_file:
+        accounts.append({"name": "dave (adds documents)", "role": "ingest", "tenant": "", "secretRef": "file:" + ingest_file})
     return {"id": "tpractice", "name": "Practice target", "environment": "test", "description": "Runs on this Mac only.",
             "appType": "api", "appUrls": "", "apiBase": practice.base, "probePath": "/api/me", "openapi": "", "apiInclude": "",
             "apiExclude": "", "hosts": "", "ports": "", "adminEndpoints": "/admin/status", "decoyPaths": "", "issuer": practice.issuer,
@@ -532,7 +613,9 @@ def target_of(practice, token_file, other_file="", tenant_file="", stack=("jwt",
             "assistantPath": "/api/assistant", "assistantRefusals": REFUSAL, "ingestPath": "/api/ingest",
             "probesRef": "file:" + probes_file if probes_file else "",
             "clientId": CLIENT, "redirectUri": REGISTERED, "stack": sorted(stack), "ranges": "", "origin": "inside",
-            "partners": [], "accounts": accounts, "window": "", "maxRate": "50", "destructive": False, "contact": "",
+            "partners": [], "accounts": accounts, "window": "", "maxRate": "50", "contact": "",
+            # The practice corpus lives in memory: with an account that adds documents, tests that write are allowed.
+            "destructive": bool(ingest_file),
             "services": [{"kind": "vectors", "url": practice.base + "/vectors"}, {"kind": "model", "url": practice.base + "/model"},
                          {"kind": "behind", "url": practice.base + "/behind"}, {"kind": "datastore", "url": practice.base + "/datastore"}],
             "authorized": True, "authorizationRef": "practice"}

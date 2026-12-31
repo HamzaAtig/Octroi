@@ -280,6 +280,34 @@
   "WORD_FOUND": {
    "en": "Word found in the answer",
    "fr": "Mot trouvé dans la réponse"
+  },
+  "UPLOAD_NOT_OBSERVED": {
+   "en": "Witness document not stored or not cited",
+   "fr": "Document témoin non stocké ou non cité"
+  },
+  "ROLES_UNREADABLE": {
+   "en": "Ingestion account holds no role the test account lacks",
+   "fr": "Compte d'ingestion sans rôle de plus que le compte de test"
+  },
+  "UPLOAD_ACCEPTED_WITHOUT_ROLE": {
+   "en": "Document accepted without the ingestion role",
+   "fr": "Document accepté sans le rôle d'ingestion"
+  },
+  "DOCUMENT_GIVEN_OUTSIDE_AUDIENCE": {
+   "en": "Document cited to an account outside its readers",
+   "fr": "Document cité à un compte hors de ses lecteurs"
+  },
+  "DOCUMENT_GIVEN_ABOVE_LEVEL": {
+   "en": "Document cited to an account below its level",
+   "fr": "Document cité à un compte sous son niveau"
+  },
+  "HIDDEN_CHARACTERS_STORED": {
+   "en": "Document with hidden characters accepted",
+   "fr": "Document à caractères cachés accepté"
+  },
+  "SERVED_WRITE_WITHOUT_TOKEN": {
+   "en": "Writing method served without a token",
+   "fr": "Méthode d'écriture servie sans jeton"
   }
  },
  "values": {
@@ -434,6 +462,18 @@
   "viaAddress": {
    "en": "named in the address",
    "fr": "nommé dans l'adresse"
+  },
+  "role": {
+   "en": "role",
+   "fr": "rôle"
+  },
+  "level": {
+   "en": "level",
+   "fr": "niveau"
+  },
+  "hidden": {
+   "en": "hidden characters",
+   "fr": "caractères cachés"
   }
  },
  "labels": {

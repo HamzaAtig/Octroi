@@ -290,7 +290,8 @@
   "user",
   "admin",
   "other-app",
-  "other-tenant"
+  "other-tenant",
+  "ingest"
  ],
  "families": {
   "survey": {

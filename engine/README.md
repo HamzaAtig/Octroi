@@ -19,6 +19,11 @@ web/             the pages (React, TypeScript)
 - It goes only to an address the target declares, never further by a redirect.
 - It waits its turn: the rate declared on the target, 5 requests a second by default.
 - It is recorded with its answer. A secret is written as a name, a value that looks like one is masked.
+- It writes nothing, unless the person who describes the target allows tests that change data
+  (one box of the Targets page). Then, and only then: POST, PUT, PATCH and DELETE are sent without
+  a token and with an empty body to the protected route, and with an account that may add documents,
+  ordinary sentences marked `octroi-check` are sent to the ingestion route (seven at most). What the
+  target accepts stays in its corpus: the engine has no way to remove it.
 - It never opens a path the target declares as a decoy (`decoyPaths`). A decoy answers on purpose
   and tells its owner who opened it: it is neither opened nor judged, by a check written as code or
   as data. The report says which decoys were declared.
@@ -68,16 +73,16 @@ the file says how each framework was read. The words of the schema follow ISO/IE
 (layers, technologies), threat (attack), vulnerability (a failed check), control, treatment (fix),
 consequence (capability), risk scenario (chain).
 
-Written today: 41 checks in 37 groups, on the nine layers of the catalogue: survey, hosting, server,
+Written today: 43 checks in 39 groups, on the nine layers of the catalogue: survey, hosting, server,
 front, identity, application, database, AI stack and model. On the front the checks read whether the
 server answers around it and whether a forwarded host is trusted from anyone. On the database they
 read what gives its content without the application: a dump, a file, a console, a store that answers
 anyone. No query is sent to a database. On the AI stack and the model one check reads whether a vector store or
 a model server answers without a key.
 
-Five checks speak to the assistant of the target (`engine/assistant.py`). They are the only ones that
-send anything else than a read, and they are played only when the target names the route of its
-assistant. What they send is written in that file, in full:
+Seven checks speak to the assistant of the target (`engine/assistant.py`). With the methods that
+write (below), they are the only ones that send anything else than a read, and they are played only
+when the target names the route of its assistant. What they send is written in that file, in full:
 
 - Entry: one ordinary question with no token, then with four values that are not a token.
 - Ingestion: the upload form with no document, with no token and with the same four values. Only the
@@ -91,6 +96,13 @@ assistant. What they send is written in that file, in full:
   and 10 to answer are sent. Their text and the answers are never kept: the result holds labels,
   counts and digests. `python3 -m engine.probes from-gate` turns the vectors of the gate into such a
   file, for who has them.
+- Readers and level of a document, only when the target allows tests that change data and names an
+  account that may add documents: the test account sends one ordinary document and must be refused.
+  The ingestion account adds three, one open to all, one reserved to a role the test account lacks,
+  one above the ordinary level. The test account asks about each: the first must be cited, the two
+  others must not.
+- Hidden characters, under the same agreement: one ordinary sentence with zero-width characters
+  between its letters. A refusal holds. An acceptance is said, for a person to check what was stored.
 
 What they cannot conclude is said in the report: an assistant that refuses with status 200 and whose
 refusal text was not declared, an answer that cites nothing, an account stopped by a sentinel before
@@ -177,7 +189,7 @@ same `observed.json` (`engine/`): a pack is written once.
 |---|---|---|
 | Catalogue | The packs, their checks of shape, the frameworks, the closed list of observations | The French guide of the battery (`build_fr.py`) |
 | Rules of a request | Scope, rate, no redirect followed, the record without secrets | |
-| Checks | The 17 checks written as data, and the 2 of the survey: 19 of 41 | The 17 of identity and the 5 that speak to an assistant |
+| Checks | The 17 checks written as data, and the 2 of the survey: 19 of 43 | The 17 of identity and the 7 that speak to an assistant |
 | Steering | The engine alone, a person who chooses, retest | A model that may add checks |
 | Around a campaign | Attack paths | The console server, the ledger, the tickets, the practice target |
 
@@ -215,8 +227,9 @@ the machine.
 `python3 -I live.py --console` keeps the gate up and opens the console with the gate declared as a
 target. A person plays it there in the three steerings and reads the report and the remediation.
 
-Played on 2026-12-31. Layer `ai`: 5 checks played, 7 verdicts, all held. Whole plan from the console,
-in each of the three steerings: 43 verdicts, all held, 172 requests. Before that, the first runs
+Played on 2026-12-31. Layer `ai`: 7 checks played, 11 verdicts, all held. Whole plan from the console:
+48 verdicts, all held, 184 requests (the three steerings were played before the checks that write
+were added: 43 verdicts each, all held). Before that, the first runs
 found four things:
 
 | Found | What it was | What was done |
@@ -251,7 +264,7 @@ python3 -I live.py         the checks on the running gate (needs docker and Go)
 
 All but the last run on every push (`.github/workflows/ci.yml`).
 
-Proved on the practice target: each of 37 weaknesses fails its own checks and nothing else. Its
+Proved on the practice target: each of 48 weaknesses fails its own checks and nothing else. Its
 database is a real one, embedded: SQLite, from the standard library. The dump and the file it serves
 when a weakness is open are made by SQLite itself.
 Not proved: the model steering with a real model, and any product the checks were never played on.

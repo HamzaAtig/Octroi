@@ -130,6 +130,9 @@ export default function CampaignLaunch({ run, onChanged }: { run: LaunchState["r
                   </div>
                 </div>
                 <div className="text-lab-ink2 text-xs">{t(target?.assistantPath || target?.ingestPath ? "campaign.rules.assistant" : "campaign.rules", { rate: target?.maxRate || "5" })}</div>
+                {target?.destructive && (
+                  <div className="text-lab-ink2 text-xs mt-1" data-testid="campaign-writes">{t("campaign.rules.write")}</div>
+                )}
               </div>
             )}
             {plan?.blocked && <Notice tone="danger">{t(`campaign.error.${plan.blocked}` as MessageKey)}</Notice>}

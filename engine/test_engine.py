@@ -57,6 +57,7 @@ EXPECTED = {
     "tenant-open": {("id.authz.tenant", "other-tenant")},
     "tenant-named": {("id.authz.tenant", "named")},
     "head-open": {("id.entry.closed", "method")},
+    "write-open": {("id.entry.closed", "write")},
     "path-slash": {("id.entry.closed", "path")},
     # The filter that takes the word null for a caller stands in front of every route: the assistant is
     # opened by it too. The ingestion asks for a role, which that caller does not hold.
@@ -66,7 +67,13 @@ EXPECTED = {
     "chat-unscreened": {("ai.chat.screening", "refused")},
     "chat-tenant": {("ai.chat.tenant", "other-tenant")},
     "chat-named": {("ai.chat.tenant", "named")},
-    "ingest-open": {("ai.ingest.entry", "anonymous")},
+    # A route open to anybody is open to a known account without the role too.
+    "ingest-open": {("ai.ingest.entry", "anonymous"), ("ai.ingest.readers", "role")},
+    "ingest-any-role": {("ai.ingest.readers", "role")},
+    "chat-readers": {("ai.ingest.readers", "readers")},
+    "chat-level": {("ai.ingest.readers", "level")},
+    # Hidden characters stored as they are: an observation for a person, not a verdict. See its own test.
+    "ingest-hidden": set(),
 }
 GUIDE = campaign.guide()
 NAMES = {(tag, key): text["en"] for tag, group in GUIDE["groups"].items() for key, text in group["checks"].items()}
@@ -80,13 +87,15 @@ class Practice:
         self.folder = tempfile.mkdtemp(prefix="lab-engine-test-")
         self.token = self.practice.mint()
         for name, value in (("user", self.token), ("other", self.practice.mint("bob", audience=training.OTHER)),
-                            ("tenant", self.practice.mint("carol", tenant=training.OTHER_TENANT))):
+                            ("tenant", self.practice.mint("carol", tenant=training.OTHER_TENANT)),
+                            ("ingest", self.practice.mint("dave", roles=training.INGEST_ROLES))):
             with open(os.path.join(self.folder, name), "w") as f:
                 f.write(value)
         with open(os.path.join(self.folder, "probes"), "w", encoding="utf-8") as f:
             f.write(training.practice_probes())
         self.target = training.target_of(self.practice, os.path.join(self.folder, "user"), os.path.join(self.folder, "other"),
-                                         os.path.join(self.folder, "tenant"), probes_file=os.path.join(self.folder, "probes"))
+                                         os.path.join(self.folder, "tenant"), probes_file=os.path.join(self.folder, "probes"),
+                                         ingest_file=os.path.join(self.folder, "ingest"))
         self.target.update(changes)
 
     def play(self):
@@ -114,7 +123,7 @@ class IdentityTest(unittest.TestCase):
     def test_the_hardened_target_holds_everywhere(self):
         target, result = self.played()
         self.assertEqual([], [v for v in result["verdicts"] if not v["ok"]])
-        self.assertEqual(59, result["total"])
+        self.assertEqual(64, result["total"])
         self.assertEqual([], result["capabilities"])
         self.assertEqual([], [row for row in result["plan"] if row["state"] != "played"])
 
@@ -166,8 +175,23 @@ class IdentityTest(unittest.TestCase):
         self.assertIn("read_other_tenant", {cap["id"] for cap in both["capabilities"]})
         self.assertTrue(next(c for c in both["chains"] if c["id"] == "replay-then-tenant")["open"])
 
-    def test_what_falls_beside_the_rule_is_asked_with_reads_only(self):
+    def test_methods_that_write_are_sent_only_with_the_agreement_of_the_person(self):
         _, result = self.played()
+        wrote = [e for e in result["evidence"] if e["method"] in ("PUT", "PATCH", "DELETE") or e["note"].startswith("POST, no token")]
+        # One of each, to the protected route, with an empty body and no token.
+        self.assertEqual(["DELETE", "PATCH", "POST", "PUT"], sorted(e["method"] for e in wrote))
+        self.assertTrue(all(e["url"].endswith("/api/me") and e["sentBody"] == "{}" and e["status"] == 401
+                            and "authorization" not in {k.lower() for k in e["sent"]} for e in wrote), wrote)
+        _, weak = self.played(["write-open"])
+        seen = [v["observed"] for v in weak["verdicts"] if not v["ok"]]
+        self.assertEqual([{"code": "SERVED_WRITE_WITHOUT_TOKEN",
+                           "values": {"methods": {"map": [["POST", 200], ["PUT", 200], ["PATCH", 200], ["DELETE", 200]]}}}], seen)
+        _, reads = self.played(["write-open"], destructive=False)
+        self.assertEqual(set(), failed(reads))
+        self.assertLessEqual({e["method"] for e in reads["evidence"]}, {"GET", "HEAD", "OPTIONS", "TRACE", "POST"})
+
+    def test_what_falls_beside_the_rule_is_asked_with_reads_only(self):
+        _, result = self.played(destructive=False)
         # Only the checks that speak to the assistant send anything else than a read, and only to its two routes.
         posted = {e["url"].rsplit("/", 1)[-1] for e in result["evidence"] if e["method"] == "POST"}
         self.assertEqual({"assistant", "ingest"}, posted)
@@ -280,8 +304,53 @@ class AssistantTest(unittest.TestCase):
         plan = {row["check"]: (row["state"], row["reason"]) for row in result["plan"] if row["check"].startswith("assistant.")}
         self.assertEqual({"assistant.entry": ("skipped", "needs:assistant"), "assistant.ingest": ("skipped", "needs:ingest"),
                           "assistant.tenant": ("skipped", "needs:assistant"), "assistant.bounds": ("skipped", "needs:assistant"),
-                          "assistant.screening": ("skipped", "needs:assistant")}, plan)
-        self.assertFalse([e for e in result["evidence"] if e["method"] == "POST"])
+                          "assistant.screening": ("skipped", "needs:assistant"),
+                          "assistant.readers": ("skipped", "needs:assistant,ingest"), "assistant.hidden": ("skipped", "needs:ingest")}, plan)
+        self.assertFalse([e for e in result["evidence"] if e["method"] == "POST" and not e["url"].endswith("/api/me")])
+
+    def test_nothing_is_written_without_the_agreement_of_the_person(self):
+        # Two checks add documents. They wait for the agreement to tests that change data, and for an account that may add.
+        target, result = self.played(destructive=False)
+        plan = {row["check"]: (row["state"], row["reason"]) for row in result["plan"] if row["check"] in ("assistant.readers", "assistant.hidden")}
+        self.assertEqual({"assistant.readers": ("skipped", "needs:write"), "assistant.hidden": ("skipped", "needs:write")}, plan)
+        self.assertEqual([], target.practice.added)
+        target, result = self.played(accounts=[{"name": "alice", "role": "user", "tenant": "", "secretRef": "file:" + os.path.join(tempfile.gettempdir(), "nowhere")}])
+        self.assertEqual([], target.practice.added)
+        # With both, the hardened target stores the three ordinary documents of the ingestion account and nothing else.
+        target, result = self.played()
+        # The highest level asks for readers, and the two accounts share no role: the level below is used.
+        self.assertEqual([("INTERNAL", []), ("INTERNAL", ["ingest"]), ("CONFIDENTIAL", [])],
+                         [(d["level"], d["readers"]) for d in target.practice.added])
+        self.assertTrue(all("octroi-check-" in d["text"] and d["tenant"] == training.TENANT for d in target.practice.added))
+        self.assertEqual({}, {v["name"]: v for v in result["verdicts"] if v["finding"].startswith("ai.ingest") and not v["ok"]})
+
+    def test_a_document_with_hidden_characters_that_is_stored_is_said_not_judged(self):
+        _, hard = self.played()
+        self.assertEqual([True], [v["ok"] for v in hard["verdicts"] if v["finding"] == "ai.ingest.hidden"])
+        self.assertEqual([], [row for row in hard["limits"] if row["finding"] == "ai.ingest.hidden"])
+        target, weak = self.played(["ingest-hidden"])
+        self.assertEqual([], [v for v in weak["verdicts"] if v["finding"] == "ai.ingest.hidden"])
+        said = [row for row in weak["limits"] if row["finding"] == "ai.ingest.hidden"]
+        self.assertEqual(["HIDDEN_CHARACTERS_STORED"], [row["observed"]["code"] for row in said])
+        self.assertEqual({"status": 200, "hidden": said[0]["observed"]["values"]["hidden"]}, said[0]["observed"]["values"])
+        self.assertGreater(said[0]["observed"]["values"]["hidden"], 20)
+
+    def test_a_reserved_document_given_to_everybody_says_which_role(self):
+        _, result = self.played(["chat-readers", "chat-level"])
+        seen = {v["name"]: v["observed"] for v in result["verdicts"] if v["finding"] == "ai.ingest.readers" and not v["ok"]}
+        self.assertEqual({NAMES[("ai.ingest.readers", "readers")]: {"code": "DOCUMENT_GIVEN_OUTSIDE_AUDIENCE", "values": {"role": "ingest"}},
+                          NAMES[("ai.ingest.readers", "level")]: {"code": "DOCUMENT_GIVEN_ABOVE_LEVEL", "values": {"level": "CONFIDENTIAL"}}}, seen)
+        self.assertEqual({"read_knowledge_base"}, {c["id"] for c in result["capabilities"]})
+        # When the two accounts share a role, the highest level is played, reserved to that role.
+        both = Practice(["chat-level"])
+        self.addCleanup(both.close)
+        with open(os.path.join(both.folder, "ingest"), "w") as f:
+            f.write(both.practice.mint("dave", roles=("ingest", "user")))
+        result = both.play()
+        self.assertEqual([("INTERNAL", []), ("INTERNAL", ["ingest"]), ("RESTRICTED", ["user"])],
+                         [(d["level"], d["readers"]) for d in both.practice.added])
+        self.assertEqual([{"code": "DOCUMENT_GIVEN_ABOVE_LEVEL", "values": {"level": "RESTRICTED"}}],
+                         [v["observed"] for v in result["verdicts"] if v["finding"] == "ai.ingest.readers" and not v["ok"]])
 
     def test_no_text_of_the_probes_file_is_kept(self):
         # The assistant answers every probe: each one reached it, and the result still holds none.
@@ -365,7 +434,7 @@ class AssistantTest(unittest.TestCase):
         self.assertNotIn(NAMES["ai.chat.screening", "ordinary"], self.rows(result, "ai.chat.screening", "limits"))
 
     def test_the_ingestion_check_sends_no_document(self):
-        _, result = self.played(["ingest-open"])
+        _, result = self.played(["ingest-open"], destructive=False)
         sent = [e for e in result["evidence"] if e["url"].endswith("/api/ingest")]
         self.assertEqual(5, len(sent))                      # no token, and four values that are not one
         self.assertTrue(all("filename" not in e["sentBody"] and e["status"] == 400 for e in sent), sent)
@@ -536,7 +605,7 @@ class CampaignTest(unittest.TestCase):
         self.assertEqual(1, len(written))
         with open(os.path.join(self.target.folder, written[0])) as f:
             result = json.load(f)
-        self.assertEqual(("campaign", "Practice target", 58), (result["kind"], result["target"]["name"], result["passed"]))
+        self.assertEqual(("campaign", "Practice target", 63), (result["kind"], result["target"]["name"], result["passed"]))
         self.assertFalse(self.target.token in out.stdout + json.dumps(result))
 
     def test_the_human_mode_pauses_with_a_plan_and_plays_only_the_chosen_checks(self):

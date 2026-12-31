@@ -1367,8 +1367,8 @@
     "fr": "Une requête que la règle d'accès ne reconnaît pas est refusée, pas servie."
    },
    "how": {
-    "en": "The protected route is asked without a token in ways its rule may not have foreseen: with HEAD, with other spellings of the same address, and with values that are not a token.",
-    "fr": "La route protégée est demandée sans jeton de façons que sa règle n'a peut-être pas prévues : avec HEAD, avec d'autres écritures de la même adresse, et avec des valeurs qui ne sont pas un jeton."
+    "en": "The protected route is asked without a token in ways its rule may not have foreseen: with HEAD, with other spellings of the same address, and with values that are not a token. When the target allows tests that change data, POST, PUT, PATCH and DELETE are sent too, without a token and with an empty body.",
+    "fr": "La route protégée est demandée sans jeton de façons que sa règle n'a peut-être pas prévues : avec HEAD, avec d'autres écritures de la même adresse, et avec des valeurs qui ne sont pas un jeton. Quand la cible autorise les tests qui modifient des données, POST, PUT, PATCH et DELETE sont envoyés aussi, sans jeton et avec un corps vide."
    },
    "attack": {
     "en": "An access rule is often written for one method and one exact address. A request that falls beside it reaches the code with no check, and a value the filter cannot read may be taken for an anonymous caller that is allowed.",
@@ -1383,8 +1383,8 @@
     "fr": "Écrire les règles comme la liste de ce qui est autorisé, la dernière refusant tout le reste. Protéger une adresse pour toutes ses méthodes. Normaliser l'adresse une seule fois, avant que la règle la lise, sur le serveur frontal comme sur l'application. Traiter un justificatif illisible comme une absence de justificatif, et répondre 401."
    },
    "limits": {
-    "en": "Only read methods are sent: a route open to POST or DELETE alone is not seen. A setting that turns a protection off at start cannot be seen from outside: check that a wrong value stops the start.",
-    "fr": "Seules des méthodes de lecture sont envoyées : une route ouverte au seul POST ou DELETE n'est pas vue. Un réglage qui éteint une protection au démarrage ne se voit pas de l'extérieur : vérifier qu'une valeur fausse empêche le démarrage."
+    "en": "Methods that write are sent only when the target allows tests that change data: without that, a route open to POST or DELETE alone is not seen. They carry an empty body, but a route that is open may act on it. A setting that turns a protection off at start cannot be seen from outside: check that a wrong value stops the start.",
+    "fr": "Les méthodes d'écriture ne sont envoyées que si la cible autorise les tests qui modifient des données : sans cela, une route ouverte au seul POST ou DELETE n'est pas vue. Elles portent un corps vide, mais une route ouverte peut agir dessus. Un réglage qui éteint une protection au démarrage ne se voit pas de l'extérieur : vérifier qu'une valeur fausse empêche le démarrage."
    },
    "fixBy": {
     "spring": {
@@ -1408,6 +1408,10 @@
     "catchall": {
      "en": "an address that does not exist is not served",
      "fr": "une adresse qui n'existe pas n'est pas servie"
+    },
+    "write": {
+     "en": "the protected route refuses a request that writes, sent without a token",
+     "fr": "la route protégée refuse une requête d'écriture envoyée sans jeton"
     }
    }
   }
