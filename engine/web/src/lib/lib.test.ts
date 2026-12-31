@@ -97,6 +97,12 @@ describe("targets", () => {
     expect(missing(target)).toEqual([]);
     expect(addresses(target)).toEqual(["10.0.0.1", "10.0.0.2"]);
   });
+
+  it("reads a targets file written by hand, with fields left out", () => {
+    const partial = { name: "By hand", apiBase: "http://127.0.0.1:8097", authorized: true } as unknown as ReturnType<typeof emptyTarget>;
+    expect(addresses(partial)).toEqual(["http://127.0.0.1:8097"]);
+    expect(missing(partial)).toEqual([]);
+  });
 });
 
 describe("stack", () => {

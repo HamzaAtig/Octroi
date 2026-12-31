@@ -1,0 +1,100 @@
+# What is proved on every push and every pull request: the gate, the engine in its two languages,
+# the comparison of the two engines, and the pages of the console.
+#
+# Not played here, because they need what the repository does not hold: the tests on the screening
+# vectors of the gate (kept off a public repository, see gate/README.md: they are skipped), the
+# comparison of the gate with the service it was ported from (gate/docs/parity.md), and the checks
+# of the engine on the running gate (engine/live.py, which needs those vectors for one of them).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    # A throwaway database for the store tests: they empty tables, and ask to be told so.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: octroi
+          POSTGRES_USER: octroi
+          POSTGRES_PASSWORD: octroi
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U octroi"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      TEST_DATABASE_URL: postgres://octroi:octroi@localhost:5432/octroi
+      TEST_DATABASE_DISPOSABLE: "yes"
+    defaults:
+      run:
+        working-directory: gate
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: gate/go.mod
+          cache-dependency-path: gate/go.sum
+      - name: Format
+        run: test -z "$(gofmt -l .)"
+      - name: Vet
+        run: go vet ./...
+      - name: Tests
+        run: go test -race ./...
+      - name: Build
+        run: go build -o bin/octroid ./cmd/octroid
+
+  engine:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: engine/go.mod
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: engine/web/package-lock.json
+      - name: Pages
+        working-directory: engine/web
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Engine in Go
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test -race ./...
+      - name: The constants of the closed lists are up to date
+        run: |
+          python3 internal/observed/gen.py
+          git diff --exit-code internal/observed/codes.go
+      - name: Engine in Python
+        run: |
+          python3 test_engine.py
+          python3 test_server.py
+      - name: The two engines, compared
+        run: python3 -I parity.py

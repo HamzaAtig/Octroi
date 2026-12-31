@@ -136,9 +136,9 @@ type prepared struct {
 // Ask answers a question. The personal data of the question is replaced by tokens before
 // anything else reads it, and put back in the answer: the model never sees it.
 func (s *Service) Ask(ctx context.Context, actor auth.Actor, c Command) (Result, error) {
-	masked := newMasking()
+	masked, written := newMasking(), c.Question
 	c.Question = masked.mask(c.Question)
-	p, err := s.prepare(ctx, actor, c)
+	p, err := s.prepare(ctx, actor, c, written)
 	if err != nil {
 		return Result{}, err
 	}
@@ -178,9 +178,9 @@ type Stream interface {
 // sent before the whole answer has passed them: an answer that would be withheld at its last
 // word is never seen in part.
 func (s *Service) AskStream(ctx context.Context, actor auth.Actor, c Command, out Stream) error {
-	masked := newMasking()
+	masked, written := newMasking(), c.Question
 	c.Question = masked.mask(c.Question)
-	p, err := s.prepare(ctx, actor, c)
+	p, err := s.prepare(ctx, actor, c, written)
 	if err != nil {
 		return err
 	}
@@ -261,8 +261,9 @@ func (s *Service) generate(ctx context.Context, c Command, p prepared) (string, 
 }
 
 // prepare searches the corpus, applies the rules to the question and to what was found, and
-// writes the two prompts.
-func (s *Service) prepare(ctx context.Context, actor auth.Actor, c Command) (prepared, error) {
+// writes the two prompts. c holds the question with its personal data replaced by tokens, and
+// written the question as the caller wrote it.
+func (s *Service) prepare(ctx context.Context, actor auth.Actor, c Command, written string) (prepared, error) {
 	switch {
 	case c.Document != "" && !ident.Safe(c.Document):
 		return prepared{}, &Invalid{Message: "documentId contains unsupported characters", Forged: true}
@@ -314,6 +315,14 @@ func (s *Service) prepare(ctx context.Context, actor auth.Actor, c Command) (pre
 		return prepared{}, err
 	}
 	decision := screen.Decide(c.Question, texts, warn, block)
+	if decision.Outcome != screen.Block && written != c.Question {
+		// A token put in the place of a secret or of an address can take away the words a rule
+		// reads. The question is judged as it was written too, and the stricter verdict is kept.
+		// Its reasons are fixed texts and numbers: nothing of the question goes to the trail.
+		if asWritten := screen.Decide(written, texts, warn, block); asWritten.Outcome == screen.Block {
+			decision = asWritten
+		}
+	}
 	reasons := decision.Reasons
 	if reasons == nil {
 		reasons = []string{}

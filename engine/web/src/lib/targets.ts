@@ -64,7 +64,8 @@ export function emptyTarget(): Target {
   };
 }
 
-export const lines = (text: string) => text.split("\n").map((line) => line.trim()).filter(Boolean);
+// A targets file written by hand may leave a field out: it reads as empty, the page does not break.
+export const lines = (text?: string) => (text ?? "").split("\n").map((line) => line.trim()).filter(Boolean);
 
 /** The addresses a test may send to: nothing else is in scope. */
 export function addresses(target: Target): string[] {

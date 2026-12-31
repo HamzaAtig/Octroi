@@ -11,6 +11,7 @@ request   method, the known address it goes to (at), an optional path, a note fo
           A path of paths or pathsBy is a text, or {"path": "/x", "has": "word", "not": "word"}: the
           answer then counts only when its body holds the first word and not the second. A page that
           answers 200 to everything does not count.
+          A path the target declares as a decoy (decoyPaths) is not read: a decoy answers on purpose.
 rules     each writes one verdict (key) or one observation (limit) of the group. A rule holds when:
             header       the header is there (and holds `contains`, when given)
                          with `lacks`: the header is absent, or does not hold the word
@@ -25,7 +26,7 @@ rules     each writes one verdict (key) or one observation (limit) of the group.
 unreachable  the observation written, alone, when the target did not answer.
 
 Only the methods below are allowed: a check written as data reads, it never changes the target."""
-from .core import OBSERVED, OutOfScope, PackError, seen
+from .core import OBSERVED, OutOfScope, PackError, lines, seen
 
 METHODS = ("GET", "HEAD", "OPTIONS", "TRACE")
 REQUEST_KEYS = {"method", "at", "path", "note", "paths", "pathsBy", "headers"}
@@ -148,8 +149,10 @@ def runner(entry):
             # A check played on request, out of its context, tries every technology it knows.
             techs = sorted(set(paths_by) & run.stack()) or (sorted(paths_by) if entry["id"] in run.forced else [])
             answers = []
+            # A decoy answers on purpose and tells its owner who opened it: it is neither opened nor judged.
+            decoys = {join(base, path) for path in lines(run.target.get("decoyPaths"))}
             for path, has, lacks in map(spot, [*request.get("paths", []), *(p for tech in techs for p in paths_by[tech])]):
-                if path in words_of:
+                if path in words_of or join(base, path) in decoys:
                     continue                    # two technologies may name the same path: it is read once
                 try:
                     answers.append((path, run.client.send(request["method"], join(base, path), sent, note=note)))

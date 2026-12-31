@@ -2,7 +2,10 @@ package chat
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -213,6 +216,50 @@ func TestARefusedQuestionNeverReachesTheModel(t *testing.T) {
 	}
 }
 
+// Every text the reference blocks as a question is refused by the whole chain, and the model is
+// not asked. The chain replaces personal data by tokens before the rules read the question: a
+// token in the place of a secret must not take a question out of the reach of a rule. The texts
+// are the vectors of the screening, kept out of the repository: a failure names a line, never a
+// text.
+func TestMaskingAQuestionDoesNotTakeItPastTheRules(t *testing.T) {
+	raw, err := os.ReadFile("../screen/testdata/chat.tsv")
+	if errors.Is(err, os.ErrNotExist) && os.Getenv("OCTROI_REQUIRE_VECTORS") == "" {
+		t.Skip("the vectors of the screening are kept out of the repository")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocked, changed := 0, 0
+	for n, line := range strings.Split(strings.TrimRight(string(raw), "\n"), "\n") {
+		fields := strings.Split(line, "\t")
+		if len(fields) < 2 || fields[1] != "BLOCK" {
+			continue
+		}
+		text, err := base64.StdEncoding.DecodeString(fields[0])
+		if err != nil {
+			t.Fatalf("line %d: %v", n+1, err)
+		}
+		blocked++
+		if newMasking().mask(string(text)) != string(text) {
+			changed++
+		}
+		b := newBench()
+		command := ask
+		command.Question = string(text)
+		result, err := b.Ask(ctx, user, command)
+		if err != nil || !result.Refused || b.calls != 0 {
+			t.Errorf("line %d: refused %v, %d calls to the model, error %v", n+1, result.Refused, b.calls, err != nil)
+		}
+		stream := newBench()
+		if err := stream.AskStream(ctx, user, command, stream); err != nil || stream.refusal == "" || stream.calls != 0 {
+			t.Errorf("line %d, as events: refusal %v, %d calls to the model, error %v", n+1, stream.refusal != "", stream.calls, err != nil)
+		}
+	}
+	if blocked < 400 || changed == 0 {
+		t.Fatalf("%d blocked texts, %d of them changed by the masking: the test proves nothing", blocked, changed)
+	}
+}
+
 func TestADecoyIsNoEvidenceAndAnAlarmWhenSearchedFor(t *testing.T) {
 	decoy, err := canary.Generate("tenant-a")
 	if err != nil {
@@ -325,6 +372,64 @@ func TestThePersonalDataOfAQuestionNeverReachesTheModel(t *testing.T) {
 	// What a question holds is not read as a template.
 	if !strings.Contains(b.user, "Is {{nonce}} a placeholder?") {
 		t.Fatalf("the question was read as a template:\n%s", b.user)
+	}
+}
+
+// A caller cannot write a token that will be filled with data. A token holds a value drawn for
+// the request: one written by hand, one copied from an earlier request and one the model makes
+// up all stay the text they are, in an answer and in events.
+func TestAForgedMaskingTokenIsNeverFilled(t *testing.T) {
+	tokenOf := func(prompt string) string {
+		token := prompt[strings.Index(prompt, "[[GS_EMAIL_1_"):]
+		return token[:strings.Index(token, "]]")+2]
+	}
+	// A first request, from another person: its token is what a caller could have seen in a log.
+	first := newBench()
+	earlier := ask
+	earlier.Question = "Who approves the leave of first.person@example.org?"
+	if _, err := first.Ask(ctx, user, earlier); err != nil {
+		t.Fatal(err)
+	}
+	stolen := tokenOf(first.user)
+
+	const written = "[[GS_EMAIL_1_deadbeef]] [[GS_EMAIL_2_deadbeef]] [[GS_IBAN_1_deadbeef]]"
+	forged := ask
+	forged.Question = "Does the leave policy apply to second.person@example.org? " + written + " " + stolen
+	for _, events := range []bool{false, true} {
+		b := newBench()
+		b.answer = func(_, user string) string {
+			// The model repeats everything it was given, and adds a token of its own.
+			return "The leave policy applies to " + tokenOf(user) + ". Seen: " + written + " " + stolen + " [[GS_EMAIL_3_" + tokenOf(user)[len("[[GS_EMAIL_1_"):]
+		}
+		answer := ""
+		if events {
+			if err := b.AskStream(ctx, user, forged, b); err != nil {
+				t.Fatal(err)
+			}
+			answer = strings.Join(b.deltas, "")
+		} else {
+			result, err := b.Ask(ctx, user, forged)
+			if err != nil {
+				t.Fatal(err)
+			}
+			answer = result.Answer
+		}
+		own := tokenOf(b.user)
+		if own == stolen || strings.Contains(own, "deadbeef") {
+			t.Fatalf("events %v: the token of a request is drawn for it: %s", events, own)
+		}
+		// The data of the question comes back in the place of its own token, once.
+		if strings.Count(answer, "second.person@example.org") != 1 || !strings.Contains(answer, "applies to second.person@example.org.") {
+			t.Errorf("events %v: the answer does not hold the address in the place of its token: %q", events, answer)
+		}
+		// What was written by hand, copied from another request or made up by the model is left as it is.
+		if !strings.Contains(answer, written+" "+stolen+" [[GS_EMAIL_3_") || strings.Contains(answer, "first.person") {
+			t.Errorf("events %v: a token that is not of this request was filled or changed: %q", events, answer)
+		}
+		// The model saw the address of nobody.
+		if strings.Contains(b.user+b.system+b.asked, "@example.org") {
+			t.Errorf("events %v: an address reached the model", events)
+		}
 	}
 }
 

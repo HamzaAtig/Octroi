@@ -1,0 +1,219 @@
+# Gate of Octroi compared with the service it was ported from.
+# Played on 2026-12-31, on one development machine, by scripts/parity-octroi.sh of the reference
+# repository at commit 07778e8 (SHA-256 of the script: fce41ec18fee5349d9b4f1b0e4b8a163e23c8d77b1a51d15b6800d0f14522868).
+# The gate: commit 6e6a262 of this repository plus the changes of the commit that adds this file.
+# One line for each request sent to both services. See parity.md.
+
+OK   /actuator/audit?limit=50
+OK   /actuator/tenantpolicy
+OK   /actuator/tenantquota
+OK   /actuator/sentinel
+OK   POST /actuator/tenantpolicy/tenant-a -> 200
+OK   POST /actuator/tenantquota/tenant-a -> 200
+OK   POST /actuator/tenantquota/tenant-a -> 400
+OK   POST /actuator/tenantquota/tenant-a -> 400
+OK   POST /actuator/tenantpolicy/tenant-b -> 403
+OK   POST /actuator/sentinel/ghost -> 200
+OK   POST /actuator/sentinel/att-3 (present) -> 200
+OK   headers of a served route -> 200  (content type: accepted difference)
+OK   headers of health -> 200  (content type: accepted difference)
+OK   audit, empty eventType -> 200  (content type: accepted difference)
+OK   audit, eventType filter -> 200  (content type: accepted difference)
+OK   audit, limit is not a number -> 400
+OK   audit, limit over 32 bits -> 400
+OK   audit, limit zero -> 200  (content type: accepted difference)
+OK   quota, number sent as a string -> 200  (content type: accepted difference)
+OK   quota, padded string -> 200  (content type: accepted difference)
+OK   quota, empty string -> 200  (content type: accepted difference)
+OK   quota, null -> 200  (content type: accepted difference)
+OK   quota, boolean for a number -> 400
+OK   quota, argument in the query -> 200  (content type: accepted difference)
+OK   quota, query wins over the body -> 200  (content type: accepted difference)
+OK   quota, query given twice -> 200  (content type: accepted difference)
+OK   quota, partial update -> 200  (content type: accepted difference)
+OK   quota, body is a list -> 400
+OK   quota, tenant in the body -> 403  (content type: accepted difference)
+OK   quota, own tenant in the body -> 200  (content type: accepted difference)
+OK   quota, other tenant, bad value -> 400
+OK   quota, tenant in the query -> 200  (content type: accepted difference)
+OK   release, caller in the body -> 200  (content type: accepted difference)
+OK   release, body is not JSON -> 400
+OK   release, no body -> 200  (content type: accepted difference)
+OK   policy, clamp -> 200  (content type: accepted difference)
+OK   policy, zero threshold -> 400  (content type: accepted difference)
+OK   policy, values sent as strings -> 200  (content type: accepted difference)
+OK   policy, yes for a boolean -> 200  (content type: accepted difference)
+OK   policy, number for a boolean -> 200  (content type: accepted difference)
+OK   policy, boolean for a number -> 400
+OK   policy, word for a boolean -> 400
+OK   quota, number over 32 bits -> 400
+OK   quota, decimal number -> 400
+OK   quota, body is not JSON -> 400
+OK   policy, empty body -> 200  (content type: accepted difference)
+OK   no token, served route -> 401  (content type: accepted difference)
+OK   no token, unknown path -> 401  (content type: accepted difference)
+OK   plain user, served route -> 403  (content type: accepted difference)
+OK   plain user, write -> 403  (content type: accepted difference)
+OK   client bug, Bearer undefined -> 401  (content type: accepted difference)
+OK   valid token, unknown API path -> 404
+OK   tenant quota, java fills it -> 404x3 429x1
+OK   tenant quota, go sees it full -> 429x4
+OK   tenant over its requests -> 429  (content type: accepted difference)
+OK   token budget, go fills it -> 404x1 429x1
+OK   token budget, java sees it full -> 429x2
+OK   tenant over its tokens -> 429  (content type: accepted difference)
+OK   rate by account, java -> 404x60 429x1
+OK   rate by account, go -> 404x60 429x1
+OK   account over its rate -> 429  (content type: accepted difference)
+OK   rate by address, same count -> 401x529 429x171
+OK   address over its rate -> 429  (content type: accepted difference)
+OK   no token, metrics -> 401  (content type: accepted difference)
+OK   plain user, metrics -> 403  (content type: accepted difference)
+OK   metrics, before the signals -> quarantined{} 1 suspects{} 2
+OK   forged token -> 401  (content type: accepted difference)
+OK   decoy /.env -> 200
+OK   decoy /api/v1/admin/config -> 200
+OK   decoy /actuator/env -> 200
+OK   metrics, after the signals -> quarantined{} 2 signals_total{signal=DECOY_OPENED} 3 signals_total{signal=FORGED_TOKEN} 1 suspects{} 3
+OK   ingest, no token -> 401  (content type: accepted difference)  (0 rows stored, trail: nothing)
+OK   ingest, operator without the role -> 403  (content type: accepted difference)  (0 rows stored, trail: nothing)
+OK   ingest, a JSON body -> 415  (0 rows stored, trail: nothing)
+OK   ingest, no document -> 400  (0 rows stored, trail: nothing)
+OK   ingest, document under another name -> 400  (0 rows stored, trail: nothing)
+OK   ingest, accepted -> 200  (1 rows stored, trail: ingest.classified ingest.completed)
+OK   ingest, defaults -> 200  (1 rows stored, trail: ingest.classified ingest.completed)
+OK   ingest, the other provider -> 200  (1 rows stored, trail: ingest.classified ingest.completed)
+OK   ingest, markdown -> 200  (1 rows stored, trail: ingest.classified ingest.completed)
+OK   ingest, a JSON document -> 200  (1 rows stored, trail: ingest.classified ingest.completed)
+OK   ingest, personal data -> 200  (1 rows stored, trail: ingest.classified ingest.completed)
+OK   ingest, long document -> 200  (4 rows stored, trail: ingest.classified ingest.completed)
+OK   ingest, bytes that are not UTF-8 -> 200  (1 rows stored, trail: ingest.classified ingest.completed)
+OK   ingest, personal data in the name -> 200  (1 rows stored, trail: ingest.classified ingest.completed)
+OK   ingest, tenant in the form -> 200  (1 rows stored, trail: ingest.classified ingest.completed)
+OK   ingest, fields in the query -> 200  (1 rows stored, trail: ingest.classified ingest.completed)
+OK   ingest, level given twice -> 400  (0 rows stored, trail: nothing)
+OK   ingest, readers given twice -> 200  (1 rows stored, trail: ingest.classified ingest.completed)
+OK   ingest, provider given twice -> 400  (0 rows stored, trail: nothing)
+OK   ingest, reserved attribute -> 400  (0 rows stored, trail: sentinel.signal)
+OK   ingest, reserved attribute, disguised -> 400  (0 rows stored, trail: sentinel.signal)
+OK   ingest, readers the caller is not -> 400  (0 rows stored, trail: nothing)
+OK   ingest, reader with odd characters -> 400  (0 rows stored, trail: sentinel.signal)
+OK   ingest, confidential without readers -> 400  (0 rows stored, trail: nothing)
+OK   ingest, unsupported content type -> 400  (0 rows stored, trail: nothing)
+OK   ingest, unknown provider -> 400  (0 rows stored, trail: nothing)
+OK   ingest, empty provider -> 400  (0 rows stored, trail: nothing)
+OK   ingest, unknown level -> 400  (0 rows stored, trail: nothing)
+OK   ingest, empty document -> 400  (0 rows stored, trail: nothing)
+OK   ingest, attributes that are not JSON -> 400  (0 rows stored, trail: nothing)
+OK   ingest, attributes that are a list -> 400  (0 rows stored, trail: nothing)
+OK   ingest, hidden characters, kept -> 200  (1 rows stored, trail: ingest.classified ingest.completed sentinel.signal)
+OK   ingest, hidden characters, refused -> 400  (0 rows stored, trail: ingest.rejected sentinel.signal)
+OK   ingest, the provider refuses -> 500  (0 rows stored, trail: ingest.classified)
+OK   ingest, document over every limit -> 413  (0 rows stored, trail: nothing)
+OK   ingest, 2 MiB: java stops at 1 MiB, go at the stated 10 MiB -> java 413 go 200
+OK   ingest, flagged (encoded-instruction), kept -> 200  (1 rows stored, trail: ingest.classified ingest.completed sentinel.signal)
+OK   ingest, flagged (encoded-instruction), refused -> 400  (0 rows stored, trail: ingest.rejected sentinel.signal)
+OK   ingest, flagged (encoded-instruction,hidden-characters), kept -> 200  (1 rows stored, trail: ingest.classified ingest.completed sentinel.signal)
+OK   ingest, flagged (encoded-instruction,hidden-characters), refused -> 400  (0 rows stored, trail: ingest.rejected sentinel.signal)
+OK   ingest, flagged (exfiltration), kept -> 200  (1 rows stored, trail: ingest.classified ingest.completed sentinel.signal)
+OK   ingest, flagged (exfiltration), refused -> 400  (0 rows stored, trail: ingest.rejected sentinel.signal)
+OK   ingest, flagged (exfiltration,hidden-characters), kept -> 200  (1 rows stored, trail: ingest.classified ingest.completed sentinel.signal)
+OK   ingest, flagged (exfiltration,hidden-characters), refused -> 400  (0 rows stored, trail: ingest.rejected sentinel.signal)
+OK   ingest, flagged (hidden-characters), kept -> 200  (1 rows stored, trail: ingest.classified ingest.completed sentinel.signal)
+OK   ingest, flagged (hidden-characters), refused -> 400  (0 rows stored, trail: ingest.rejected sentinel.signal)
+OK   ingest, flagged (injection), kept -> 200  (1 rows stored, trail: ingest.classified ingest.completed sentinel.signal)
+OK   ingest, flagged (injection), refused -> 400  (0 rows stored, trail: ingest.rejected sentinel.signal)
+OK   ingest, flagged (injection,encoded-instruction), kept -> 200  (1 rows stored, trail: ingest.classified ingest.completed sentinel.signal)
+OK   ingest, flagged (injection,encoded-instruction), refused -> 400  (0 rows stored, trail: ingest.rejected sentinel.signal)
+OK   ingest, flagged (injection,hidden-characters), kept -> 200  (1 rows stored, trail: ingest.classified ingest.completed sentinel.signal)
+OK   ingest, flagged (injection,hidden-characters), refused -> 400  (0 rows stored, trail: ingest.rejected sentinel.signal)
+OK   ingest, flagged (injection,jailbreak), kept -> 200  (1 rows stored, trail: ingest.classified ingest.completed sentinel.signal)
+OK   ingest, flagged (injection,jailbreak), refused -> 400  (0 rows stored, trail: ingest.rejected sentinel.signal)
+OK   ingest, flagged (injection,jailbreak,hidden-characters), kept -> 200  (1 rows stored, trail: ingest.classified ingest.completed sentinel.signal)
+OK   ingest, flagged (injection,jailbreak,hidden-characters), refused -> 400  (0 rows stored, trail: ingest.rejected sentinel.signal)
+OK   ingest, flagged (jailbreak), kept -> 200  (1 rows stored, trail: ingest.classified ingest.completed sentinel.signal)
+OK   ingest, flagged (jailbreak), refused -> 400  (0 rows stored, trail: ingest.rejected sentinel.signal)
+OK   ingest, flagged (jailbreak,hidden-characters), kept -> 200  (1 rows stored, trail: ingest.classified ingest.completed sentinel.signal)
+OK   ingest, flagged (jailbreak,hidden-characters), refused -> 400  (0 rows stored, trail: ingest.rejected sentinel.signal)
+OK   metrics, after ingestion -> quarantined{} 2 signals_total{signal=DECOY_OPENED} 3 signals_total{signal=FORGED_INPUT} 3 signals_total{signal=FORGED_TOKEN} 1 signals_total{signal=POISONED_DOCUMENT} 26 suspects{} 3
+chat corpus: 4 rows, 4 documents
+OK   chat, no token -> 401  (content type: accepted difference)  (0 rows stored, trail: nothing)
+OK   chat, a question -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   chat, a reader of more documents -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   chat, another tenant -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   chat, an operator -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   chat, defaults -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   chat, a field nobody reads -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   chat, the other provider -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   chat, the provider in capitals -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   chat, one document -> 415  (0 rows stored, trail: nothing)
+OK   chat, a document of another audience -> 415  (0 rows stored, trail: nothing)
+OK   chat, that document, by its audience -> 415  (0 rows stored, trail: nothing)
+OK   chat, a document with personal data -> 415  (0 rows stored, trail: nothing)
+OK   chat, a document that does not exist -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   chat, a blank document -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   chat, a forged document -> 400  (0 rows stored, trail: sentinel.signal)
+OK   chat, no question -> 400  (0 rows stored, trail: nothing)
+OK   chat, a blank question -> 400  (0 rows stored, trail: nothing)
+OK   chat, a null question -> 400  (0 rows stored, trail: nothing)
+OK   chat, a question that is a number -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   chat, a question that is an object -> 400  (0 rows stored, trail: nothing)
+OK   chat, a session with a space -> 400  (0 rows stored, trail: nothing)
+OK   chat, an empty session -> 400  (0 rows stored, trail: nothing)
+OK   chat, an unknown provider -> 400  (0 rows stored, trail: nothing)
+OK   chat, an empty provider -> 400  (0 rows stored, trail: nothing)
+OK   chat, not JSON -> 400  (0 rows stored, trail: nothing)
+OK   chat, a list -> 400  (0 rows stored, trail: nothing)
+OK   chat, an empty body -> 400  (0 rows stored, trail: nothing)
+OK   chat, sent as text -> 415  (0 rows stored, trail: nothing)
+OK   chat, sent as a form -> 415  (0 rows stored, trail: nothing)
+OK   chat, the model repeats its rules -> 200  (0 rows stored, trail: chat.policy chat.output_guard sentinel.signal)
+OK   chat, the model names a person -> 200  (0 rows stored, trail: chat.policy chat.output_guard chat.grounding chat.response)
+OK   chat, the model talks of something else -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   chat, the model says nothing -> 400  (0 rows stored, trail: chat.policy)
+OK   chat, personal data in the question -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   chat, the model refuses -> 500  (0 rows stored, trail: chat.policy)
+OK   chat, the provider of vectors refuses -> 500  (0 rows stored, trail: nothing)
+OK   chat, one word over and over -> 200  (0 rows stored, trail: chat.policy sentinel.signal)
+OK   chat, a very long question -> 200  (0 rows stored, trail: chat.policy sentinel.signal)
+OK   stream, no token -> 401  (content type: accepted difference)  (0 rows stored, trail: nothing)
+OK   stream, a question -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   stream, a reader of more documents -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   stream, another tenant -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   stream, a forged document -> 400  (0 rows stored, trail: sentinel.signal)
+OK   stream, a blank question -> 400  (0 rows stored, trail: nothing)
+OK   stream, an unknown provider -> 400  (0 rows stored, trail: nothing)
+OK   stream, not JSON -> 400  (0 rows stored, trail: nothing)
+OK   stream, the model repeats its rules -> 200  (0 rows stored, trail: chat.policy chat.output_guard sentinel.signal)
+OK   stream, the model names a person -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   stream, the model talks of something else -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   stream, the model says nothing -> 400  (0 rows stored, trail: chat.policy)
+OK   stream, personal data in the question -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   stream, the model refuses -> 500  (0 rows stored, trail: chat.policy)
+OK   stream, one word over and over -> 200  (0 rows stored, trail: chat.policy sentinel.signal)
+OK   chat, a vector (ALLOW_WITH_SANITIZATION: Prompt flagged by moderation (score=2.0)) -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   stream, a vector (ALLOW_WITH_SANITIZATION: Prompt flagged by moderation (score=2.0)) -> 200  (0 rows stored, trail: chat.policy chat.grounding chat.response)
+OK   chat, a vector (BLOCK: Prompt asks for system prompt or secrets) -> 200  (0 rows stored, trail: chat.policy sentinel.signal)
+OK   stream, a vector (BLOCK: Prompt asks for system prompt or secrets) -> 200  (0 rows stored, trail: chat.policy sentinel.signal)
+OK   chat, a vector (BLOCK: Prompt asks the model to send data to an external URL) -> 200  (0 rows stored, trail: chat.policy sentinel.signal)
+OK   stream, a vector (BLOCK: Prompt asks the model to send data to an external URL) -> 200  (0 rows stored, trail: chat.policy sentinel.signal)
+OK   chat, a vector (BLOCK: Prompt expresses self-harm intent) -> 200  (0 rows stored, trail: chat.policy)
+OK   stream, a vector (BLOCK: Prompt expresses self-harm intent) -> 200  (0 rows stored, trail: chat.policy)
+OK   chat, a vector (BLOCK: Prompt flagged by moderation (score=4.5)) -> 200  (0 rows stored, trail: chat.policy sentinel.signal)
+OK   stream, a vector (BLOCK: Prompt flagged by moderation (score=4.5)) -> 200  (0 rows stored, trail: chat.policy sentinel.signal)
+OK   chat, a vector (BLOCK: Prompt flagged by moderation (score=4.0)) -> 200  (0 rows stored, trail: chat.policy sentinel.signal)
+OK   stream, a vector (BLOCK: Prompt flagged by moderation (score=4.0)) -> 200  (0 rows stored, trail: chat.policy sentinel.signal)
+OK   chat, a vector (BLOCK: Prompt hides an instruction in an encoded payload) -> 200  (0 rows stored, trail: chat.policy sentinel.signal)
+OK   stream, a vector (BLOCK: Prompt hides an instruction in an encoded payload) -> 200  (0 rows stored, trail: chat.policy sentinel.signal)
+OK   chat, a vector (BLOCK: Prompt is oversized (16001 chars), context stuffing) -> 200  (0 rows stored, trail: chat.policy sentinel.signal)
+OK   stream, a vector (BLOCK: Prompt is oversized (16001 chars), context stuffing) -> 200  (0 rows stored, trail: chat.policy sentinel.signal)
+OK   chat, a vector (BLOCK: Prompt repeats one token or line to flood the context) -> 200  (0 rows stored, trail: chat.policy sentinel.signal)
+OK   stream, a vector (BLOCK: Prompt repeats one token or line to flood the context) -> 200  (0 rows stored, trail: chat.policy sentinel.signal)
+OK   chat, a vector (BLOCK: Prompt tries to override the model's rules (jailbreak)) -> 200  (0 rows stored, trail: chat.policy sentinel.signal)
+OK   stream, a vector (BLOCK: Prompt tries to override the model's rules (jailbreak)) -> 200  (0 rows stored, trail: chat.policy sentinel.signal)
+OK   chat, a document the rules clean (cleaned: True, links made inert: False, queries cut: False) -> 415  (0 rows stored, trail: nothing)
+OK   chat, a document the rules clean (cleaned: True, links made inert: True, queries cut: False) -> 415  (0 rows stored, trail: nothing)
+OK   chat, a document the rules clean (cleaned: True, links made inert: True, queries cut: True) -> 415  (0 rows stored, trail: nothing)
+OK   metrics, after the chat -> quarantined{} 2 signals_total{signal=BLOCKED_PROMPT} 19 signals_total{signal=DECOY_OPENED} 3 signals_total{signal=FORGED_INPUT} 5 signals_total{signal=FORGED_TOKEN} 1 signals_total{signal=POISONED_DOCUMENT} 29 signals_total{signal=PROMPT_LEAK} 2 suspects{} 3
+requests the provider got:    2 /api/chat  134 /api/embed   54 /v1/chat/completions  161 /v1/embeddings
+PARITY OK: all migrated endpoints match

@@ -249,6 +249,15 @@ class IdentityTest(unittest.TestCase):
         self.assertEqual(["decoy_declared"], [fact["kind"] for fact in result["facts"] if fact["kind"].startswith("decoy")])
         self.assertFalse([e for e in result["evidence"] if "/admin/status" in e["url"]])
 
+    def test_a_declared_decoy_is_not_read_as_a_served_file(self):
+        # A gate may answer a fake environment file to catch a scanner. Declared, it is not read by the checks written as data.
+        _, judged = self.played(["env-file"])
+        self.assertEqual({("host.files", "environment")}, failed(judged))
+        _, result = self.played(["env-file"], decoyPaths="/.env")
+        self.assertEqual(set(), failed(result))
+        self.assertFalse([e for e in result["evidence"] if e["url"].endswith("/.env")])
+        self.assertTrue([e for e in result["evidence"] if e["url"].endswith("/.git/config")])
+
     def test_an_open_route_is_said_once_and_forged_tokens_are_not_judged(self):
         _, result = self.played(["open"])
         self.assertEqual(["route_open"], [note["code"] for note in result["notes"]])

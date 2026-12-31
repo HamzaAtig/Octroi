@@ -204,7 +204,8 @@ func (s *statusWriter) Write(p []byte) (int, error) {
 func (s *statusWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
 // SecurityHeaders sets the headers every answer carries.
-// An answer is never cached, never framed, and its type is never guessed.
+// An answer is never cached, never framed, and its type is never guessed. A page that would show
+// one tells no other site where it came from and may use no feature of the device.
 func SecurityHeaders(h http.Header) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("X-XSS-Protection", "0")
@@ -212,6 +213,8 @@ func SecurityHeaders(h http.Header) {
 	h.Set("Pragma", "no-cache")
 	h.Set("Expires", "0")
 	h.Set("X-Frame-Options", "DENY")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Permissions-Policy", "camera=(), geolocation=(), microphone=()")
 }
 
 func headers(next http.Handler) http.Handler {

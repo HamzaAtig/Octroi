@@ -75,9 +75,17 @@ func httpPlay(check *catalogue.Check) Play {
 			for _, tech := range techs {
 				spots = append(spots, request.PathsBy.At[tech]...)
 			}
+			// A decoy answers on purpose and tells its owner who opened it: it is neither opened nor judged.
+			decoys := []string{}
+			for _, path := range run.Target.Lines("decoyPaths") {
+				decoys = append(decoys, joinPath(base, path))
+			}
 			for _, spot := range spots {
 				if _, read := words[spot.Path]; read {
 					continue // two technologies may name the same path: it is read once
+				}
+				if slices.Contains(decoys, joinPath(base, spot.Path)) {
+					continue
 				}
 				got, err := send(spot.Path)
 				if err != nil {

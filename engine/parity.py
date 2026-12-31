@@ -165,6 +165,7 @@ def main():
         ("every weakness of the ported layers", PORTED_WEAK, {}, [], None),
         ("the same, nothing declared: the survey fills the stack", PORTED_WEAK, {"stack": []}, [], None),
         ("two layers only", PORTED_WEAK, {}, ["--layers", "server,hosting"], None),
+        ("a served file declared as a decoy", PORTED_WEAK, {"decoyPaths": "/.env\n/.git/HEAD"}, ["--layers", "server,hosting"], None),
         ("a person chooses", PORTED_WEAK, {"stack": ["tomcat"]}, ["--steering", "human"], some),
         ("a person answers nothing", [], {}, ["--steering", "human"], lambda plan: []),
         ("a target that does not answer", [], {"apiBase": dead, "services": [{"kind": "model", "url": dead + "/model"}]}, [], None),

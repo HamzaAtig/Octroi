@@ -320,7 +320,8 @@ func TestHonestOperator(t *testing.T) {
 	}
 	for name, want := range map[string]string{
 		"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Pragma": "no-cache",
-		"Cache-Control": "no-cache, no-store, max-age=0, must-revalidate",
+		"Cache-Control":   "no-cache, no-store, max-age=0, must-revalidate",
+		"Referrer-Policy": "no-referrer", "Permissions-Policy": "camera=(), geolocation=(), microphone=()",
 	} {
 		if a.header.Get(name) != want {
 			t.Errorf("header %s = %q, want %q", name, a.header.Get(name), want)

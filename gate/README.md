@@ -83,7 +83,7 @@ data plane, when the same rules are needed by the chat and ingest paths.
 Every request goes through, in this order:
 
 1. correlation id (`X-Correlation-Id`, kept or generated)
-2. response headers (never cached, never framed, type never guessed)
+2. response headers (never cached, never framed, type never guessed, no referrer, no feature of the device)
 3. sentinel: quarantine check, header inspection, decoys, scoring when the request is over
 4. rate by address, on `/api/v1/` only: counted before the token is read
 5. token: a token that fails is refused here with 401
@@ -261,7 +261,9 @@ before the last one.
    rule that blocks ends it: the caller gets the refusal text, the event `chat.policy` holds the
    reasons, and the signal `BLOCKED_PROMPT` is scored. A question that expresses an intent of
    its author to harm themself gets a text of support, not a refusal. A rule that finds
-   something in a chunk does not block: the chunk is cleaned.
+   something in a chunk does not block: the chunk is cleaned. The question is judged twice, with
+   its personal data replaced by tokens and as it was written, and the stricter verdict is kept:
+   a token put in the place of a secret does not take a question out of the reach of a rule.
 5. The prompt is built. The chunks sit between two markers that hold a value drawn for the
    request, and the rules given to the model say that what is between them is data.
 6. The model answers. An answer that repeats that value or a line of its rules is withheld
@@ -376,6 +378,12 @@ that sends bad tokens, a tenant over its quota, an operator who reads on the met
 an ingester whose document is stored masked under her tenant, a holder of the ingestion role who
 tries to plant documents. The chat has its own bench in `internal/chat`: who may read what, a
 refused question that never reaches the model, decoys, each check on an answer.
+
+The gate was compared with the service it was ported from, request by request. What was compared,
+what it needs and the last result are in [docs/parity.md](docs/parity.md).
+
+The campaign engine plays its checks on the running gate: `python3 -I ../engine/live.py`, see the
+README of the engine.
 
 The database tests need a throwaway Postgres with the pgvector extension
 (`pgvector/pgvector:pg16`), reached as a superuser: the vector test creates an ordinary role and

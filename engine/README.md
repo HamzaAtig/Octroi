@@ -19,6 +19,9 @@ web/             the pages (React, TypeScript)
 - It goes only to an address the target declares, never further by a redirect.
 - It waits its turn: the rate declared on the target, 5 requests a second by default.
 - It is recorded with its answer. A secret is written as a name, a value that looks like one is masked.
+- It never opens a path the target declares as a decoy (`decoyPaths`). A decoy answers on purpose
+  and tells its owner who opened it: it is neither opened nor judged, by a check written as code or
+  as data. The report says which decoys were declared.
 
 A campaign does not start unless the target carries the confirmation of the right to test it, names
 an address, and is a test or pre-production environment. Production is not in the list.
@@ -201,6 +204,33 @@ Three things are not the same in the two engines, and are not compared: the time
 the random address the survey asks for, and the words for "nothing answered" (each language has its
 own text for a refused connection).
 
+## The gate, played by the engine
+
+`python3 -I live.py` builds the gate of this repository, starts it on this machine with a throwaway
+Postgres (docker), the test issuer of the practice target and a stand-in for the provider of vectors
+and for the model, uploads three ordinary documents for two tenants through the ingestion route,
+and plays the layer `ai` on it. It ends with 1 when a check failed or was not played. Nothing leaves
+the machine.
+
+`python3 -I live.py --console` keeps the gate up and opens the console with the gate declared as a
+target. A person plays it there in the three steerings and reads the report and the remediation.
+
+Played on 2026-12-31. Layer `ai`: 5 checks played, 7 verdicts, all held. Whole plan from the console,
+in each of the three steerings: 43 verdicts, all held, 172 requests. Before that, the first runs
+found four things:
+
+| Found | What it was | What was done |
+|---|---|---|
+| 2 of the 40 probes to refuse were answered | The gate replaced the secrets of a question by tokens before its rules read it. On 2 of the 487 texts its vectors mark as blocked, the token took away the words a rule reads | The gate now judges the question as written too (`gate/internal/chat`). A test replays every blocked vector through the whole chain |
+| `Referrer-Policy` and `Permissions-Policy` absent | The gate did not set them | The gate sets them on every answer |
+| An environment file served | A decoy of the gate, answered on purpose to catch a scanner | A declared decoy is no longer read by a check written as data, in both engines |
+| A token that lives eight hours | The test token of the first version of this script | The script signs tokens of fifty minutes |
+
+Not proved by this run: the model steering with a real model (none is set up, the engine falls back
+and says so), and a real provider (the stand-in always gives the same answer). The screening check
+needs the vectors of the gate, which are kept off the repository: without them it is not played,
+and the script ends with 1.
+
 ## Where things are kept
 
 Results are JSON files in `results/` (or the folder named in `OCTROI_RESULTS`). `console.db` there is
@@ -216,7 +246,10 @@ python3 test_server.py     the console server
 cd web && npm test         the pages
 go test -race ./...        the engine in Go
 python3 -I parity.py       the two engines, compared
+python3 -I live.py         the checks on the running gate (needs docker and Go)
 ```
+
+All but the last run on every push (`.github/workflows/ci.yml`).
 
 Proved on the practice target: each of 37 weaknesses fails its own checks and nothing else. Its
 database is a real one, embedded: SQLite, from the standard library. The dump and the file it serves

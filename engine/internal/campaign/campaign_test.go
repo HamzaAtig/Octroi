@@ -249,6 +249,34 @@ func TestADataCheckJudgesTheAnswerByItsRules(t *testing.T) {
 	}
 }
 
+// A gate may answer a fake file to catch a scanner. Declared as a decoy, it is not read.
+func TestADeclaredDecoyIsNotReadAsAServedFile(t *testing.T) {
+	built := engine(t, nil)
+	server := practice(t, "git")
+	layers := []string{"server", "hosting"}
+	served := NewRun(built, target(server.URL), layers)
+	if failed, _ := played(t, served); len(failed) != 1 || failed["host.files/"+built.Catalogue.Name("host.files", "repository")].Finding == "" {
+		t.Fatalf("a served repository is said: %v", failed)
+	}
+	declared := target(server.URL)
+	declared["decoyPaths"] = "/.git/HEAD"
+	one := NewRun(built, declared, layers)
+	if failed, _ := played(t, one); len(failed) != 0 {
+		t.Errorf("a declared decoy is not judged: %v", failed)
+	}
+	opened, others := 0, 0
+	for _, exchange := range one.Client.Evidence {
+		if strings.HasSuffix(exchange.URL, "/.git/HEAD") {
+			opened++
+		} else {
+			others++
+		}
+	}
+	if opened != 0 || others == 0 {
+		t.Errorf("a declared decoy is not opened, the other paths are: %d opened, %d others", opened, others)
+	}
+}
+
 func TestTheEngineLeavesAsideWhatNothingCallsFor(t *testing.T) {
 	nothing := func(*Run) error { return nil }
 	built := engine(t, map[string]Play{"survey.banner": nothing, "survey.errors": nothing})

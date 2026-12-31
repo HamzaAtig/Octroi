@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Route, Routes } from "react-router-dom";
 import { get, hasToken } from "./lib/api";
 import { usePrefs } from "./lib/prefs";
@@ -6,16 +6,20 @@ import { GuideProvider } from "./lib/guide";
 import { StackProvider } from "./lib/stack";
 import type { LaunchState } from "./lib/types";
 import Sidebar from "./components/Sidebar";
-import { Notice, PageHeader } from "./components/ui";
-import Overview from "./pages/Overview";
-import Launch from "./pages/Launch";
-import History from "./pages/History";
-import RunReport, { LatestRun } from "./pages/RunReport";
-import References from "./pages/References";
-import Catalogue from "./pages/Catalogue";
-import Modes from "./pages/Modes";
-import Targets from "./pages/Targets";
-import Remediation from "./pages/Remediation";
+import { Loading, Notice, PageHeader } from "./components/ui";
+
+// Each page is fetched when it is first opened: the first screen does not carry the charts and
+// the forms of the others.
+const Overview = lazy(() => import("./pages/Overview"));
+const Launch = lazy(() => import("./pages/Launch"));
+const History = lazy(() => import("./pages/History"));
+const RunReport = lazy(() => import("./pages/RunReport"));
+const LatestRun = lazy(() => import("./pages/RunReport").then((page) => ({ default: page.LatestRun })));
+const References = lazy(() => import("./pages/References"));
+const Catalogue = lazy(() => import("./pages/Catalogue"));
+const Modes = lazy(() => import("./pages/Modes"));
+const Targets = lazy(() => import("./pages/Targets"));
+const Remediation = lazy(() => import("./pages/Remediation"));
 
 function Locked() {
   const { t } = usePrefs();
@@ -60,6 +64,7 @@ export default function App() {
         <main className="flex-1 min-w-0 px-6 py-5">
           <div className="max-w-6xl mx-auto">
             {demo && <div className="mb-4"><Notice tone="warn">{t("demo.banner")}</Notice></div>}
+            <Suspense fallback={<Loading />}>
             <Routes>
               <Route path="/" element={<Overview />} />
               <Route path="/launch" element={<Launch onState={setRunning} />} />
@@ -73,6 +78,7 @@ export default function App() {
               <Route path="/references" element={<References />} />
               <Route path="*" element={<Overview />} />
             </Routes>
+            </Suspense>
           </div>
         </main>
       </div>
