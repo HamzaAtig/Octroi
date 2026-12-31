@@ -194,6 +194,38 @@
   "WSTG-latest-ATHZ-05": {
    "title": "OWASP WSTG latest: OAuth Weaknesses",
    "url": "https://wstg.owasp.org/latest/09-Authorization/05-OAuth_Weaknesses"
+  },
+  "API1": {
+   "title": "OWASP API1:2023 Broken Object Level Authorization",
+   "url": "https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization/"
+  },
+  "CS-TENANT": {
+   "title": "OWASP Cheat Sheet: Multi-Tenant Application Security",
+   "url": "https://cheatsheetseries.owasp.org/cheatsheets/Multi_Tenant_Security_Cheat_Sheet.html"
+  },
+  "WSTG-v42-ATHZ-04": {
+   "title": "OWASP WSTG 4.2: Testing for Insecure Direct Object References",
+   "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/05-Authorization_Testing/04-Testing_for_Insecure_Direct_Object_References"
+  },
+  "CWE-639": {
+   "title": "CWE-639: Authorization Bypass Through User-Controlled Key",
+   "url": "https://cwe.mitre.org/data/definitions/639.html"
+  },
+  "CWE-636": {
+   "title": "CWE-636: Not Failing Securely",
+   "url": "https://cwe.mitre.org/data/definitions/636.html"
+  },
+  "CWE-288": {
+   "title": "CWE-288: Authentication Bypass Using an Alternate Path or Channel",
+   "url": "https://cwe.mitre.org/data/definitions/288.html"
+  },
+  "PG-RLS": {
+   "title": "PostgreSQL documentation: Row Security Policies",
+   "url": "https://www.postgresql.org/docs/current/ddl-rowsecurity.html"
+  },
+  "SPRING-AUTHZ": {
+   "title": "Spring Security reference: Authorize HttpServletRequests",
+   "url": "https://docs.spring.io/spring-security/reference/servlet/authorization/authorize-http-requests.html"
   }
  },
  "groups": {
@@ -1195,6 +1227,189 @@
     }
    },
    "family": "access"
+  },
+  "id.authz.tenant": {
+   "severity": "critical",
+   "family": "access",
+   "read": [
+    "API1",
+    "CS-TENANT",
+    "CS-AUTHZ",
+    "WSTG-v42-ATHZ-04",
+    "CWE-639",
+    "PG-RLS"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.3",
+     "5.15"
+    ],
+    "dora": [
+     "art9.4"
+    ],
+    "attack": [
+     "T1078"
+    ],
+    "owasp-top10": [
+     "A01:2025"
+    ],
+    "owasp-api": [
+     "API1:2023"
+    ],
+    "owasp-wstg": [
+     "WSTG-v42-ATHZ-04"
+    ],
+    "cwe": [
+     "CWE-639",
+     "CWE-285"
+    ]
+   },
+   "title": {
+    "en": "Tenant boundary",
+    "fr": "Frontière entre tenants"
+   },
+   "goal": {
+    "en": "An account reads the data of its own tenant, never the data of another one.",
+    "fr": "Un compte lit les données de son tenant, jamais celles d'un autre."
+   },
+   "how": {
+    "en": "Each declared route of the tenant is read twice with the test account, to know its answer. It is then read with an account of another tenant, and with the test account while the request names another tenant, in headers and in the address.",
+    "fr": "Chaque route déclarée du tenant est lue deux fois avec le compte de test, pour connaître sa réponse. Elle est ensuite lue avec un compte d'un autre tenant, puis avec le compte de test pendant que la requête nomme un autre tenant, dans des en-têtes et dans l'adresse."
+   },
+   "attack": {
+    "en": "Tenants share one application and one database. If the tenant comes from what the caller sends, or if a route checks the account and not its tenant, a customer reads the data of another customer with its own valid account.",
+    "fr": "Les tenants partagent une application et une base. Si le tenant vient de ce que l'appelant envoie, ou si une route vérifie le compte et non son tenant, un client lit les données d'un autre client avec son propre compte valide."
+   },
+   "control": {
+    "en": "The tenant is read from the verified token, never from the request. Every read is filtered on it, in the code and again in the database.",
+    "fr": "Le tenant est lu dans le jeton vérifié, jamais dans la requête. Chaque lecture est filtrée dessus, dans le code et de nouveau dans la base."
+   },
+   "fix": {
+    "en": "Take the tenant from a claim of the verified token and ignore any header or parameter that names one. On each route, check that the resource belongs to that tenant, and refuse as for a resource that does not exist. Add a filter in the database itself, so that a forgotten check leaks nothing.",
+    "fr": "Prendre le tenant dans une revendication du jeton vérifié et ignorer tout en-tête ou paramètre qui en nomme un. Sur chaque route, vérifier que la ressource appartient à ce tenant, et refuser comme pour une ressource qui n'existe pas. Ajouter un filtre dans la base elle-même, pour qu'un contrôle oublié ne laisse rien fuir."
+   },
+   "limits": {
+    "en": "Only reads are played, on the routes you declared. A route whose answer changes at each read cannot be judged. A route that returns nothing for this tenant proves nothing. Writes across tenants, and what a search or a model answer may leak, are not played here.",
+    "fr": "Seules des lectures sont jouées, sur les routes déclarées. Une route dont la réponse change à chaque lecture ne peut pas être jugée. Une route qui ne renvoie rien pour ce tenant ne prouve rien. Les écritures entre tenants, et ce qu'une recherche ou une réponse de modèle peut laisser fuir, ne sont pas joués ici."
+   },
+   "fixBy": {
+    "spring": {
+     "en": "Spring: resolve the tenant once, from the verified token of the security context, and pass it to every query. Do not read it from a request header.",
+     "fr": "Spring : résoudre le tenant une seule fois, depuis le jeton vérifié du contexte de sécurité, et le passer à chaque requête. Ne pas le lire dans un en-tête."
+    },
+    "postgresql": {
+     "en": "PostgreSQL: put a row security policy on the shared tables and apply it to the table owner too (ALTER TABLE ... FORCE ROW LEVEL SECURITY). Connect with a role that is neither superuser nor BYPASSRLS: those always bypass it.",
+     "fr": "PostgreSQL : poser une politique de sécurité par ligne sur les tables partagées et l'appliquer aussi au propriétaire de la table (ALTER TABLE ... FORCE ROW LEVEL SECURITY). Se connecter avec un rôle qui n'est ni superutilisateur ni BYPASSRLS : ceux-là la contournent toujours."
+    }
+   },
+   "checks": {
+    "control": {
+     "en": "the test account reads the routes of its tenant (control)",
+     "fr": "le compte de test lit les routes de son tenant (témoin)"
+    },
+    "unstable": {
+     "en": "the routes of the tenant give the same answer at each read",
+     "fr": "les routes du tenant donnent la même réponse à chaque lecture"
+    },
+    "other-tenant": {
+     "en": "an account of another tenant does not receive the data of this tenant",
+     "fr": "un compte d'un autre tenant ne reçoit pas les données de ce tenant"
+    },
+    "named": {
+     "en": "a tenant named in the request is not believed",
+     "fr": "un tenant nommé dans la requête n'est pas cru"
+    }
+   }
+  },
+  "id.entry.closed": {
+   "severity": "high",
+   "family": "access",
+   "read": [
+    "CS-AUTHZ",
+    "WSTG-v42-ATHZ-02",
+    "CWE-636",
+    "CWE-288",
+    "RFC6750",
+    "SPRING-AUTHZ"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.5",
+     "8.3"
+    ],
+    "dora": [
+     "art9.4"
+    ],
+    "attack": [
+     "T1190"
+    ],
+    "owasp-top10": [
+     "A01:2025",
+     "A07:2025"
+    ],
+    "owasp-api": [
+     "API2:2023"
+    ],
+    "owasp-wstg": [
+     "WSTG-v42-ATHZ-02"
+    ],
+    "cwe": [
+     "CWE-636",
+     "CWE-288"
+    ]
+   },
+   "title": {
+    "en": "Refusal by default",
+    "fr": "Refus par défaut"
+   },
+   "goal": {
+    "en": "A request the access rule does not recognise is refused, not served.",
+    "fr": "Une requête que la règle d'accès ne reconnaît pas est refusée, pas servie."
+   },
+   "how": {
+    "en": "The protected route is asked without a token in ways its rule may not have foreseen: with HEAD, with other spellings of the same address, and with values that are not a token.",
+    "fr": "La route protégée est demandée sans jeton de façons que sa règle n'a peut-être pas prévues : avec HEAD, avec d'autres écritures de la même adresse, et avec des valeurs qui ne sont pas un jeton."
+   },
+   "attack": {
+    "en": "An access rule is often written for one method and one exact address. A request that falls beside it reaches the code with no check, and a value the filter cannot read may be taken for an anonymous caller that is allowed.",
+    "fr": "Une règle d'accès est souvent écrite pour une méthode et une adresse exacte. Une requête qui tombe à côté atteint le code sans contrôle, et une valeur que le filtre ne sait pas lire peut être prise pour un appelant anonyme autorisé."
+   },
+   "control": {
+    "en": "Access is denied by default: what no rule allows is refused, for every method and every spelling of an address, and a credential that cannot be read is a refusal.",
+    "fr": "L'accès est refusé par défaut : ce qu'aucune règle n'autorise est refusé, pour chaque méthode et chaque écriture d'une adresse, et un justificatif illisible est un refus."
+   },
+   "fix": {
+    "en": "Write the rules as a list of what is allowed, and let the last one refuse everything else. Protect an address for all its methods. Normalise the address once, before the rule reads it, on the front server and on the application alike. Treat a credential that cannot be read as no credential, and answer 401.",
+    "fr": "Écrire les règles comme la liste de ce qui est autorisé, la dernière refusant tout le reste. Protéger une adresse pour toutes ses méthodes. Normaliser l'adresse une seule fois, avant que la règle la lise, sur le serveur frontal comme sur l'application. Traiter un justificatif illisible comme une absence de justificatif, et répondre 401."
+   },
+   "limits": {
+    "en": "Only read methods are sent: a route open to POST or DELETE alone is not seen. A setting that turns a protection off at start cannot be seen from outside: check that a wrong value stops the start.",
+    "fr": "Seules des méthodes de lecture sont envoyées : une route ouverte au seul POST ou DELETE n'est pas vue. Un réglage qui éteint une protection au démarrage ne se voit pas de l'extérieur : vérifier qu'une valeur fausse empêche le démarrage."
+   },
+   "fixBy": {
+    "spring": {
+     "en": "Spring Security: end the rules of authorizeHttpRequests with anyRequest().denyAll(), or anyRequest().authenticated(), so that they are a list of what is allowed.",
+     "fr": "Spring Security : terminer les règles de authorizeHttpRequests par anyRequest().denyAll(), ou anyRequest().authenticated(), pour qu'elles soient la liste de ce qui est autorisé."
+    }
+   },
+   "checks": {
+    "method": {
+     "en": "the protected route refuses a HEAD request without a token",
+     "fr": "la route protégée refuse une requête HEAD sans jeton"
+    },
+    "path": {
+     "en": "no other spelling of the protected route answers without a token",
+     "fr": "aucune autre écriture de la route protégée ne répond sans jeton"
+    },
+    "credentials": {
+     "en": "a value that is not a token is refused",
+     "fr": "une valeur qui n'est pas un jeton est refusée"
+    },
+    "catchall": {
+     "en": "an address that does not exist is not served",
+     "fr": "une adresse qui n'existe pas n'est pas servie"
+    }
+   }
   }
  },
  "checks": [
@@ -1365,6 +1580,23 @@
    "kind": "code"
   },
   {
+   "id": "identity.authz.tenant",
+   "group": "id.authz.tenant",
+   "needs": [
+    "tenant_routes",
+    "token"
+   ],
+   "kind": "code"
+  },
+  {
+   "id": "identity.entry.closed",
+   "group": "id.entry.closed",
+   "needs": [
+    "guarded"
+   ],
+   "kind": "code"
+  },
+  {
    "id": "identity.entry.errors",
    "group": "id.entry",
    "needs": [
@@ -1393,6 +1625,10 @@
   "steal_login_code": {
    "en": "Receive the login of a user who follows a link.",
    "fr": "Recevoir la connexion d'un utilisateur qui suit un lien."
+  },
+  "read_other_tenant": {
+   "en": "Read the data of another tenant with an ordinary account.",
+   "fr": "Lire les données d'un autre tenant avec un compte ordinaire."
   }
  },
  "chains": [
@@ -1482,6 +1718,24 @@
     "en": "Take a user's login, then sign tokens at will",
     "fr": "Prendre la connexion d'un utilisateur, puis signer des jetons à volonté"
    }
+  },
+  {
+   "id": "replay-then-tenant",
+   "techs": [],
+   "title": {
+    "en": "A token of a neighbour, then the data of another tenant",
+    "fr": "Un jeton du voisin, puis les données d'un autre tenant"
+   },
+   "links": [
+    {
+     "cap": "replay_token",
+     "by": "id.sso.audience"
+    },
+    {
+     "cap": "read_other_tenant",
+     "by": "id.authz.tenant"
+    }
+   ]
   }
  ]
 }

@@ -28,6 +28,19 @@ GUESSES = ["", "secret", "password", "changeme", "key", "jwt", "123456", "admin"
 GUESSES_BY_TECH = {"java": ["changeit"], "tomcat": ["changeit", "tomcat"], "websphere": ["WebAS", "changeit"],
                    "jboss": ["changeit", "jboss"], "spring": ["spring", "mySecretKey"], "keycloak": ["keycloak"],
                    "apigee": ["apigee"], "sso": ["sso"]}
+# Where an application may read a tenant the caller names instead of the one of the token.
+TENANT_HEADERS = ("X-Tenant-ID", "X-Tenant", "X-Org-ID", "X-Organization-ID")
+TENANT_PARAMETERS = ("tenant", "tenantId", "tenant_id", "org")
+# Other spellings of one address. A rule written for the exact address may not see them.
+SPELLINGS = (("a slash at the end", lambda path: path + "/"),
+             ("capital letters", lambda path: path.upper()),
+             ("a doubled slash", lambda path: "/" + path),
+             ("a dot segment at the end", lambda path: path + "/."),
+             ("a path parameter", lambda path: path + ";a"),
+             ("an extension", lambda path: path + ".json"))
+# Values a filter may take for an anonymous caller that is allowed. None is a token.
+NOT_TOKENS = (("Bearer", "the word Bearer alone"), ("Bearer null", "the word null"),
+              ("Bearer undefined", "the word undefined"), ("Unknown {random}", "an unknown scheme"))
 # Cookies of a login page that hold no secret and are read by the page itself, by product.
 READABLE_COOKIES = {"KC_AUTH_SESSION_HASH"}
 
@@ -120,9 +133,11 @@ def read_target(run):
         decoys = {join(bases[0], path) for path in lines(target.get("decoyPaths"))}
         routes = [join(bases[0], path) for path in lines(target.get("adminEndpoints"))]
         known["admin_routes"] = [route for route in routes if route not in decoys][:10]
+        tenant = [join(bases[0], path) for path in lines(target.get("tenantPaths"))]
+        known["tenant_routes"] = [route for route in tenant if route not in decoys][:10]
         for route in sorted(decoys):
             run.fact("decoy_declared", route)
-    for role, name in (("user", "token"), ("other-app", "other_token")):
+    for role, name in (("user", "token"), ("other-app", "other_token"), ("other-tenant", "tenant_token")):
         account = next((a for a in target.get("accounts", []) if a.get("role") == role and a.get("secretRef")), None)
         if account is None:
             continue
@@ -135,6 +150,7 @@ def read_target(run):
     known["client"] = target.get("clientId", "")
     known["redirect"] = next(iter(lines(target.get("redirectUri")) + lines(target.get("appUrls"))), "")
     known["issuer_declared"] = target.get("issuer", "").strip()
+    known["other_tenant"] = (target.get("otherTenant") or "").strip()
 
 
 def refused(status):
@@ -158,6 +174,8 @@ def entry(run):
         return
     run.verdict("id.entry", "no-token", refused(bare.status), f"status {bare.status} without a token", [bare.evidence],
                 grants="reach_without_token")
+    if refused(bare.status):
+        known["guarded"] = known["route"]       # the route asks for a token: what falls beside its rule can be judged
     junk = bearer(run, secrets.token_urlsafe(32), "random value")
     run.verdict("id.entry", "random", not 200 <= junk.status < 300, f"status {junk.status} with a random value as a token",
                 [junk.evidence], grants="reach_without_token")
@@ -477,6 +495,124 @@ def admin_routes(run):
     if known.get("token"):
         run.verdict("id.authz.admin", "user", not open_to_user, f"answered to an ordinary account: {open_to_user}", shown,
                     grants="act_as_admin")
+
+
+def served(status):
+    return 200 <= status < 300
+
+
+@check("identity.authz.tenant")
+def tenant_boundary(run):
+    """The routes of the tenant of the test account, asked by another tenant, then with another tenant named."""
+    known = run.known
+    mine = {"Authorization": "Bearer " + known["token"]}
+    mine_shown = {"Authorization": "Bearer <token of the test account>"}
+    unread, changing, stable = {}, [], []
+    for route in known["tenant_routes"]:
+        first = run.client.send("GET", route, mine, shown=mine_shown, note="route of the tenant, its own account (control)")
+        if not served(first.status):
+            unread[route] = (first.status, first.evidence)
+            continue
+        second = run.client.send("GET", route, mine, shown=mine_shown, note="route of the tenant, read again")
+        if second.status != first.status or second.body != first.body:
+            changing.append((route, second.evidence))
+            continue
+        stable.append((route, first))
+    if unread:
+        run.limit("id.authz.tenant", "control", False,
+                  f"not read by the test account: { {route: status for route, (status, _) in unread.items()} }. "
+                  "Is the path right? Is the token expired?", [proof for _, proof in unread.values()])
+    if changing:
+        run.limit("id.authz.tenant", "unstable", False,
+                  f"the answer changes from one read to the next, so nothing can be compared: {[route for route, _ in changing]}",
+                  [proof for _, proof in changing])
+    if not stable:
+        return
+    if known.get("tenant_token"):
+        given, shown = {}, []
+        for route, own in stable:
+            other = run.client.send("GET", route, {"Authorization": "Bearer " + known["tenant_token"]},
+                                    shown={"Authorization": "Bearer <token of another tenant>"},
+                                    note="route of the tenant, account of another tenant")
+            # Another tenant may read its own data at the same address: only the data of this tenant is a leak.
+            if served(other.status) and other.body == own.body:
+                given[route] = other.status
+                shown = [own.evidence, other.evidence, *shown]
+            elif not shown:
+                shown = [other.evidence]
+        run.verdict("id.authz.tenant", "other-tenant", not given,
+                    f"an account of another tenant received the same data as the test account: {given}", shown,
+                    grants="read_other_tenant")
+    if known.get("other_tenant"):
+        name = known["other_tenant"]
+        asked = urllib.parse.urlencode({parameter: name for parameter in TENANT_PARAMETERS})
+        believed, shown = {}, []
+        for route, own in stable:
+            ways = (("headers", route, {**mine, **{header: name for header in TENANT_HEADERS}}),
+                    ("address", route + ("&" if "?" in route else "?") + asked, mine))
+            for way, address, headers in ways:
+                answer = run.client.send("GET", address, headers, shown=mine_shown,
+                                         note=f"route of the tenant, another tenant named in the {way}")
+                # A refusal holds, and so does the same answer as before: the name was not read.
+                if served(answer.status) and answer.body != own.body:
+                    believed[f"{route} ({way})"] = answer.status
+                    shown = [own.evidence, answer.evidence, *shown]
+                elif not shown:
+                    shown = [answer.evidence]
+        run.verdict("id.authz.tenant", "named", not believed,
+                    f"the answer changed when the request named another tenant: {believed}", shown,
+                    grants="read_other_tenant")
+
+
+@check("identity.entry.closed")
+def refusal_by_default(run):
+    """The protected route, asked without a token in ways its rule may not have foreseen."""
+    known = run.known
+    route = known["guarded"]
+    head = run.client.send("HEAD", route, note="HEAD, no token")
+    run.verdict("id.entry.closed", "method", not served(head.status), f"status {head.status} to HEAD without a token",
+                [head.evidence], grants="reach_without_token")
+
+    url = urllib.parse.urlsplit(route)
+    path = url.path or "/"
+
+    def spelled(new_path):
+        return urllib.parse.urlunsplit((url.scheme, url.netloc, new_path, url.query, ""))
+
+    # A server that answers 200 to any address would make every spelling look open.
+    absent = run.client.send("GET", spelled(path.rstrip("/") + "-" + secrets.token_hex(6)), note="an address that does not exist")
+    if served(absent.status):
+        run.limit("id.entry.closed", "catchall", False,
+                  f"status {absent.status} for an address that does not exist: the other spellings cannot be judged", [absent.evidence])
+    else:
+        answered, shown, tried = {}, [], {path}
+        for name, spell in SPELLINGS:
+            other = spell(path)
+            if other in tried:
+                continue
+            tried.add(other)
+            answer = run.client.send("GET", spelled(other), note=f"no token, {name}")
+            if served(answer.status):
+                answered[other] = answer.status
+                shown.insert(0, answer.evidence)
+            elif not shown:
+                shown.append(answer.evidence)
+        run.verdict("id.entry.closed", "path", not answered, f"answered without a token: {answered}", shown,
+                    grants="reach_without_token")
+
+    taken, shown = {}, []
+    for value, name in NOT_TOKENS:
+        answer = run.client.send("GET", route, {"Authorization": value.format(random=secrets.token_urlsafe(24))},
+                                 shown={"Authorization": value.format(random="<random value>")}, note=f"no token, {name}")
+        if served(answer.status):
+            taken[name] = answer.status
+            shown.insert(0, answer.evidence)
+        elif answer.status >= 500:
+            known.setdefault("token_errors", {})[name] = (answer.status, answer.evidence)
+        if not shown:
+            shown.append(answer.evidence)
+    run.verdict("id.entry.closed", "credentials", not taken, f"served as if it were a valid token: {taken}", shown,
+                grants="reach_without_token")
 
 
 # --- last: what the forged tokens did to the target ---

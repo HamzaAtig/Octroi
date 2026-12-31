@@ -28,6 +28,9 @@ export interface Target {
   clientId: string;
   redirectUri: string;
   probePath: string;
+  /** Read-only routes that hold data of the tenant of the test account, and the name of another tenant. */
+  tenantPaths: string;
+  otherTenant: string;
   /** What the target is made of: ids of the closed lists. A layer left empty is to be discovered. */
   stack: string[];
   ranges: string;
@@ -48,7 +51,7 @@ export type Missing = "name" | "address" | "authorized";
 export function emptyTarget(): Target {
   return {
     id: `t${Date.now().toString(36)}`, name: "", environment: "test", description: "", appType: "assistant", appUrls: "",
-    apiBase: "", openapi: "", apiInclude: "", apiExclude: "", hosts: "", ports: "", adminEndpoints: "", decoyPaths: "", issuer: "", clientId: "", redirectUri: "", probePath: "", stack: [],
+    apiBase: "", openapi: "", apiInclude: "", apiExclude: "", hosts: "", ports: "", adminEndpoints: "", decoyPaths: "", issuer: "", clientId: "", redirectUri: "", probePath: "", tenantPaths: "", otherTenant: "", stack: [],
     ranges: "", origin: "inside", partners: [], services: [], accounts: [], window: "", maxRate: "5", destructive: false, contact: "",
     authorized: false, authorizationRef: "",
   };

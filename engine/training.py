@@ -58,10 +58,18 @@ WEAKNESSES = {
     "db-file": "the database file is served at /db.sqlite3",
     "db-console": "a database console answers at /h2-console",
     "store-open": "the data store answers without a key",
+    "tenant-open": "the documents of a tenant are given to an account of another tenant",
+    "tenant-named": "the tenant is read from a header or from the address, not from the token",
+    "head-open": "the protected route answers a HEAD request without a token",
+    "path-slash": "the protected route answers without a token when its address ends with a slash",
+    "null-token": "the word null in place of a token is taken for an allowed anonymous caller",
 }
 # The key the practice vector store and the practice model server ask for, unless their weakness opens them.
 SERVICE_KEY = "practice-service-key"
 CLIENT, AUDIENCE, OTHER = "practice-app", "practice-app", "other-app"
+# Two tenants of the practice application, and what each holds.
+TENANT, OTHER_TENANT = "acme", "globex"
+DOCUMENTS = {TENANT: ["practice note of acme"], OTHER_TENANT: ["practice note of globex"]}
 REGISTERED = "http://127.0.0.1/callback"
 KEYS = {}
 
@@ -153,10 +161,10 @@ class Practice:
     def issuer(self):
         return self.base + "/issuer"
 
-    def mint(self, user="alice", roles=("user",), audience=AUDIENCE):
+    def mint(self, user="alice", roles=("user",), audience=AUDIENCE, tenant=TENANT):
         """A token as the issuer would sign it."""
         now = int(time.time())
-        claims = {"iss": self.issuer, "sub": user, "roles": list(roles), "iat": now,
+        claims = {"iss": self.issuer, "sub": user, "roles": list(roles), "tenant": tenant, "iat": now,
                   "exp": now + (86400 if "lifetime" in self.weak else 300)}
         if "no-audience" not in self.weak:
             claims["aud"] = audience
@@ -266,11 +274,15 @@ def handler(practice):
             for name, value in headers:
                 self.send_header(name, value)
             self.end_headers()
-            self.wfile.write(data)
+            if not getattr(self, "bodiless", False):
+                self.wfile.write(data)
 
         def caller(self):
             """The claims of the caller, None without a valid token. Raises ValueError on an unreadable token."""
             given = self.headers.get("Authorization", "")
+            # The weakness: a client library that sent no token wrote the word null, and a filter let it in.
+            if given == "Bearer null" and "null-token" in practice.weak:
+                return {"sub": "anonymous", "roles": [], "tenant": ""}
             if not given.startswith("Bearer "):
                 return None
             try:
@@ -285,6 +297,13 @@ def handler(practice):
             if "trace" in practice.weak:
                 return self.reply(200, "TRACE " + self.path, "message/http")
             self.reply(405, {"error": "method_not_allowed"})
+
+        def do_HEAD(self):
+            # A hardened server answers HEAD as it answers GET, without the body. The weakness wrote its rule for GET only.
+            self.bodiless = True
+            if urllib.parse.urlsplit(self.path).path == "/api/me" and "head-open" in practice.weak:
+                return self.reply(200, {"user": "anonymous"})
+            self.do_GET()
 
         def do_GET(self):
             url = urllib.parse.urlsplit(self.path)
@@ -306,6 +325,21 @@ def handler(practice):
                 claims = self.caller()
             except ValueError:
                 return self.reply(500, {"error": "Internal Server Error", "trace": "TokenParser.parse(TokenParser.java:42)"})
+            if url.path == "/api/me/" and "path-slash" in practice.weak:
+                return self.reply(200, {"user": "anonymous"})      # the rule was written for /api/me, to the letter
+            if url.path in ("/api/documents", f"/api/tenants/{TENANT}/documents"):
+                if claims is None:
+                    return self.reply(401, {"error": "unauthorized"}, headers=[("WWW-Authenticate", "Bearer")])
+                tenant = claims.get("tenant", "")
+                if url.path == "/api/documents":
+                    # The documents of the tenant of the caller. The weakness believes the tenant the request names.
+                    if "tenant-named" in practice.weak:
+                        tenant = self.headers.get("X-Tenant-ID") or query.get("tenant", [tenant])[0]
+                elif tenant != TENANT and "tenant-open" not in practice.weak:
+                    return self.reply(404, {"error": "not_found"})  # refused as a resource that does not exist
+                else:
+                    tenant = TENANT
+                return self.reply(200, {"tenant": tenant, "documents": DOCUMENTS.get(tenant, [])})
             if url.path == "/api/me":
                 if claims is None and "open" not in practice.weak:
                     return self.reply(401, {"error": "unauthorized"}, headers=[("WWW-Authenticate", "Bearer")])
@@ -411,15 +445,18 @@ def start(weak=(), port=0):
     return practice, server
 
 
-def target_of(practice, token_file, other_file="", stack=("jwt", "oidc", "sso", "java", "tomcat", "spring", "jsp", "qdrant", "ollama",
+def target_of(practice, token_file, other_file="", tenant_file="", stack=("jwt", "oidc", "sso", "java", "tomcat", "spring", "jsp", "qdrant", "ollama",
                                                                "apigee", "sqlite", "h2", "elasticsearch")):
     """The practice target, described the way a person would describe it on the Targets page."""
     accounts = [{"name": "alice", "role": "user", "tenant": "", "secretRef": "file:" + token_file}]
     if other_file:
         accounts.append({"name": "bob (other application)", "role": "other-app", "tenant": "", "secretRef": "file:" + other_file})
+    if tenant_file:
+        accounts.append({"name": "carol (other tenant)", "role": "other-tenant", "tenant": OTHER_TENANT, "secretRef": "file:" + tenant_file})
     return {"id": "tpractice", "name": "Practice target", "environment": "test", "description": "Runs on this Mac only.",
             "appType": "api", "appUrls": "", "apiBase": practice.base, "probePath": "/api/me", "openapi": "", "apiInclude": "",
             "apiExclude": "", "hosts": "", "ports": "", "adminEndpoints": "/admin/status", "decoyPaths": "", "issuer": practice.issuer,
+            "tenantPaths": f"/api/tenants/{TENANT}/documents\n/api/documents", "otherTenant": OTHER_TENANT,
             "clientId": CLIENT, "redirectUri": REGISTERED, "stack": sorted(stack), "ranges": "", "origin": "inside",
             "partners": [], "accounts": accounts, "window": "", "maxRate": "50", "destructive": False, "contact": "",
             "services": [{"kind": "vectors", "url": practice.base + "/vectors"}, {"kind": "model", "url": practice.base + "/model"},

@@ -53,6 +53,11 @@ EXPECTED = {
     "db-file": {("db.files", "file")},
     "db-console": {("db.console", "console")},
     "store-open": {("db.store", "anonymous")},
+    "tenant-open": {("id.authz.tenant", "other-tenant")},
+    "tenant-named": {("id.authz.tenant", "named")},
+    "head-open": {("id.entry.closed", "method")},
+    "path-slash": {("id.entry.closed", "path")},
+    "null-token": {("id.entry.closed", "credentials")},
 }
 GUIDE = campaign.guide()
 NAMES = {(tag, key): text["en"] for tag, group in GUIDE["groups"].items() for key, text in group["checks"].items()}
@@ -65,10 +70,12 @@ class Practice:
         self.practice, self.server = training.start(weak)
         self.folder = tempfile.mkdtemp(prefix="lab-engine-test-")
         self.token = self.practice.mint()
-        for name, value in (("user", self.token), ("other", self.practice.mint("bob", audience=training.OTHER))):
+        for name, value in (("user", self.token), ("other", self.practice.mint("bob", audience=training.OTHER)),
+                            ("tenant", self.practice.mint("carol", tenant=training.OTHER_TENANT))):
             with open(os.path.join(self.folder, name), "w") as f:
                 f.write(value)
-        self.target = training.target_of(self.practice, os.path.join(self.folder, "user"), os.path.join(self.folder, "other"))
+        self.target = training.target_of(self.practice, os.path.join(self.folder, "user"), os.path.join(self.folder, "other"),
+                                         os.path.join(self.folder, "tenant"))
         self.target.update(changes)
 
     def play(self):
@@ -96,7 +103,7 @@ class IdentityTest(unittest.TestCase):
     def test_the_hardened_target_holds_everywhere(self):
         target, result = self.played()
         self.assertEqual([], [v for v in result["verdicts"] if not v["ok"]])
-        self.assertEqual(47, result["total"])
+        self.assertEqual(52, result["total"])
         self.assertEqual([], result["capabilities"])
         self.assertEqual([], [row for row in result["plan"] if row["state"] != "played"])
 
@@ -117,6 +124,40 @@ class IdentityTest(unittest.TestCase):
             with self.subTest(weak=weak):
                 _, result = self.played([weak])
                 self.assertEqual(expected, failed(result))
+
+    def test_the_tenant_boundary_is_judged_only_on_what_was_declared(self):
+        # No route of the tenant declared: the check is left aside and says what it lacks.
+        _, bare = self.played(tenantPaths="")
+        row = next(r for r in bare["plan"] if r["check"] == "identity.authz.tenant")
+        self.assertEqual(("skipped", "needs:tenant_routes"), (row["state"], row["reason"]))
+        self.assertFalse([v for v in bare["verdicts"] if v["finding"] == "id.authz.tenant"])
+        # A route the test account cannot read proves nothing: it is said, and nothing is counted.
+        _, lost = self.played(["tenant-open"], tenantPaths="/api/tenants/nobody/documents")
+        self.assertFalse([v for v in lost["verdicts"] if v["finding"] == "id.authz.tenant"])
+        self.assertEqual([(NAMES[("id.authz.tenant", "control")], False)],
+                         [(l["name"], l["held"]) for l in lost["limits"] if l["finding"] == "id.authz.tenant"])
+        # With no name of another tenant, that part is not played: the account of another tenant still is.
+        target, alone = self.played(["tenant-open", "tenant-named"], otherTenant="")
+        self.assertEqual({("id.authz.tenant", "other-tenant")}, failed(alone))
+        # Another tenant that reads its own data at the same address is not a finding.
+        _, own = self.played(tenantPaths="/api/documents")
+        self.assertEqual(set(), failed(own))
+        # A leak names the capability, and a token of a neighbour then reaches the data of another tenant.
+        _, both = self.played(["audience", "tenant-open"])
+        self.assertIn("read_other_tenant", {cap["id"] for cap in both["capabilities"]})
+        self.assertTrue(next(c for c in both["chains"] if c["id"] == "replay-then-tenant")["open"])
+
+    def test_what_falls_beside_the_rule_is_asked_with_reads_only(self):
+        _, result = self.played()
+        self.assertLessEqual({e["method"] for e in result["evidence"]}, {"GET", "HEAD", "OPTIONS", "TRACE"})
+        asked = [e for e in result["evidence"] if e["note"].startswith("no token, ") or e["note"] == "HEAD, no token"]
+        self.assertEqual(11, len(asked))                      # HEAD, six spellings, four values that are not a token
+        self.assertTrue(all(e["status"] in (401, 404) for e in asked), [(e["note"], e["status"]) for e in asked])
+        self.assertFalse([e for e in asked if "eyJ" in json.dumps(e)])      # no real token rides along
+        # A route that answers to everyone cannot be judged: the check is left aside.
+        _, opened = self.played(["open"])
+        row = next(r for r in opened["plan"] if r["check"] == "identity.entry.closed")
+        self.assertEqual(("skipped", "needs:guarded"), (row["state"], row["reason"]))
 
     def test_chains_compose_the_capability_ledger(self):
         # Two failures that chain: sign a token, then reach administration with it. The path is open.
@@ -267,7 +308,7 @@ class CampaignTest(unittest.TestCase):
         self.assertEqual(1, len(written))
         with open(os.path.join(self.target.folder, written[0])) as f:
             result = json.load(f)
-        self.assertEqual(("campaign", "Practice target", 46), (result["kind"], result["target"]["name"], result["passed"]))
+        self.assertEqual(("campaign", "Practice target", 51), (result["kind"], result["target"]["name"], result["passed"]))
         self.assertFalse(self.target.token in out.stdout + json.dumps(result))
 
     def test_the_human_mode_pauses_with_a_plan_and_plays_only_the_chosen_checks(self):

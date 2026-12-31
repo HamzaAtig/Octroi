@@ -56,12 +56,26 @@ the file says how each framework was read. The words of the schema follow ISO/IE
 (layers, technologies), threat (attack), vulnerability (a failed check), control, treatment (fix),
 consequence (capability), risk scenario (chain).
 
-Written today: 34 checks in 30 groups, on the nine layers of the catalogue: survey, hosting, server,
+Written today: 36 checks in 32 groups, on the nine layers of the catalogue: survey, hosting, server,
 front, identity, application, database, AI stack and model. On the front the checks read whether the
 server answers around it and whether a forwarded host is trusted from anyone. On the database they
 read what gives its content without the application: a dump, a file, a console, a store that answers
 anyone. No query is sent to a database. On the AI stack and the model the checks read one thing: whether a vector store or
 a model server answers without a key. No prompt is sent to a model.
+
+Two groups of the identity layer answer to what a bank asks first:
+
+- Tenant boundary. You declare routes that only read and return data of the tenant of the test
+  account, an account of another tenant, and the name of another tenant. Each route is read twice by
+  the test account, to know its answer. The other tenant must not receive that answer. The test
+  account must not receive another answer when the request names the other tenant, in headers or in
+  the address. Another tenant that reads its own data at the same address is not a finding.
+- Refusal by default. The protected route is asked without a token with HEAD, with six other
+  spellings of its address, and with four values that are not a token. None may be served. A server
+  that answers 200 to any address is said so, and its spellings are not judged.
+
+Both send reads only. Not played: a write across tenants, a route open to POST alone, what a search
+or a model answer leaks across tenants, and a setting that turns a protection off at start.
 
 ## Who decides what is played
 
@@ -125,7 +139,7 @@ python3 test_server.py     the console server
 cd web && npm test         the pages
 ```
 
-Proved on the practice target: each of 32 weaknesses fails its own checks and nothing else. Its
+Proved on the practice target: each of 37 weaknesses fails its own checks and nothing else. Its
 database is a real one, embedded: SQLite, from the standard library. The dump and the file it serves
 when a weakness is open are made by SQLite itself.
 Not proved: the model steering with a real model, and any product the checks were never played on.

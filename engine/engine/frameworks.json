@@ -306,6 +306,14 @@
      "title": "URL Redirection to Untrusted Site",
      "url": "https://cwe.mitre.org/data/definitions/601.html"
     },
+    "CWE-636": {
+     "title": "Not Failing Securely",
+     "url": "https://cwe.mitre.org/data/definitions/636.html"
+    },
+    "CWE-639": {
+     "title": "Authorization Bypass Through User-Controlled Key",
+     "url": "https://cwe.mitre.org/data/definitions/639.html"
+    },
     "CWE-693": {
      "title": "Protection Mechanism Failure",
      "url": "https://cwe.mitre.org/data/definitions/693.html"
@@ -336,6 +344,11 @@
      "title": "Testing for Bypassing Authorization Schema",
      "label": "WSTG 4.2 ATHZ-02",
      "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/05-Authorization_Testing/02-Testing_for_Bypassing_Authorization_Schema"
+    },
+    "WSTG-v42-ATHZ-04": {
+     "title": "Testing for Insecure Direct Object References",
+     "label": "WSTG 4.2 ATHZ-04",
+     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/05-Authorization_Testing/04-Testing_for_Insecure_Direct_Object_References"
     },
     "WSTG-v42-CLNT-07": {
      "title": "Testing Cross Origin Resource Sharing",

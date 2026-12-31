@@ -480,7 +480,7 @@ class Targets:
     TEXTS = {"name": 120, "description": 300, "appUrls": 2000, "apiBase": 300, "openapi": 300, "apiInclude": 2000,
              "apiExclude": 2000, "hosts": 2000, "ports": 200, "adminEndpoints": 300, "ranges": 2000, "window": 200,
              "maxRate": 6, "contact": 200, "authorizationRef": 200, "issuer": 300, "clientId": 120, "redirectUri": 300,
-             "probePath": 300, "decoyPaths": 1000}
+             "probePath": 300, "decoyPaths": 1000, "tenantPaths": 1000, "otherTenant": 120}
     ROWS = {"partners": ("name", "url"), "accounts": ("name", "role", "tenant", "secretRef"), "services": ("kind", "url")}
     ID = re.compile(r"^t[a-z0-9]{1,20}$")
     # Where a secret is kept, never the secret: a token typed here would be written to a file.
@@ -959,10 +959,11 @@ def practice_target(folder, targets):
     Returns what to call before each campaign: the practice tokens live five minutes."""
     import training
     practice, _ = training.start(["redirect", "cookies", "admin-user", "weak-secret"])
-    files = [os.path.join(folder, name) for name in ("practice-token", "practice-other-token")]
+    files = [os.path.join(folder, name) for name in ("practice-token", "practice-other-token", "practice-tenant-token")]
 
     def refresh():
-        for path, token in zip(files, (practice.mint(), practice.mint("bob", audience=training.OTHER))):
+        for path, token in zip(files, (practice.mint(), practice.mint("bob", audience=training.OTHER),
+                                       practice.mint("carol", tenant=training.OTHER_TENANT))):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(token)
     refresh()

@@ -67,8 +67,8 @@ export default function Targets() {
   const shown = stack.technologies.filter((tech) => !wanted || said(tech.label, lang).toLowerCase().includes(wanted) || tech.id.includes(wanted));
   const emptyLayers = stack.layers.filter((layer) => !stack.technologies.some((tech) => tech.layer === layer.id && draft.stack.includes(tech.id)));
   const text = (key: keyof Target, rows = 0, placeholder = "") => rows
-    ? <textarea rows={rows} value={draft[key] as string} placeholder={placeholder} onChange={(e) => set(key, e.target.value as never)} className={`${INPUT} font-mono text-xs`} />
-    : <input value={draft[key] as string} placeholder={placeholder} onChange={(e) => set(key, e.target.value as never)} className={INPUT} />;
+    ? <textarea rows={rows} value={(draft[key] as string) ?? ""} placeholder={placeholder} onChange={(e) => set(key, e.target.value as never)} className={`${INPUT} font-mono text-xs`} />
+    : <input value={(draft[key] as string) ?? ""} placeholder={placeholder} onChange={(e) => set(key, e.target.value as never)} className={INPUT} />;
   const gaps = missing(draft);
   // The kinds of service the packs name. A target saved before they existed has no list yet.
   const kinds = stack.services ?? [];
@@ -145,6 +145,8 @@ export default function Targets() {
             <Field label={t("targets.clientId")}>{text("clientId", 0, "my-application")}</Field>
             <Field label={t("targets.redirectUri")} hint={t("targets.redirectUri.hint")}>{text("redirectUri", 0, "https://app.test.example/callback")}</Field>
             <Field label={t("targets.probePath")} hint={t("targets.probePath.hint")}>{text("probePath", 0, "/api/v1/me")}</Field>
+            <Field label={t("targets.tenantPaths")} hint={t("targets.tenantPaths.hint")}>{text("tenantPaths", 2, "/api/v1/tenants/acme/documents")}</Field>
+            <Field label={t("targets.otherTenant")} hint={t("targets.otherTenant.hint")}>{text("otherTenant", 0, "globex")}</Field>
           </Section>
 
           <Panel title={t("targets.s.stack")} hint={t("targets.stack.hint")}>

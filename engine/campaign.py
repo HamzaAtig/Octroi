@@ -52,7 +52,7 @@ def preview(target, layers=LAYERS):
     run = core.Run(target, catalogue(), guide(), [layer for layer in layers if layer in LAYERS])
     # What the first requests would bring, when their own needs are met: it cannot be known before.
     later = {"accepted": ("route", "token"), "jwt": ("route", "token"), "metadata": (), "jwks": (), "login_page": ("client", "redirect"),
-             "forged": ("route", "token")}
+             "forged": ("route", "token"), "guarded": ("route",)}
     rows = []
     for entry in core.CHECKS:
         if entry["layer"] not in run.layers or entry["stage"] == "discover":
