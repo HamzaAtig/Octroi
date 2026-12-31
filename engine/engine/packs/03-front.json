@@ -1,13 +1,14 @@
 {
  "pack": "front",
- "about": "Declared, not written yet: the technologies of this layer describe a target, no check plays on it.",
+ "about": "What stands in front of the target, a gateway, a firewall or a load balancer: whether it can be walked around, and whether the application trusts what a caller writes in its place. Read-only, described as data.",
  "layer": {
   "id": "front",
   "order": 3,
   "title": {
    "en": "In front of the target",
    "fr": "Devant la cible"
-  }
+  },
+  "play": 7
  },
  "technologies": [
   {
@@ -40,5 +41,310 @@
     "fr": "En-têtes de transfert forgés, accès direct aux serveurs derrière, requêtes lues différemment à chaque étage."
    }
   }
- ]
+ ],
+ "services": [
+  {
+   "id": "behind",
+   "label": {
+    "en": "Server behind the front",
+    "fr": "Serveur derrière le front"
+   },
+   "hint": {
+    "en": "The direct address of the server, the one that does not go through the gateway, the firewall or the load balancer.",
+    "fr": "L'adresse directe du serveur, celle qui ne passe pas par la passerelle, le pare-feu ou le répartiteur."
+   }
+  }
+ ],
+ "references": {
+  "APIGEE-LASTMILE": {
+   "title": "Apigee documentation: last-mile security",
+   "url": "https://docs.cloud.google.com/apigee/docs/api-platform/security/last-mile-security"
+  },
+  "AWS-ALB-ORIGIN": {
+   "title": "Amazon CloudFront developer guide: restrict access to Application Load Balancers",
+   "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/restrict-access-to-load-balancer.html"
+  },
+  "AZURE-ORIGIN": {
+   "title": "Azure Front Door: secure traffic to origins",
+   "url": "https://learn.microsoft.com/en-us/azure/frontdoor/origin-security"
+  },
+  "WSTG-v42-INPV-17": {
+   "title": "OWASP WSTG 4.2: Testing for Host Header Injection",
+   "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/07-Input_Validation_Testing/17-Testing_for_Host_Header_Injection/"
+  },
+  "RFC-7239": {
+   "title": "RFC 7239: Forwarded HTTP Extension, security considerations",
+   "url": "https://www.rfc-editor.org/rfc/rfc7239#section-8.1"
+  },
+  "MDN-XFH": {
+   "title": "MDN: X-Forwarded-Host header",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Forwarded-Host"
+  },
+  "SPRING-FORWARDED": {
+   "title": "Spring Boot how-to: running behind a front-end proxy server",
+   "url": "https://docs.spring.io/spring-boot/how-to/webserver.html"
+  },
+  "TOMCAT-REMOTEIP": {
+   "title": "Apache Tomcat 11 configuration: Remote IP Valve",
+   "url": "https://tomcat.apache.org/tomcat-11.0-doc/config/valve.html#Remote_IP_Valve"
+  },
+  "CWE-424": {
+   "title": "CWE-424: Improper Protection of Alternate Path",
+   "url": "https://cwe.mitre.org/data/definitions/424.html"
+  },
+  "CWE-288": {
+   "title": "CWE-288: Authentication Bypass Using an Alternate Path or Channel",
+   "url": "https://cwe.mitre.org/data/definitions/288.html"
+  },
+  "CWE-348": {
+   "title": "CWE-348: Use of Less Trusted Source",
+   "url": "https://cwe.mitre.org/data/definitions/348.html"
+  }
+ },
+ "groups": {
+  "front.direct": {
+   "severity": "high",
+   "family": "exposure",
+   "read": [
+    "APIGEE-LASTMILE",
+    "AWS-ALB-ORIGIN",
+    "AZURE-ORIGIN",
+    "CWE-424",
+    "CWE-288"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.20",
+     "8.22",
+     "8.21"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "attack": [
+     "T1190"
+    ],
+    "owasp-top10": [
+     "A02:2025"
+    ],
+    "owasp-api": [
+     "API8:2023"
+    ],
+    "cwe": [
+     "CWE-424",
+     "CWE-288"
+    ]
+   },
+   "title": {
+    "en": "Server reachable around the front",
+    "fr": "Serveur joignable en contournant le front"
+   },
+   "goal": {
+    "en": "The server behind the gateway, the firewall or the load balancer serves only the calls that came through it.",
+    "fr": "Le serveur derrière la passerelle, le pare-feu ou le répartiteur ne sert que les appels passés par lui."
+   },
+   "how": {
+    "en": "One call is sent to the direct address of the server, the one a person declared on the target. The server must not serve it. A refusal is said apart from no answer at all: a refusal shows that the network lets the call through.",
+    "fr": "Un appel est envoyé à l'adresse directe du serveur, celle qu'une personne a déclarée sur la cible. Le serveur ne doit pas le servir. Un refus est distingué de l'absence de réponse : un refus montre que le réseau laisse passer l'appel."
+   },
+   "attack": {
+    "en": "The front checks tokens, counts calls, filters requests. A caller who reaches the server directly gets none of that: no quota, no filter, and sometimes no token check when the front was the only place it was done.",
+    "fr": "Le front vérifie les jetons, compte les appels, filtre les requêtes. Un appelant qui joint le serveur directement n'a rien de tout cela : pas de quota, pas de filtre, et parfois pas de vérification du jeton quand le front était le seul endroit où elle se faisait."
+   },
+   "control": {
+    "en": "The server accepts connections from the front only, by network rule and by a proof the front presents.",
+    "fr": "Le serveur n'accepte que les connexions du front, par règle réseau et par une preuve que le front présente."
+   },
+   "fix": {
+    "en": "Close the direct address on the network, so that only the front reaches the server. Add a proof of the front on each call, a client certificate or a secret header, and refuse the calls without it. Keep the token check in the application too.",
+    "fr": "Fermer l'adresse directe sur le réseau, pour que seul le front joigne le serveur. Ajouter une preuve du front à chaque appel, un certificat client ou un en-tête secret, et refuser les appels qui ne la portent pas. Garder aussi la vérification du jeton dans l'application."
+   },
+   "limits": {
+    "en": "Read from where the engine runs. An address closed from here may be open from another network. Only the declared address is read: the engine does not search for the server.",
+    "fr": "Lu depuis l'endroit où tourne le moteur. Une adresse fermée d'ici peut être ouverte depuis un autre réseau. Seule l'adresse déclarée est lue : le moteur ne cherche pas le serveur."
+   },
+   "fixBy": {
+    "apigee": {
+     "en": "Apigee: its documentation calls this last-mile security. Use TLS with a client certificate between Apigee and the backend (ClientAuthEnabled in SSLInfo), so that the backend refuses a caller that is not Apigee.",
+     "fr": "Apigee : sa documentation appelle cela la sécurité du dernier kilomètre. Utiliser TLS avec certificat client entre Apigee et le backend (ClientAuthEnabled dans SSLInfo), pour que le backend refuse un appelant qui n'est pas Apigee."
+    },
+    "aws": {
+     "en": "AWS: CloudFront adds a secret custom header, and a listener rule of the load balancer answers 403 without it. The security group may also allow only the managed prefix list of CloudFront. A private load balancer behind a VPC origin has no public address.",
+     "fr": "AWS : CloudFront ajoute un en-tête secret, et une règle d'écoute du répartiteur répond 403 sans lui. Le groupe de sécurité peut aussi n'autoriser que la liste de préfixes gérée de CloudFront. Un répartiteur privé derrière une origine VPC n'a pas d'adresse publique."
+    },
+    "azure": {
+     "en": "Azure: allow the service tag AzureFrontDoor.Backend and check the X-Azure-FDID header, both together. Its documentation says the address filter alone is not enough.",
+     "fr": "Azure : autoriser l'étiquette de service AzureFrontDoor.Backend et vérifier l'en-tête X-Azure-FDID, les deux ensemble. Sa documentation dit que le filtre d'adresses seul ne suffit pas."
+    }
+   },
+   "checks": {
+    "direct": {
+     "en": "the server behind does not serve a direct call",
+     "fr": "le serveur derrière ne sert pas un appel direct"
+    },
+    "silent": {
+     "en": "the direct address does not answer at all",
+     "fr": "l'adresse directe ne répond pas du tout"
+    }
+   }
+  },
+  "front.host": {
+   "severity": "medium",
+   "family": "hardening",
+   "read": [
+    "WSTG-v42-INPV-17",
+    "RFC-7239",
+    "MDN-XFH",
+    "SPRING-FORWARDED",
+    "TOMCAT-REMOTEIP",
+    "CWE-348"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.26",
+     "8.9"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "owasp-top10": [
+     "A02:2025"
+    ],
+    "owasp-api": [
+     "API8:2023"
+    ],
+    "owasp-wstg": [
+     "WSTG-v42-INPV-17"
+    ],
+    "cwe": [
+     "CWE-348"
+    ]
+   },
+   "title": {
+    "en": "Forwarded host trusted from anyone",
+    "fr": "Hôte transmis accepté de n'importe qui"
+   },
+   "goal": {
+    "en": "The application does not build its links from a host name a caller wrote in a forwarded header.",
+    "fr": "L'application ne construit pas ses liens à partir d'un nom d'hôte qu'un appelant a écrit dans un en-tête transmis."
+   },
+   "how": {
+    "en": "One request is sent with an X-Forwarded-Host nobody declared. The name must come back neither in a redirection nor in the body of the answer.",
+    "fr": "Une requête est envoyée avec un X-Forwarded-Host que personne n'a déclaré. Le nom ne doit revenir ni dans une redirection ni dans le corps de la réponse."
+   },
+   "attack": {
+    "en": "A forwarded header is meant to be written by the front. Any node on the way can write it, the caller too. An application that believes it writes links to a host the caller chose: a password reset link sent to a victim, or a page kept in a cache and served to everyone.",
+    "fr": "Un en-tête transmis est censé être écrit par le front. Tout nœud sur le chemin peut l'écrire, l'appelant aussi. Une application qui le croit écrit des liens vers un hôte choisi par l'appelant : un lien de réinitialisation envoyé à une victime, ou une page gardée dans un cache et servie à tous."
+   },
+   "control": {
+    "en": "The front overwrites the forwarded headers, and the application reads them only from the front.",
+    "fr": "Le front réécrit les en-têtes transmis, et l'application ne les lit que venant du front."
+   },
+   "fix": {
+    "en": "Have the front set the forwarded headers itself and drop the ones a caller sent. In the application, name the proxies that are trusted, and build absolute links from a host name set in configuration.",
+    "fr": "Faire poser les en-têtes transmis par le front lui-même et supprimer ceux qu'un appelant a envoyés. Dans l'application, nommer les proxys de confiance, et construire les liens absolus à partir d'un nom d'hôte fixé en configuration."
+   },
+   "limits": {
+    "en": "Read on one route, with no token. A reset mail or a page behind sign-in may use the header and is not seen here. The header Host itself is not changed.",
+    "fr": "Lu sur une seule route, sans jeton. Un courriel de réinitialisation ou une page derrière la connexion peut utiliser l'en-tête et n'est pas vu ici. L'en-tête Host lui-même n'est pas modifié."
+   },
+   "fixBy": {
+    "spring": {
+     "en": "Spring Boot: the forwarded headers are read only when the strategy says so (server.forward-headers-strategy up to 3.5, server.request.header.forwarded.strategy in 4.2). Its documentation warns that an empty list of internal proxies trusts every proxy and must not be used in production.",
+     "fr": "Spring Boot : les en-têtes transmis ne sont lus que si la stratégie le dit (server.forward-headers-strategy jusqu'à 3.5, server.request.header.forwarded.strategy en 4.2). Sa documentation avertit qu'une liste de proxys internes vide fait confiance à tous les proxys et ne doit pas servir en production."
+    },
+    "tomcat": {
+     "en": "Tomcat: the Remote IP Valve trusts every private network by default (internalProxies). Set internalProxies and trustedProxies to the addresses of the front, and leave hostHeader unset unless the front overwrites that header.",
+     "fr": "Tomcat : la Remote IP Valve fait confiance par défaut à tous les réseaux privés (internalProxies). Régler internalProxies et trustedProxies sur les adresses du front, et laisser hostHeader non défini sauf si le front réécrit cet en-tête."
+    }
+   },
+   "checks": {
+    "redirect": {
+     "en": "the forged host is not used in a redirection",
+     "fr": "l'hôte forgé n'est pas utilisé dans une redirection"
+    },
+    "page": {
+     "en": "the forged host is not written in the answer",
+     "fr": "l'hôte forgé n'est pas écrit dans la réponse"
+    },
+    "reachable": {
+     "en": "the address answers",
+     "fr": "l'adresse répond"
+    }
+   }
+  }
+ },
+ "checks": [
+  {
+   "id": "front.direct",
+   "group": "front.direct",
+   "needs": [
+    "behind"
+   ],
+   "kind": "http",
+   "request": {
+    "method": "GET",
+    "at": "behind",
+    "note": "a direct call to the server behind the front"
+   },
+   "rules": [
+    {
+     "key": "direct",
+     "statusNot": "2xx",
+     "grants": "skip_the_front",
+     "held": "the server behind does not serve a direct call (status {status})",
+     "failed": "the server behind serves a direct call (status {status})"
+    },
+    {
+     "limit": "silent",
+     "statusIs": "0",
+     "held": "no answer on the direct address",
+     "failed": "the server answers on its direct address (status {status}): the network lets the call through"
+    }
+   ]
+  },
+  {
+   "id": "front.host",
+   "group": "front.host",
+   "needs": [
+    "base"
+   ],
+   "kind": "http",
+   "unreachable": "reachable",
+   "request": {
+    "method": "GET",
+    "at": "base",
+    "note": "a request with a forwarded host nobody declared",
+    "headers": {
+     "x-forwarded-host": "octroi-check.invalid"
+    }
+   },
+   "rules": [
+    {
+     "key": "redirect",
+     "header": "location",
+     "lacks": "octroi-check.invalid",
+     "held": "the forged host is not in a redirection",
+     "failed": "the answer redirects to the forged host ({header}: {value})"
+    },
+    {
+     "key": "page",
+     "bodyLacks": "octroi-check.invalid",
+     "grants": "choose_the_links",
+     "held": "the forged host is not in the answer",
+     "failed": "the answer holds the forged host"
+    }
+   ]
+  }
+ ],
+ "capabilities": {
+  "skip_the_front": {
+   "en": "Call the server without the checks, the quotas and the filters of the front.",
+   "fr": "Appeler le serveur sans les contrôles, les quotas et les filtres du front."
+  },
+  "choose_the_links": {
+   "en": "Make the application write links to a host the attacker chose.",
+   "fr": "Faire écrire par l'application des liens vers un hôte choisi par l'attaquant."
+  }
+ }
 }

@@ -1,13 +1,14 @@
 {
  "pack": "database",
- "about": "Declared, not written yet: the technologies of this layer describe a target, no check plays on it.",
+ "about": "What gives the content of a database without asking the application: a dump or a file left on the server, an administration console, a data store that answers anyone. Read-only, described as data. No query is sent to a database.",
  "layer": {
   "id": "database",
   "order": 6,
   "title": {
    "en": "Databases",
    "fr": "Bases de données"
-  }
+  },
+  "play": 8
  },
  "technologies": [
   {
@@ -41,6 +42,597 @@
     "en": "SQL injection written for Db2, rights of the application account, default accounts, version and fixes.",
     "fr": "Injection SQL écrite pour Db2, droits du compte applicatif, comptes par défaut, version et correctifs."
    }
+  },
+  {
+   "id": "sqlite",
+   "label": "SQLite",
+   "adds": {
+    "en": "A read of the usual names of its file at the root of the server.",
+    "fr": "Une lecture des noms usuels de son fichier à la racine du serveur."
+   }
+  },
+  {
+   "id": "h2",
+   "label": "H2",
+   "adds": {
+    "en": "A read of the address of its console.",
+    "fr": "Une lecture de l'adresse de sa console."
+   }
+  },
+  {
+   "id": "elasticsearch",
+   "label": "Elasticsearch",
+   "adds": {
+    "en": "A read of its information page with no credential.",
+    "fr": "Une lecture de sa page d'information sans identifiant."
+   }
+  },
+  {
+   "id": "opensearch",
+   "label": "OpenSearch",
+   "adds": {
+    "en": "A read of its information page with no credential.",
+    "fr": "Une lecture de sa page d'information sans identifiant."
+   }
+  },
+  {
+   "id": "couchdb",
+   "label": "CouchDB",
+   "adds": {
+    "en": "A read of the list of its databases with no credential.",
+    "fr": "Une lecture de la liste de ses bases sans identifiant."
+   }
+  }
+ ],
+ "services": [
+  {
+   "id": "datastore",
+   "label": {
+    "en": "Data store over HTTP",
+    "fr": "Magasin de données en HTTP"
+   },
+   "hint": {
+    "en": "The address of a store that is driven over HTTP, such as a search engine or a document database.",
+    "fr": "L'adresse d'un magasin qui se pilote en HTTP, comme un moteur de recherche ou une base documentaire."
+   }
+  }
+ ],
+ "references": {
+  "WSTG-v42-CONF-04": {
+   "title": "OWASP WSTG 4.2: Review Old Backup and Unreferenced Files for Sensitive Information",
+   "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/04-Review_Old_Backup_and_Unreferenced_Files_for_Sensitive_Information"
+  },
+  "WSTG-v42-CONF-05": {
+   "title": "OWASP WSTG 4.2: Enumerate Infrastructure and Application Admin Interfaces",
+   "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/05-Enumerate_Infrastructure_and_Application_Admin_Interfaces"
+  },
+  "SQLITE-FORMAT": {
+   "title": "SQLite: database file format",
+   "url": "https://www.sqlite.org/fileformat.html"
+  },
+  "SQLITE-CLI": {
+   "title": "SQLite: command line shell, the .dump command",
+   "url": "https://www.sqlite.org/cli.html"
+  },
+  "DJANGO-INSTALL": {
+   "title": "Django documentation: how to install Django, the default database file",
+   "url": "https://docs.djangoproject.com/en/6.1/topics/install/"
+  },
+  "SPRING-H2": {
+   "title": "Spring Boot reference: using H2's web console",
+   "url": "https://docs.spring.io/spring-boot/reference/data/sql.html"
+  },
+  "H2-TUTORIAL": {
+   "title": "H2 database: tutorial, settings of the console",
+   "url": "https://www.h2database.com/html/tutorial.html"
+  },
+  "ADMINER": {
+   "title": "Adminer: database management in a single PHP file",
+   "url": "https://www.adminer.org/en/"
+  },
+  "ELASTIC-INFO": {
+   "title": "Elasticsearch API: get cluster info",
+   "url": "https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-info"
+  },
+  "ELASTIC-SECURITY": {
+   "title": "Elasticsearch reference: security settings",
+   "url": "https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/security-settings"
+  },
+  "OPENSEARCH-SECURITY": {
+   "title": "OpenSearch documentation: disabling and enabling the security plugin",
+   "url": "https://docs.opensearch.org/latest/security/configuration/disable-enable-security/"
+  },
+  "OPENSEARCH-DEMO": {
+   "title": "OpenSearch documentation: the demo configuration of the security plugin",
+   "url": "https://docs.opensearch.org/latest/security/configuration/demo-configuration/"
+  },
+  "COUCHDB-HTTP": {
+   "title": "Apache CouchDB configuration: HTTP server options",
+   "url": "https://docs.couchdb.org/en/stable/config/http.html"
+  },
+  "COUCHDB-AUTH": {
+   "title": "Apache CouchDB configuration: authentication",
+   "url": "https://docs.couchdb.org/en/stable/config/auth.html"
+  },
+  "CWE-530": {
+   "title": "CWE-530: Exposure of Backup File to an Unauthorized Control Sphere",
+   "url": "https://cwe.mitre.org/data/definitions/530.html"
+  },
+  "CWE-552": {
+   "title": "CWE-552: Files or Directories Accessible to External Parties",
+   "url": "https://cwe.mitre.org/data/definitions/552.html"
+  },
+  "CWE-219": {
+   "title": "CWE-219: Storage of File with Sensitive Data Under Web Root",
+   "url": "https://cwe.mitre.org/data/definitions/219.html"
+  },
+  "CWE-306": {
+   "title": "CWE-306: Missing Authentication for Critical Functionality",
+   "url": "https://cwe.mitre.org/data/definitions/306.html"
+  },
+  "CWE-1188": {
+   "title": "CWE-1188: Initialization of a Resource with an Insecure Default",
+   "url": "https://cwe.mitre.org/data/definitions/1188.html"
+  }
+ },
+ "groups": {
+  "db.files": {
+   "severity": "high",
+   "family": "exposure",
+   "read": [
+    "WSTG-v42-CONF-04",
+    "SQLITE-FORMAT",
+    "SQLITE-CLI",
+    "DJANGO-INSTALL",
+    "CWE-530",
+    "CWE-552",
+    "CWE-219"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.13",
+     "8.12",
+     "8.9"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "attack": [
+     "T1213"
+    ],
+    "owasp-top10": [
+     "A02:2025"
+    ],
+    "owasp-wstg": [
+     "WSTG-v42-CONF-04"
+    ],
+    "cwe": [
+     "CWE-530",
+     "CWE-552",
+     "CWE-219"
+    ]
+   },
+   "title": {
+    "en": "Database dump or file served",
+    "fr": "Dump ou fichier de base de données servi"
+   },
+   "goal": {
+    "en": "The server gives neither a dump of the database nor the file of an embedded database.",
+    "fr": "Le serveur ne donne ni un dump de la base ni le fichier d'une base embarquée."
+   },
+   "how": {
+    "en": "A few usual names are read at the root of the server. A dump counts when its body holds a table definition. A database file counts when it starts with the header of its format.",
+    "fr": "Quelques noms usuels sont lus à la racine du serveur. Un dump compte quand son corps contient une définition de table. Un fichier de base compte quand il commence par l'en-tête de son format."
+   },
+   "attack": {
+    "en": "A dump made for a migration, or the file of an embedded database kept beside the code, ends up under the web root. Whoever asks for it gets every row at once: accounts, password hashes, personal data. No rule of the application applies.",
+    "fr": "Un dump fait pour une migration, ou le fichier d'une base embarquée rangé à côté du code, se retrouve sous la racine web. Qui le demande obtient toutes les lignes d'un coup : comptes, empreintes de mots de passe, données personnelles. Aucune règle de l'application ne s'applique."
+   },
+   "control": {
+    "en": "Dumps and database files live outside the web root, and backups go to a store with its own access rules.",
+    "fr": "Les dumps et les fichiers de base vivent hors de la racine web, et les sauvegardes vont dans un stockage qui a ses propres règles d'accès."
+   },
+   "fix": {
+    "en": "Move the file out of the web root and refuse its extension at the server. Treat its content as known: change the passwords it held, and assess what was exposed, for how long.",
+    "fr": "Sortir le fichier de la racine web et refuser son extension au niveau du serveur. Considérer son contenu comme connu : changer les mots de passe qu'il contenait, et évaluer ce qui a été exposé, pendant combien de temps."
+   },
+   "limits": {
+    "en": "Only these names are read, at the root. A file under another name or in a folder is not found. A database file is recognized for SQLite only.",
+    "fr": "Seuls ces noms sont lus, à la racine. Un fichier sous un autre nom ou dans un dossier n'est pas trouvé. Un fichier de base n'est reconnu que pour SQLite."
+   },
+   "fixBy": {
+    "sqlite": {
+     "en": "SQLite: the database is one file. Keep it outside the folder the server publishes. Django names it db.sqlite3 in the project folder by default: that folder must not be the web root.",
+     "fr": "SQLite : la base est un seul fichier. Le garder hors du dossier que le serveur publie. Django le nomme db.sqlite3 dans le dossier du projet par défaut : ce dossier ne doit pas être la racine web."
+    }
+   },
+   "checks": {
+    "dump": {
+     "en": "no database dump is served",
+     "fr": "aucun dump de base n'est servi"
+    },
+    "file": {
+     "en": "no database file is served",
+     "fr": "aucun fichier de base n'est servi"
+    },
+    "reachable": {
+     "en": "the address answers",
+     "fr": "l'adresse répond"
+    }
+   }
+  },
+  "db.console": {
+   "severity": "high",
+   "family": "exposure",
+   "read": [
+    "WSTG-v42-CONF-05",
+    "SPRING-H2",
+    "H2-TUTORIAL",
+    "ADMINER"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.9",
+     "8.2",
+     "8.20"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "attack": [
+     "T1190"
+    ],
+    "owasp-top10": [
+     "A02:2025"
+    ],
+    "owasp-wstg": [
+     "WSTG-v42-CONF-05"
+    ]
+   },
+   "title": {
+    "en": "Database console reachable",
+    "fr": "Console de base de données joignable"
+   },
+   "goal": {
+    "en": "No administration console of a database answers at the address of the application.",
+    "fr": "Aucune console d'administration de base de données ne répond à l'adresse de l'application."
+   },
+   "how": {
+    "en": "The usual address of a console is read at the root of the server. An answer counts only when its page names the console.",
+    "fr": "L'adresse usuelle d'une console est lue à la racine du serveur. Une réponse ne compte que si sa page nomme la console."
+   },
+   "attack": {
+    "en": "A console runs any query with the rights of the account it signs in with. Left on after development, it offers a sign-in form to everyone, and its own flaws on top. The H2 console has no protection against forged requests and is made for development only.",
+    "fr": "Une console exécute n'importe quelle requête avec les droits du compte qui s'y connecte. Laissée active après le développement, elle offre un formulaire de connexion à tous, et ses propres failles en plus. La console H2 n'a pas de protection contre les requêtes forgées et n'est faite que pour le développement."
+   },
+   "control": {
+    "en": "Consoles are off in production. Where one is needed, it is reached from the administration network only.",
+    "fr": "Les consoles sont désactivées en production. Là où il en faut une, elle n'est joignable que depuis le réseau d'administration."
+   },
+   "fix": {
+    "en": "Turn the console off in every environment that is not a developer machine. If it must stay, restrict it by address and put authentication in front of it.",
+    "fr": "Désactiver la console dans tout environnement qui n'est pas un poste de développeur. Si elle doit rester, la restreindre par adresse et placer une authentification devant elle."
+   },
+   "limits": {
+    "en": "Only the usual addresses are read. A console moved to another path, or a file under another name, is not found. The H2 page is recognized by its title in English.",
+    "fr": "Seules les adresses usuelles sont lues. Une console déplacée sur un autre chemin, ou un fichier sous un autre nom, n'est pas trouvée. La page H2 est reconnue à son titre en anglais."
+   },
+   "fixBy": {
+    "spring": {
+     "en": "Spring Boot: spring.h2.console.enabled stays false, its default. Its documentation says the console is only intended for use during development. Leave spring.h2.console.settings.web-allow-others to false.",
+     "fr": "Spring Boot : spring.h2.console.enabled reste à false, sa valeur par défaut. Sa documentation dit que la console n'est prévue que pour le développement. Laisser spring.h2.console.settings.web-allow-others à false."
+    },
+    "h2": {
+     "en": "H2: by default other computers may not connect to the console. Do not set webAllowOthers.",
+     "fr": "H2 : par défaut les autres machines ne peuvent pas se connecter à la console. Ne pas activer webAllowOthers."
+    }
+   },
+   "checks": {
+    "console": {
+     "en": "no database console answers",
+     "fr": "aucune console de base de données ne répond"
+    },
+    "reachable": {
+     "en": "the address answers",
+     "fr": "l'adresse répond"
+    }
+   }
+  },
+  "db.store": {
+   "severity": "high",
+   "family": "exposure",
+   "read": [
+    "ELASTIC-INFO",
+    "ELASTIC-SECURITY",
+    "OPENSEARCH-SECURITY",
+    "OPENSEARCH-DEMO",
+    "COUCHDB-HTTP",
+    "COUCHDB-AUTH",
+    "CWE-306"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.5",
+     "8.20",
+     "8.3"
+    ],
+    "dora": [
+     "art9.4"
+    ],
+    "attack": [
+     "T1213",
+     "T1190"
+    ],
+    "owasp-top10": [
+     "A07:2025"
+    ],
+    "cwe": [
+     "CWE-306",
+     "CWE-1188"
+    ]
+   },
+   "title": {
+    "en": "Data store open without a credential",
+    "fr": "Magasin de données ouvert sans identifiant"
+   },
+   "goal": {
+    "en": "A data store that speaks HTTP refuses a read with no credential.",
+    "fr": "Un magasin de données qui parle HTTP refuse une lecture sans identifiant."
+   },
+   "how": {
+    "en": "One read is sent to the declared store with no credential: its information page or the list of its databases, by product. An answer counts only when its body has the shape of that answer.",
+    "fr": "Une lecture est envoyée au magasin déclaré, sans identifiant : sa page d'information ou la liste de ses bases, selon le produit. Une réponse ne compte que si son corps a la forme de cette réponse."
+   },
+   "attack": {
+    "en": "These stores are driven over HTTP. One that answers without a credential gives its indexes and its documents to whoever reaches its port, and accepts writes and deletions the same way.",
+    "fr": "Ces magasins se pilotent en HTTP. Celui qui répond sans identifiant donne ses index et ses documents à qui atteint son port, et accepte de la même façon les écritures et les suppressions."
+   },
+   "control": {
+    "en": "The store asks for a credential on every call and is reachable from the application only.",
+    "fr": "Le magasin demande un identifiant à chaque appel et n'est joignable que depuis l'application."
+   },
+   "fix": {
+    "en": "Turn the security of the store on, give the application an account with the rights it needs and no more, and keep the store on a private network.",
+    "fr": "Activer la sécurité du magasin, donner à l'application un compte avec les droits nécessaires et pas plus, et garder le magasin sur un réseau privé."
+   },
+   "limits": {
+    "en": "Only a read is sent. That a store asks for a credential says nothing of the rights of each account. On CouchDB the list of databases is read: a database open to everyone under a known name is not seen.",
+    "fr": "Seule une lecture est envoyée. Qu'un magasin demande un identifiant ne dit rien des droits de chaque compte. Sur CouchDB c'est la liste des bases qui est lue : une base ouverte à tous sous un nom connu n'est pas vue."
+   },
+   "fixBy": {
+    "elasticsearch": {
+     "en": "Elasticsearch: security is on by default since version 8.0 (xpack.security.enabled is true). An older cluster, or one where it was turned off, answers anyone: turn it on.",
+     "fr": "Elasticsearch : la sécurité est active par défaut depuis la version 8.0 (xpack.security.enabled vaut true). Un cluster plus ancien, ou sur lequel elle a été coupée, répond à tous : l'activer."
+    },
+    "opensearch": {
+     "en": "OpenSearch: do not set plugins.security.disabled to true. Its demo configuration is not secure and must not be used in production: write your own certificates and accounts.",
+     "fr": "OpenSearch : ne pas mettre plugins.security.disabled à true. Sa configuration de démonstration n'est pas sûre et ne doit pas servir en production : écrire ses propres certificats et comptes."
+    },
+    "couchdb": {
+     "en": "CouchDB: since 3.0 an administrator is required at startup and the list of databases is for administrators (admin_only_all_dbs). Set require_valid_user in the chttpd section so that every call needs an account.",
+     "fr": "CouchDB : depuis la version 3.0 un administrateur est exigé au démarrage et la liste des bases est réservée aux administrateurs (admin_only_all_dbs). Activer require_valid_user dans la section chttpd pour que chaque appel exige un compte."
+    }
+   },
+   "checks": {
+    "anonymous": {
+     "en": "the data store refuses a read with no credential",
+     "fr": "le magasin de données refuse une lecture sans identifiant"
+    },
+    "reachable": {
+     "en": "the address answers",
+     "fr": "l'adresse répond"
+    }
+   }
+  }
+ },
+ "checks": [
+  {
+   "id": "database.files.dump",
+   "group": "db.files",
+   "needs": [
+    "root"
+   ],
+   "kind": "http",
+   "unreachable": "reachable",
+   "request": {
+    "method": "GET",
+    "at": "root",
+    "note": "a dump of a database",
+    "paths": [
+     {
+      "path": "/dump.sql",
+      "has": "CREATE TABLE"
+     },
+     {
+      "path": "/backup.sql",
+      "has": "CREATE TABLE"
+     },
+     {
+      "path": "/database.sql",
+      "has": "CREATE TABLE"
+     },
+     {
+      "path": "/db.sql",
+      "has": "CREATE TABLE"
+     }
+    ]
+   },
+   "rules": [
+    {
+     "key": "dump",
+     "noAnswer": "2xx",
+     "grants": "read_database",
+     "held": "no database dump is served",
+     "failed": "database dumps that are served: {paths}"
+    }
+   ]
+  },
+  {
+   "id": "database.files.sqlite",
+   "group": "db.files",
+   "needs": [
+    "root"
+   ],
+   "kind": "http",
+   "unreachable": "reachable",
+   "request": {
+    "method": "GET",
+    "at": "root",
+    "note": "the file of an embedded database",
+    "paths": [
+     {
+      "path": "/db.sqlite3",
+      "has": "SQLite format 3"
+     },
+     {
+      "path": "/database.sqlite3",
+      "has": "SQLite format 3"
+     },
+     {
+      "path": "/database.sqlite",
+      "has": "SQLite format 3"
+     }
+    ]
+   },
+   "rules": [
+    {
+     "key": "file",
+     "noAnswer": "2xx",
+     "grants": "read_database",
+     "held": "no database file is served",
+     "failed": "database files that are served: {paths}"
+    }
+   ]
+  },
+  {
+   "id": "database.console",
+   "group": "db.console",
+   "needs": [
+    "root"
+   ],
+   "kind": "http",
+   "unreachable": "reachable",
+   "request": {
+    "method": "GET",
+    "at": "root",
+    "note": "a database console",
+    "paths": [
+     {
+      "path": "/adminer.php",
+      "has": "Adminer"
+     }
+    ],
+    "pathsBy": {
+     "h2": [
+      {
+       "path": "/h2-console",
+       "has": "H2 Console"
+      }
+     ],
+     "spring": [
+      {
+       "path": "/h2-console",
+       "has": "H2 Console"
+      }
+     ]
+    }
+   },
+   "rules": [
+    {
+     "key": "console",
+     "noAnswer": "2xx",
+     "grants": "reach_database_console",
+     "held": "no database console answers",
+     "failed": "database consoles that answer: {paths}"
+    }
+   ]
+  },
+  {
+   "id": "database.store",
+   "group": "db.store",
+   "needs": [
+    "datastore"
+   ],
+   "selectedBy": [
+    "elasticsearch",
+    "opensearch",
+    "couchdb"
+   ],
+   "kind": "http",
+   "unreachable": "reachable",
+   "request": {
+    "method": "GET",
+    "at": "datastore",
+    "note": "a read of the data store, with no credential",
+    "pathsBy": {
+     "elasticsearch": [
+      {
+       "path": "/",
+       "has": "cluster_name"
+      }
+     ],
+     "opensearch": [
+      {
+       "path": "/",
+       "has": "cluster_name"
+      }
+     ],
+     "couchdb": [
+      {
+       "path": "/_all_dbs",
+       "has": "[",
+       "not": "error"
+      }
+     ]
+    }
+   },
+   "rules": [
+    {
+     "key": "anonymous",
+     "noAnswer": "2xx",
+     "grants": "read_database",
+     "held": "the data store gives nothing without a credential",
+     "failed": "the data store answers without a credential: {paths}"
+    }
+   ]
+  }
+ ],
+ "capabilities": {
+  "read_database": {
+   "en": "Read the content of the database, outside the rules of the application.",
+   "fr": "Lire le contenu de la base, hors des règles de l'application."
+  },
+  "reach_database_console": {
+   "en": "Reach a console that runs any query on the database.",
+   "fr": "Atteindre une console qui exécute n'importe quelle requête sur la base."
+  }
+ },
+ "chains": [
+  {
+   "id": "settings-then-console",
+   "title": {
+    "en": "Read the settings of the application, then sign in to the database console with them",
+    "fr": "Lire les réglages de l'application, puis se connecter à la console de la base avec eux"
+   },
+   "techs": [
+    "h2",
+    "spring",
+    "sqlite",
+    "oracle",
+    "postgresql",
+    "sqlserver",
+    "db2"
+   ],
+   "links": [
+    {
+     "cap": "read_settings",
+     "by": "host.files"
+    },
+    {
+     "cap": "reach_database_console",
+     "by": "db.console"
+    }
+   ]
   }
  ]
 }

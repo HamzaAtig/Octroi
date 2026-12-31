@@ -34,12 +34,13 @@ A check is of one of two kinds:
 
 - `code`: a function of the engine carries the same id (`@check("identity.jwt.none")`);
 - `http`: read-only requests and rules about the answers, with no code (`engine/httpcheck.py`).
-  Only GET, HEAD, OPTIONS and TRACE are allowed, and no request carries a credential. A path may name
+  Only GET, HEAD, OPTIONS and TRACE are allowed, and no request carries a credential. A rule reads a
+  header, a status or a word in the body. A path may name
   a word its answer must hold to count (`has`) and one it must not (`not`), so that a page that
   answers to everything is not taken for a file.
 
-A pack may also name services (`services`): parts of a target with their own address, such as a
-vector store or a model server. A person declares the address on the target. A check that needs it is
+A pack may also name services (`services`): parts of a target with their own address, such as the
+server behind a gateway, a data store, a vector store or a model server. A person declares the address on the target. A check that needs it is
 left aside when it is not declared, and nothing is read outside the declared addresses.
 
 To add a read-only check, write it in a pack with its group, its texts in both languages, its sources
@@ -55,8 +56,11 @@ the file says how each framework was read. The words of the schema follow ISO/IE
 (layers, technologies), threat (attack), vulnerability (a failed check), control, treatment (fix),
 consequence (capability), risk scenario (chain).
 
-Written today: 28 checks in 25 groups, on the layers survey, hosting, server, identity, application,
-AI stack and model. On the AI stack and the model the checks read one thing: whether a vector store or
+Written today: 34 checks in 30 groups, on the nine layers of the catalogue: survey, hosting, server,
+front, identity, application, database, AI stack and model. On the front the checks read whether the
+server answers around it and whether a forwarded host is trusted from anyone. On the database they
+read what gives its content without the application: a dump, a file, a console, a store that answers
+anyone. No query is sent to a database. On the AI stack and the model the checks read one thing: whether a vector store or
 a model server answers without a key. No prompt is sent to a model.
 
 ## Who decides what is played
@@ -97,7 +101,11 @@ python3 test_server.py     the console server
 cd web && npm test         the pages
 ```
 
-Proved on the practice target: each of 26 weaknesses fails its own checks and nothing else.
+Proved on the practice target: each of 32 weaknesses fails its own checks and nothing else. Its
+database is a real one, embedded: SQLite, from the standard library. The dump and the file it serves
+when a weakness is open are made by SQLite itself.
 Not proved: the model steering with a real model, and any product the checks were never played on.
-The checks on Qdrant, Weaviate, Chroma, Ollama, vLLM and llama.cpp follow the documentation of each
-product, read on 2026-12-31. None was played on a running instance of the product.
+The checks on Qdrant, Weaviate, Chroma, Ollama, vLLM, llama.cpp, Elasticsearch, OpenSearch, CouchDB,
+the H2 console and Adminer follow the documentation of each product, read on 2026-12-31. None was
+played on a running instance of the product. phpMyAdmin has no check: its documentation names no
+default address.

@@ -13,26 +13,26 @@
     "5.17": {
      "title": "Authentication information"
     },
-    "8.2": {
-     "title": "Privileged access rights"
-    },
-    "8.3": {
-     "title": "Information access restriction"
-    },
-    "8.5": {
-     "title": "Secure authentication"
-    },
-    "8.8": {
-     "title": "Management of technical vulnerabilities"
-    },
-    "8.9": {
-     "title": "Configuration management"
-    },
     "8.12": {
      "title": "Data leakage prevention"
     },
+    "8.13": {
+     "title": "Information backup"
+    },
+    "8.16": {
+     "title": "Monitoring activities"
+    },
+    "8.2": {
+     "title": "Privileged access rights"
+    },
     "8.20": {
      "title": "Networks security"
+    },
+    "8.21": {
+     "title": "Security of network services"
+    },
+    "8.22": {
+     "title": "Segregation of networks"
     },
     "8.24": {
      "title": "Use of cryptography"
@@ -43,11 +43,20 @@
     "8.29": {
      "title": "Security testing in development and acceptance"
     },
+    "8.3": {
+     "title": "Information access restriction"
+    },
     "8.4": {
      "title": "Access to source code"
     },
-    "8.16": {
-     "title": "Monitoring activities"
+    "8.5": {
+     "title": "Secure authentication"
+    },
+    "8.8": {
+     "title": "Management of technical vulnerabilities"
+    },
+    "8.9": {
+     "title": "Configuration management"
     }
    }
   },
@@ -213,42 +222,6 @@
    "url": "https://cwe.mitre.org/",
    "checked": "2026-12-31. Each title was read on its page of cwe.mitre.org (CWE 5.1, pages dated 2026-12-16). Some entries are classes that MITRE discourages for naming one vulnerability (200, 285, 345, 693): here they name the family a control answers to.",
    "entries": {
-    "CWE-200": {
-     "title": "Exposure of Sensitive Information to an Unauthorized Actor",
-     "url": "https://cwe.mitre.org/data/definitions/200.html"
-    },
-    "CWE-209": {
-     "title": "Generation of Error Message Containing Sensitive Information",
-     "url": "https://cwe.mitre.org/data/definitions/209.html"
-    },
-    "CWE-693": {
-     "title": "Protection Mechanism Failure",
-     "url": "https://cwe.mitre.org/data/definitions/693.html"
-    },
-    "CWE-306": {
-     "title": "Missing Authentication for Critical Functionality",
-     "url": "https://cwe.mitre.org/data/definitions/306.html"
-    },
-    "CWE-347": {
-     "title": "Improper Verification of Cryptographic Signature",
-     "url": "https://cwe.mitre.org/data/definitions/347.html"
-    },
-    "CWE-345": {
-     "title": "Insufficient Verification of Data Authenticity",
-     "url": "https://cwe.mitre.org/data/definitions/345.html"
-    },
-    "CWE-1391": {
-     "title": "Use of Weak Credentials",
-     "url": "https://cwe.mitre.org/data/definitions/1391.html"
-    },
-    "CWE-326": {
-     "title": "Inadequate Encryption Strength",
-     "url": "https://cwe.mitre.org/data/definitions/326.html"
-    },
-    "CWE-601": {
-     "title": "URL Redirection to Untrusted Site",
-     "url": "https://cwe.mitre.org/data/definitions/601.html"
-    },
     "CWE-1004": {
      "title": "Sensitive Cookie Without 'HttpOnly' Flag",
      "url": "https://cwe.mitre.org/data/definitions/1004.html"
@@ -257,29 +230,89 @@
      "title": "Improper Restriction of Rendered UI Layers or Frames",
      "url": "https://cwe.mitre.org/data/definitions/1021.html"
     },
+    "CWE-1188": {
+     "title": "Initialization of a Resource with an Insecure Default",
+     "url": "https://cwe.mitre.org/data/definitions/1188.html"
+    },
+    "CWE-1391": {
+     "title": "Use of Weak Credentials",
+     "url": "https://cwe.mitre.org/data/definitions/1391.html"
+    },
+    "CWE-200": {
+     "title": "Exposure of Sensitive Information to an Unauthorized Actor",
+     "url": "https://cwe.mitre.org/data/definitions/200.html"
+    },
+    "CWE-209": {
+     "title": "Generation of Error Message Containing Sensitive Information",
+     "url": "https://cwe.mitre.org/data/definitions/209.html"
+    },
+    "CWE-219": {
+     "title": "Storage of File with Sensitive Data Under Web Root",
+     "url": "https://cwe.mitre.org/data/definitions/219.html"
+    },
     "CWE-285": {
      "title": "Improper Authorization",
      "url": "https://cwe.mitre.org/data/definitions/285.html"
     },
-    "CWE-527": {
-     "title": "Exposure of Version-Control Repository to an Unauthorized Control Sphere",
-     "url": "https://cwe.mitre.org/data/definitions/527.html"
+    "CWE-288": {
+     "title": "Authentication Bypass Using an Alternate Path or Channel",
+     "url": "https://cwe.mitre.org/data/definitions/288.html"
     },
-    "CWE-538": {
-     "title": "Insertion of Sensitive Information into Externally-Accessible File or Directory",
-     "url": "https://cwe.mitre.org/data/definitions/538.html"
+    "CWE-306": {
+     "title": "Missing Authentication for Critical Functionality",
+     "url": "https://cwe.mitre.org/data/definitions/306.html"
     },
-    "CWE-942": {
-     "title": "Permissive Cross-domain Security Policy with Untrusted Domains",
-     "url": "https://cwe.mitre.org/data/definitions/942.html"
+    "CWE-326": {
+     "title": "Inadequate Encryption Strength",
+     "url": "https://cwe.mitre.org/data/definitions/326.html"
+    },
+    "CWE-345": {
+     "title": "Insufficient Verification of Data Authenticity",
+     "url": "https://cwe.mitre.org/data/definitions/345.html"
+    },
+    "CWE-347": {
+     "title": "Improper Verification of Cryptographic Signature",
+     "url": "https://cwe.mitre.org/data/definitions/347.html"
+    },
+    "CWE-348": {
+     "title": "Use of Less Trusted Source",
+     "url": "https://cwe.mitre.org/data/definitions/348.html"
+    },
+    "CWE-424": {
+     "title": "Improper Protection of Alternate Path",
+     "url": "https://cwe.mitre.org/data/definitions/424.html"
     },
     "CWE-497": {
      "title": "Exposure of Sensitive System Information to an Unauthorized Control Sphere",
      "url": "https://cwe.mitre.org/data/definitions/497.html"
     },
-    "CWE-1188": {
-     "title": "Initialization of a Resource with an Insecure Default",
-     "url": "https://cwe.mitre.org/data/definitions/1188.html"
+    "CWE-527": {
+     "title": "Exposure of Version-Control Repository to an Unauthorized Control Sphere",
+     "url": "https://cwe.mitre.org/data/definitions/527.html"
+    },
+    "CWE-530": {
+     "title": "Exposure of Backup File to an Unauthorized Control Sphere",
+     "url": "https://cwe.mitre.org/data/definitions/530.html"
+    },
+    "CWE-538": {
+     "title": "Insertion of Sensitive Information into Externally-Accessible File or Directory",
+     "url": "https://cwe.mitre.org/data/definitions/538.html"
+    },
+    "CWE-552": {
+     "title": "Files or Directories Accessible to External Parties",
+     "url": "https://cwe.mitre.org/data/definitions/552.html"
+    },
+    "CWE-601": {
+     "title": "URL Redirection to Untrusted Site",
+     "url": "https://cwe.mitre.org/data/definitions/601.html"
+    },
+    "CWE-693": {
+     "title": "Protection Mechanism Failure",
+     "url": "https://cwe.mitre.org/data/definitions/693.html"
+    },
+    "CWE-942": {
+     "title": "Permissive Cross-domain Security Policy with Untrusted Domains",
+     "url": "https://cwe.mitre.org/data/definitions/942.html"
     }
    }
   },
@@ -287,32 +320,32 @@
    "title": "OWASP Web Security Testing Guide",
    "short": "WSTG",
    "url": "https://wstg.owasp.org/",
-   "checked": "2026-12-31. Each title was read on its page of wstg.owasp.org. The guide renumbers its tests between versions and asks for versioned identifiers, so an entry names its version: v4.2, the stable one, or latest where v4.2 has no such test. An entry of latest can move: read it again before citing it elsewhere.",
+   "checked": "2026-12-31. Each title was read on its page of wstg.owasp.org. The guide renumbers its tests between versions and asks for versioned identifiers, so an entry names its version: v4.2, the stable one, or latest where v4.2 has no such test. An entry of latest can move: read it again before citing it elsewhere. No test of v4.2 covers a direct call to the server behind a gateway or a firewall: a group about it cites none.",
    "entries": {
-    "WSTG-v42-INFO-02": {
-     "title": "Fingerprint Web Server",
-     "label": "WSTG 4.2 INFO-02",
-     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/01-Information_Gathering/02-Fingerprint_Web_Server"
+    "WSTG-latest-ATHZ-05": {
+     "title": "OAuth Weaknesses",
+     "label": "WSTG latest ATHZ-05",
+     "url": "https://wstg.owasp.org/latest/09-Authorization/05-OAuth_Weaknesses"
     },
-    "WSTG-v42-CONF-02": {
-     "title": "Test Application Platform Configuration",
-     "label": "WSTG 4.2 CONF-02",
-     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/02-Test_Application_Platform_Configuration"
-    },
-    "WSTG-v42-CONF-06": {
-     "title": "Test HTTP Methods",
-     "label": "WSTG 4.2 CONF-06",
-     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/06-Test_HTTP_Methods"
+    "WSTG-latest-CONF-10": {
+     "title": "Content Security Policy",
+     "label": "WSTG latest CONF-10",
+     "url": "https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/10-Content_Security_Policy/"
     },
     "WSTG-v42-ATHZ-02": {
      "title": "Testing for Bypassing Authorization Schema",
      "label": "WSTG 4.2 ATHZ-02",
      "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/05-Authorization_Testing/02-Testing_for_Bypassing_Authorization_Schema"
     },
-    "WSTG-latest-ATHZ-05": {
-     "title": "OAuth Weaknesses",
-     "label": "WSTG latest ATHZ-05",
-     "url": "https://wstg.owasp.org/latest/09-Authorization/05-OAuth_Weaknesses"
+    "WSTG-v42-CLNT-07": {
+     "title": "Testing Cross Origin Resource Sharing",
+     "label": "WSTG 4.2 CLNT-07",
+     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/11-Client-side_Testing/07-Testing_Cross_Origin_Resource_Sharing"
+    },
+    "WSTG-v42-CONF-02": {
+     "title": "Test Application Platform Configuration",
+     "label": "WSTG 4.2 CONF-02",
+     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/02-Test_Application_Platform_Configuration"
     },
     "WSTG-v42-CONF-04": {
      "title": "Review Old Backup and Unreferenced Files for Sensitive Information",
@@ -324,15 +357,20 @@
      "label": "WSTG 4.2 CONF-05",
      "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/05-Enumerate_Infrastructure_and_Application_Admin_Interfaces"
     },
-    "WSTG-v42-CLNT-07": {
-     "title": "Testing Cross Origin Resource Sharing",
-     "label": "WSTG 4.2 CLNT-07",
-     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/11-Client-side_Testing/07-Testing_Cross_Origin_Resource_Sharing"
+    "WSTG-v42-CONF-06": {
+     "title": "Test HTTP Methods",
+     "label": "WSTG 4.2 CONF-06",
+     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/06-Test_HTTP_Methods"
     },
-    "WSTG-latest-CONF-10": {
-     "title": "Content Security Policy",
-     "label": "WSTG latest CONF-10",
-     "url": "https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/10-Content_Security_Policy/"
+    "WSTG-v42-INFO-02": {
+     "title": "Fingerprint Web Server",
+     "label": "WSTG 4.2 INFO-02",
+     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/01-Information_Gathering/02-Fingerprint_Web_Server"
+    },
+    "WSTG-v42-INPV-17": {
+     "title": "Testing for Host Header Injection",
+     "label": "WSTG 4.2 INPV-17",
+     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/07-Input_Validation_Testing/17-Testing_for_Host_Header_Injection/"
     }
    }
   },

@@ -47,6 +47,12 @@ EXPECTED = {
     "no-csp": {("app.csp", "policy")},
     "vectors-open": {("ai.vectors", "anonymous")},
     "model-open": {("model.open", "anonymous")},
+    "behind-open": {("front.direct", "direct")},
+    "forwarded-host": {("front.host", "redirect"), ("front.host", "page")},
+    "db-dump": {("db.files", "dump")},
+    "db-file": {("db.files", "file")},
+    "db-console": {("db.console", "console")},
+    "store-open": {("db.store", "anonymous")},
 }
 GUIDE = campaign.guide()
 NAMES = {(tag, key): text["en"] for tag, group in GUIDE["groups"].items() for key, text in group["checks"].items()}
@@ -90,7 +96,7 @@ class IdentityTest(unittest.TestCase):
     def test_the_hardened_target_holds_everywhere(self):
         target, result = self.played()
         self.assertEqual([], [v for v in result["verdicts"] if not v["ok"]])
-        self.assertEqual(40, result["total"])
+        self.assertEqual(47, result["total"])
         self.assertEqual([], result["capabilities"])
         self.assertEqual([], [row for row in result["plan"] if row["state"] != "played"])
 
@@ -261,7 +267,7 @@ class CampaignTest(unittest.TestCase):
         self.assertEqual(1, len(written))
         with open(os.path.join(self.target.folder, written[0])) as f:
             result = json.load(f)
-        self.assertEqual(("campaign", "Practice target", 39), (result["kind"], result["target"]["name"], result["passed"]))
+        self.assertEqual(("campaign", "Practice target", 46), (result["kind"], result["target"]["name"], result["passed"]))
         self.assertFalse(self.target.token in out.stdout + json.dumps(result))
 
     def test_the_human_mode_pauses_with_a_plan_and_plays_only_the_chosen_checks(self):
@@ -553,6 +559,53 @@ class WiderCheckTest(unittest.TestCase):
         self.assertTrue(scope.allows("https://model.test:11434/api/tags"))
         self.assertFalse(scope.allows("https://model.test:8000/v1/models"))
 
+    def test_a_server_behind_the_front_must_not_serve_a_direct_call(self):
+        behind = {"services": [{"kind": "behind", "url": "https://direct.test"}]}
+        for status, serves, silent in ((200, True, False), (403, False, False), (0, False, True)):
+            with self.subTest(status=status):
+                run = self.play("front", {("GET", "https://direct.test"): (status, {})}, **behind)
+                self.assertEqual(serves, self.name("front.direct", "direct") in self.failed(run))
+                # A refusal is not silence: the network let the call through, and that is said apart.
+                said = {limit["name"]: limit["held"] for limit in run.limits if limit["finding"] == "front.direct"}
+                self.assertEqual({self.name("front.direct", "silent")[1]: silent}, said)
+        self.assertEqual(["skip_the_front"], [cap["id"] for cap in self.play("front", {("GET", "https://direct.test"): (200, {})},
+                                                                              **behind).capabilities])
+
+    def test_a_forwarded_host_nobody_declared_must_not_come_back(self):
+        forged = "octroi-check.invalid"
+        run = self.play("front", {"GET": (200, {}, '{"self": "https://app.test/"}')})
+        self.assertEqual(set(), self.failed(run))
+        self.assertIn({"x-forwarded-host": forged}, run.client.carried)
+        run = self.play("front", {"GET": (302, {"location": f"https://{forged}/login"}, "")})
+        self.assertEqual({self.name("front.host", "redirect")}, self.failed(run))
+        run = self.play("front", {"GET": (200, {}, f'<a href="https://{forged.upper()}/reset">reset</a>')})
+        self.assertEqual({self.name("front.host", "page")}, self.failed(run))
+        self.assertEqual(["choose_the_links"], [cap["id"] for cap in run.capabilities])
+
+    def test_a_database_left_on_the_server_is_known_by_its_content(self):
+        page = (200, {}, "<html><body>Welcome</body></html>")
+        self.assertEqual(set(), self.failed(self.play("database", {"GET": page})))
+        run = self.play("database", {"GET": page, ("GET", "https://app.test/dump.sql"): (200, {}, "CREATE TABLE customers (id INTEGER);"),
+                                     ("GET", "https://app.test/db.sqlite3"): (200, {}, "SQLite format 3\x00\x10\x00"),
+                                     ("GET", "https://app.test/adminer.php"): (200, {}, "<title>Login - Adminer</title>")})
+        self.assertEqual({self.name("db.files", "dump"), self.name("db.files", "file"), self.name("db.console", "console")}, self.failed(run))
+        self.assertEqual({"read_database", "reach_database_console"}, {cap["id"] for cap in run.capabilities})
+        # The H2 console is looked for only where the target is said to have it.
+        self.assertNotIn(("GET", "https://app.test/h2-console"), run.client.sent)
+        self.assertIn(("GET", "https://app.test/h2-console"), self.play("database", {"GET": page}, stack=["h2"]).client.sent)
+
+    def test_a_data_store_is_read_by_what_its_product_answers(self):
+        store = {"services": [{"kind": "datastore", "url": "https://store.test:9200"}]}
+        info = {("GET", "https://store.test:9200/"): (200, {}, '{"name": "n", "cluster_name": "c", "tagline": "You Know, for Search"}')}
+        self.assertEqual({self.name("db.store", "anonymous")}, self.failed(self.play("database", info, stack=["elasticsearch"], **store)))
+        self.assertEqual(set(), self.failed(self.play("database", {"GET": (401, {}, '{"error": "unauthorized"}')}, stack=["elasticsearch"], **store)))
+        # CouchDB answers its welcome page to anyone: only the list of its databases is a sign.
+        couch = {("GET", "https://store.test:9200/"): (200, {}, '{"couchdb": "Welcome"}'),
+                 ("GET", "https://store.test:9200/_all_dbs"): (401, {}, '{"error": "unauthorized", "reason": "[admin only]"}')}
+        self.assertEqual(set(), self.failed(self.play("database", couch, stack=["couchdb"], **store)))
+        couch[("GET", "https://store.test:9200/_all_dbs")] = (200, {}, '["_replicator", "_users", "orders"]')
+        self.assertEqual({self.name("db.store", "anonymous")}, self.failed(self.play("database", couch, stack=["couchdb"], **store)))
+
     def test_the_two_new_paths_are_read_from_the_ledger(self):
         run = self.play("ai", {("GET", "https://store.test/collections"): (200, {}, '{"result": {"collections": []}}')}, stack=["qdrant", "ollama"],
                         services=[{"kind": "vectors", "url": "https://store.test"}])
@@ -605,6 +658,8 @@ class PackTest(unittest.TestCase):
         self.assertIn("unknown technology", broken(lambda p: p["checks"][0].update(selectedBy=["cobol"])))
         self.assertIn("text and no check", broken(lambda p: p.update(checks=[])))
         self.assertIn("sends no credential", broken(lambda p: p["checks"][0]["request"].update(headers={"authorization": "Bearer x"})))
+        self.assertIn("bodyLacks names a word", broken(
+            lambda p: p["checks"][0].update(rules=[{"key": p["checks"][0]["rules"][0]["key"], "bodyLacks": ""}])))
         self.assertIn("in two languages", broken(lambda p: p.update(capabilities=["fly"])))
         self.assertIn("unknown capability", broken(lambda p: p.update(chains=[{"id": "x", "title": {"en": "x", "fr": "x"}, "techs": [], "links": [
             {"cap": "fly", "by": "srv.extra"}, {"cap": "forge_token", "by": "id.jwt.weak"}]}])))
@@ -632,12 +687,12 @@ class PackTest(unittest.TestCase):
             self.assertTrue(framework["checked"].startswith("2026-"), name)
 
     def test_the_layers_and_what_is_written_come_from_the_packs(self):
-        self.assertEqual(("survey", "identity", "server", "hosting", "application", "ai", "model"), campaign.LAYERS)
+        self.assertEqual(("survey", "identity", "server", "hosting", "application", "ai", "model", "front", "database"), campaign.LAYERS)
         self.assertEqual(("survey",), campaign.ALWAYS)
         stack = campaign.catalogue()
         self.assertEqual(["hosting", "server", "front", "identity", "application", "database", "ai", "model"],
                          [layer["id"] for layer in stack["layers"]])
-        self.assertEqual(50, len(stack["technologies"]))
+        self.assertEqual(55, len(stack["technologies"]))
         granted = set(core.CATALOGUE.capabilities)
         with open(os.path.join(HERE, "engine", "identity.py")) as f:
             self.assertTrue(set(__import__("re").findall(r'grants="([a-z_]+)"', f.read())) <= granted)

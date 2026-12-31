@@ -14,6 +14,7 @@ import hmac
 import http.server
 import json
 import secrets
+import sqlite3
 import sys
 import threading
 import time
@@ -51,6 +52,12 @@ WEAKNESSES = {
     "no-csp": "the answers carry no content security policy",
     "vectors-open": "the vector store answers without a key",
     "model-open": "the model server answers without a key",
+    "behind-open": "the server behind the front answers a direct call",
+    "forwarded-host": "the host named by a forwarded header is trusted and written in the answer",
+    "db-dump": "a dump of the database is served at /backup.sql",
+    "db-file": "the database file is served at /db.sqlite3",
+    "db-console": "a database console answers at /h2-console",
+    "store-open": "the data store answers without a key",
 }
 # The key the practice vector store and the practice model server ask for, unless their weakness opens them.
 SERVICE_KEY = "practice-service-key"
@@ -231,7 +238,12 @@ def handler(practice):
             pass
 
         def reply(self, status, body, kind="application/json", headers=()):
-            data = body.encode() if isinstance(body, str) else json.dumps(body).encode()
+            # The weakness builds its links from the host a forwarded header names, whoever sent it.
+            forwarded = self.headers.get("X-Forwarded-Host") if "forwarded-host" in practice.weak else None
+            if forwarded and isinstance(body, dict):
+                body = {**body, "self": f"https://{forwarded}{self.path}"}
+                headers = [*headers, ("Location", f"https://{forwarded}{self.path}")]
+            data = body if isinstance(body, bytes) else body.encode() if isinstance(body, str) else json.dumps(body).encode()
             self.send_response(status)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(data)))
@@ -331,10 +343,30 @@ def handler(practice):
                 if weak in practice.weak:
                     return self.reply(200, body) or True
                 return self.reply(401, {"error": "unauthorized"}, headers=[("WWW-Authenticate", "Bearer")]) or True
+            # The database of the practice target is a real one, embedded: SQLite. Its dump and its file are
+            # served only when their weakness is open.
+            if path in ("/backup.sql", "/db.sqlite3"):
+                weak, body, kind = {"/backup.sql": ("db-dump", practice.dump, "text/plain; charset=utf-8"),
+                                    "/db.sqlite3": ("db-file", practice.file, "application/octet-stream")}[path]
+                if weak in practice.weak:
+                    return self.reply(200, body, kind) or True
+                return self.reply(404, {"error": "not_found"}) or True
+            if path == "/h2-console":
+                if "db-console" in practice.weak:
+                    return self.reply(200, "<html><head><title>H2 Console</title></head><body>Login</body></html>",
+                                      "text/html; charset=utf-8") or True
+                return self.reply(404, {"error": "not_found"}) or True
+            # The same application, at the address of the server behind the front. Hardened, it refuses a
+            # call that did not come through the front.
+            if path == "/behind":
+                if "behind-open" in practice.weak:
+                    return self.reply(200, {"application": "practice", "through": "direct"}) or True
+                return self.reply(403, {"error": "forbidden"}) or True
             # A vector store and a model server, at their own address under this one. Each asks for its key.
             services = {"/vectors/collections": ("vectors-open", {"result": {"collections": [{"name": "practice-documents"}]}, "status": "ok"}),
                         "/model/api/tags": ("model-open", {"models": [{"name": "practice-model"}]}),
-                        "/model/v1/models": ("model-open", {"object": "list", "data": [{"id": "practice-model"}]})}
+                        "/model/v1/models": ("model-open", {"object": "list", "data": [{"id": "practice-model"}]}),
+                        "/datastore/": ("store-open", {"name": "practice-node", "cluster_name": "practice", "tagline": "You Know, for Search"})}
             if path in services:
                 weak, body = services[path]
                 keyed = self.headers.get("api-key") == SERVICE_KEY or self.headers.get("Authorization") == "Bearer " + SERVICE_KEY
@@ -358,16 +390,29 @@ def handler(practice):
     return Handler
 
 
+def database():
+    """The database of the practice target: SQLite, embedded, in memory. Returns its dump and its file."""
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")
+    db.executemany("INSERT INTO customers (name) VALUES (?)", [("practice customer one",), ("practice customer two",)])
+    db.commit()
+    dump, file = "\n".join(db.iterdump()) + "\n", db.serialize()
+    db.close()
+    return dump, file
+
+
 def start(weak=(), port=0):
     """Starts a practice target in this process. Returns (practice, server): server.shutdown() stops it."""
     practice = Practice(weak)
+    practice.dump, practice.file = database()
     server = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler(practice))
     practice.base = f"http://127.0.0.1:{server.server_address[1]}"
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return practice, server
 
 
-def target_of(practice, token_file, other_file="", stack=("jwt", "oidc", "sso", "java", "tomcat", "spring", "jsp", "qdrant", "ollama")):
+def target_of(practice, token_file, other_file="", stack=("jwt", "oidc", "sso", "java", "tomcat", "spring", "jsp", "qdrant", "ollama",
+                                                               "apigee", "sqlite", "h2", "elasticsearch")):
     """The practice target, described the way a person would describe it on the Targets page."""
     accounts = [{"name": "alice", "role": "user", "tenant": "", "secretRef": "file:" + token_file}]
     if other_file:
@@ -377,7 +422,8 @@ def target_of(practice, token_file, other_file="", stack=("jwt", "oidc", "sso", 
             "apiExclude": "", "hosts": "", "ports": "", "adminEndpoints": "/admin/status", "decoyPaths": "", "issuer": practice.issuer,
             "clientId": CLIENT, "redirectUri": REGISTERED, "stack": sorted(stack), "ranges": "", "origin": "inside",
             "partners": [], "accounts": accounts, "window": "", "maxRate": "50", "destructive": False, "contact": "",
-            "services": [{"kind": "vectors", "url": practice.base + "/vectors"}, {"kind": "model", "url": practice.base + "/model"}],
+            "services": [{"kind": "vectors", "url": practice.base + "/vectors"}, {"kind": "model", "url": practice.base + "/model"},
+                         {"kind": "behind", "url": practice.base + "/behind"}, {"kind": "datastore", "url": practice.base + "/datastore"}],
             "authorized": True, "authorizationRef": "practice"}
 
 

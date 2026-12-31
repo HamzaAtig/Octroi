@@ -15,8 +15,9 @@ rules     each writes one verdict (key) or one observation (limit) of the group.
             header       the header is there (and holds `contains`, when given)
                          with `lacks`: the header is absent, or does not hold the word
             any          one of several header conditions holds
-            statusIs     the status is in the class ("2xx") or is the number ("405")
+            statusIs     the status is in the class ("2xx") or is the number ("405"). "0": no answer at all
             statusNot    the status is not
+            bodyLacks    the body of the answer does not hold the word
             noAnswer     none of the paths or pathsBy requests got a status of the class
           when: "https" or "http" keeps a rule for one transport. grants: what failing it gives.
           held, failed: the detail, with {status}, {method}, {header}, {value}, {paths}.
@@ -27,11 +28,11 @@ from .core import OutOfScope, PackError
 
 METHODS = ("GET", "HEAD", "OPTIONS", "TRACE")
 REQUEST_KEYS = {"method", "at", "path", "note", "paths", "pathsBy", "headers"}
-RULE_KEYS = {"key", "limit", "when", "header", "contains", "lacks", "any", "statusIs", "statusNot", "noAnswer", "grants",
-             "held", "failed"}
+RULE_KEYS = {"key", "limit", "when", "header", "contains", "lacks", "any", "statusIs", "statusNot", "bodyLacks", "noAnswer",
+             "grants", "held", "failed"}
 # A check written as data carries no credential: it sees what anybody sees.
 NO_HEADER = ("authorization", "proxy-authorization", "cookie")
-CONDITIONS = ("header", "any", "statusIs", "statusNot", "noAnswer")
+CONDITIONS = ("header", "any", "statusIs", "statusNot", "bodyLacks", "noAnswer")
 
 
 def in_class(status, spec):
@@ -42,7 +43,8 @@ def in_class(status, spec):
 
 def valid_class(spec):
     spec = str(spec)
-    return (len(spec) == 3 and spec[0] in "12345" and spec.endswith("xx")) or (spec.isdigit() and 100 <= int(spec) <= 599)
+    return (len(spec) == 3 and spec[0] in "12345" and spec.endswith("xx")) or (spec.isdigit() and 100 <= int(spec) <= 599) \
+        or spec == "0"
 
 
 def spot(value):
@@ -104,6 +106,8 @@ def validate(entry, group_keys, technologies, where):
         for spec in (rule.get(c) for c in ("statusIs", "statusNot", "noAnswer")):
             if spec is not None and not valid_class(spec):
                 raise PackError(f"{where}.{name}: a status is a class (2xx) or a number")
+        if "bodyLacks" in rule and not (isinstance(rule["bodyLacks"], str) and rule["bodyLacks"]):
+            raise PackError(f"{where}.{name}: bodyLacks names a word")
         if several != ("noAnswer" in rule) and ("key" in rule or "noAnswer" in rule):
             raise PackError(f"{where}.{name}: noAnswer goes with paths or pathsBy, and nothing else does")
         if "contains" in rule and "lacks" in rule:
@@ -176,6 +180,9 @@ def runner(entry):
                 inside = in_class(answer.status, rule.get("statusIs", rule.get("statusNot")))
                 ok = inside if "statusIs" in rule else not inside
                 default = "status {status} to {method}"
+            elif "bodyLacks" in rule:
+                ok = rule["bodyLacks"].lower() not in answer.body.lower()
+                default = "the answer holds the word looked for"
             elif "noAnswer" in rule:
                 answered = {path: a.status for path, a in answers if in_class(a.status, rule["noAnswer"])
                             and counts(a.body, words_of.get(path, ("", "")))}
