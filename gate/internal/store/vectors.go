@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/HamzaAtig/Octroi/gate/internal/chat"
 	"github.com/HamzaAtig/Octroi/gate/internal/ident"
 	"github.com/HamzaAtig/Octroi/gate/internal/ingest"
 )
@@ -219,4 +220,78 @@ func vectorLiteral(vector []float32) string {
 	}
 	b.WriteByte(']')
 	return b.String()
+}
+
+// Search returns the chunks nearest to a vector among those the query lets its caller read:
+// the tenant, an audience the caller is in, a level the caller is cleared for, and one document
+// when the query names it. The nearest first. A chunk that shares no direction with the
+// question (a distance of 1 or more) is not returned, as in the first version.
+//
+// The tenant is held twice here too: by the statement, and by the policy of the table.
+func (v *Vectors) Search(ctx context.Context, q chat.Query) ([]chat.Hit, error) {
+	if !ident.Safe(q.Tenant) {
+		return nil, errors.New("vectors: the tenant is not a safe identifier")
+	}
+	if len(q.Vector) != v.dimensions {
+		return nil, fmt.Errorf("vectors: a vector of size %d for a corpus of size %d: the provider or its model changed", len(q.Vector), v.dimensions)
+	}
+	if q.TopK <= 0 || len(q.Roles) == 0 || len(q.Levels) == 0 {
+		return nil, nil
+	}
+	statement := "SELECT id::text, content, metadata::text, embedding <=> $1::vector AS distance FROM " + VectorTable +
+		" WHERE embedding <=> $1::vector < 1" +
+		" AND metadata->>'tenantId' = $2" +
+		" AND (metadata::jsonb -> 'allowedRoles') ?| $3::text[]" +
+		" AND metadata->>'classification' = ANY($4::text[])"
+	args := []any{vectorLiteral(q.Vector), q.Tenant, q.Roles, q.Levels}
+	if q.Document != "" {
+		statement += " AND metadata->>'documentId' = $5"
+		args = append(args, q.Document)
+	}
+	statement += " ORDER BY distance LIMIT " + strconv.Itoa(q.TopK)
+
+	var hits []chat.Hit
+	err := v.inTenant(ctx, q.Tenant, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, statement, args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var (
+				hit      chat.Hit
+				metadata string
+				distance float32
+			)
+			if err := rows.Scan(&hit.Row, &hit.Text, &metadata, &distance); err != nil {
+				return err
+			}
+			var fields struct {
+				Tenant   any `json:"tenantId"`
+				Document any `json:"documentId"`
+				Chunk    any `json:"chunkId"`
+				Readers  any `json:"allowedRoles"`
+				Level    any `json:"classification"`
+			}
+			if err := json.Unmarshal([]byte(metadata), &fields); err != nil {
+				return err
+			}
+			// A field of another kind than expected stays empty: the caller refuses the chunk.
+			hit.Tenant, _ = fields.Tenant.(string)
+			hit.DocumentID, _ = fields.Document.(string)
+			hit.ChunkID, _ = fields.Chunk.(string)
+			hit.Level, _ = fields.Level.(string)
+			if list, ok := fields.Readers.([]any); ok {
+				for _, reader := range list {
+					if name, ok := reader.(string); ok {
+						hit.Readers = append(hit.Readers, name)
+					}
+				}
+			}
+			hit.Score = 1 - float64(distance)
+			hits = append(hits, hit)
+		}
+		return rows.Err()
+	})
+	return hits, err
 }

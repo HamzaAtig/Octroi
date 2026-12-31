@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/HamzaAtig/Octroi/gate/internal/chat"
 	"github.com/HamzaAtig/Octroi/gate/internal/ingest"
 	"github.com/HamzaAtig/Octroi/gate/internal/privacy"
 )
@@ -126,6 +127,54 @@ func TestVectorsAgainstPostgres(t *testing.T) {
 	}
 	if roles := everyone.metadata["allowedRoles"].([]any); len(roles) != 1 || roles[0] != AnyRole {
 		t.Fatalf("a document open to its tenant must carry the open role: %v", roles)
+	}
+
+	// The search: the nearest first, and only what the caller may read.
+	search := func(tenant string, roles, levels []string, document string, vector ...float32) []string {
+		t.Helper()
+		hits, err := vectors.Search(ctx, chat.Query{Tenant: tenant, Roles: roles, Levels: levels, Document: document, Vector: vector, TopK: 6})
+		if err != nil {
+			t.Fatalf("search: %v", err)
+		}
+		var found []string
+		for _, hit := range hits {
+			if hit.Tenant != tenant || hit.ChunkID != "c1" || hit.Row == "" || hit.Score <= 0 || hit.Score > 1.000001 {
+				t.Fatalf("hit: %+v", hit)
+			}
+			found = append(found, hit.DocumentID)
+		}
+		return found
+	}
+	everyLevel := []string{"PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED"}
+	for _, c := range []struct {
+		name     string
+		got      []string
+		expected string
+	}{
+		{"in the audience and cleared", search("tenant-a", []string{"HR", AnyRole}, everyLevel, "", 1, 0.1, 0), "doc-a doc-open"},
+		{"not in the audience", search("tenant-a", []string{"USER", AnyRole}, everyLevel, "", 1, 0.1, 0), "doc-open"},
+		{"not cleared for the level", search("tenant-a", []string{"HR", AnyRole}, everyLevel[:2], "", 1, 0.1, 0), "doc-open"},
+		{"one document only", search("tenant-a", []string{"HR", AnyRole}, everyLevel, "doc-open", 1, 0.1, 0), "doc-open"},
+		{"nothing in common with the question", search("tenant-a", []string{"HR", AnyRole}, everyLevel, "", 0, 0, 1), ""},
+		{"the other tenant", search("tenant-b", []string{"HR", AnyRole}, everyLevel, "", 1, 0.1, 1), "doc-b"},
+		{"a tenant with no document", search("tenant-c", []string{"HR", AnyRole}, everyLevel, "", 1, 1, 1), ""},
+	} {
+		if strings.Join(c.got, " ") != c.expected {
+			t.Errorf("%s: found %v, expected %q", c.name, c.got, c.expected)
+		}
+	}
+	if hits, _ := vectors.Search(ctx, chat.Query{Tenant: "tenant-a", Roles: []string{AnyRole}, Levels: everyLevel, Vector: []float32{0, 1, 0}, TopK: 6}); len(hits) != 1 ||
+		hits[0].Text != "for everyone" || hits[0].Level != "PUBLIC" || len(hits[0].Readers) != 1 || hits[0].Readers[0] != AnyRole || hits[0].Score < 0.999 {
+		t.Fatalf("what a hit carries: %+v", hits)
+	}
+	if hits, _ := vectors.Search(ctx, chat.Query{Tenant: "tenant-a", Roles: []string{"HR", AnyRole}, Levels: everyLevel, Vector: []float32{1, 1, 0}, TopK: 1}); len(hits) != 1 {
+		t.Fatalf("the limit: %+v", hits)
+	}
+	if _, err := vectors.Search(ctx, chat.Query{Tenant: "tenant-a", Roles: []string{AnyRole}, Levels: everyLevel, Vector: []float32{1, 0}, TopK: 6}); err == nil {
+		t.Fatal("a vector of another size was searched")
+	}
+	if _, err := vectors.Search(ctx, chat.Query{Tenant: "a b", Roles: []string{AnyRole}, Levels: everyLevel, Vector: []float32{1, 0, 0}, TopK: 6}); err == nil {
+		t.Fatal("a tenant that is not a safe identifier was searched")
 	}
 
 	count := func(tenant string) int {
