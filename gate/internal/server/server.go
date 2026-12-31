@@ -42,6 +42,8 @@ type Routes struct {
 	SentinelRelease http.Handler
 	// Metrics may be nil: the path then answers like any unknown one.
 	Metrics http.Handler
+	// Ingest may be nil, when no corpus is set up: the path then answers like any unknown one.
+	Ingest http.Handler
 }
 
 // Deps is what the chain needs.
@@ -78,6 +80,9 @@ func New(d Deps) http.Handler {
 	mux.Handle("POST /actuator/sentinel/{caller}", d.Routes.SentinelRelease)
 	if d.Routes.Metrics != nil {
 		mux.Handle("GET /actuator/prometheus", d.Routes.Metrics)
+	}
+	if d.Routes.Ingest != nil {
+		mux.Handle("POST /api/v1/ingest", d.Routes.Ingest)
 	}
 
 	hooks := auth.Hooks{

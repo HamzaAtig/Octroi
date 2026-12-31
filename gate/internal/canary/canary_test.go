@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/HamzaAtig/Octroi/gate/internal/ident"
+	"github.com/HamzaAtig/Octroi/gate/internal/ingest"
 )
 
 var ctx = context.Background()
@@ -149,5 +150,62 @@ func TestScreen(t *testing.T) {
 	// With no registered canary nothing is taken out and nothing trips.
 	if got := Screen([]Chunk{decoy(0.9)}, nil, 0.5); got.Tripped || len(got.Kept) != 1 {
 		t.Fatalf("with no marker: %+v", got)
+	}
+}
+
+type corpus struct {
+	chunks []ingest.Chunk
+	err    error
+}
+
+func (c *corpus) Upsert(_ context.Context, tenant string, chunks []ingest.Chunk) error {
+	if c.err != nil {
+		return c.err
+	}
+	for _, chunk := range chunks {
+		if chunk.Tenant != tenant {
+			return errors.New("chunk of another tenant")
+		}
+	}
+	c.chunks = append(c.chunks, chunks...)
+	return nil
+}
+
+func (c *corpus) Embed(_ context.Context, texts []string) ([][]float32, error) {
+	return [][]float32{{float32(len(texts[0]))}}, nil
+}
+
+func TestSeed(t *testing.T) {
+	r := NewRegistry(NewMemory(), 0, nil)
+	store := &corpus{}
+	if n := Seed(ctx, r, []string{"tenant-a", "tenant-b", "not a tenant"}, store, store); n != 2 || len(store.chunks) != 2 {
+		t.Fatalf("seeded %d, %d chunks", n, len(store.chunks))
+	}
+	a, _, _ := r.ForTenant(ctx, "tenant-a")
+	chunk := store.chunks[0]
+	if chunk.DocumentID != a.DocumentID || !strings.Contains(chunk.Text, a.Marker) || chunk.Tenant != "tenant-a" ||
+		len(chunk.Readers) != 1 || chunk.Readers[0] != DecoyReader {
+		t.Fatalf("decoy: %+v", chunk)
+	}
+	// Nothing in the stored row tells the decoy from a document.
+	if len(chunk.Attributes) != 0 {
+		t.Fatalf("the decoy is marked: %v", chunk.Attributes)
+	}
+	// A second start adds nothing.
+	if n := Seed(ctx, r, []string{"tenant-a", "tenant-b"}, store, store); n != 0 || len(store.chunks) != 2 {
+		t.Fatalf("a second start seeded %d more", n)
+	}
+	// A decoy that could not be written is forgotten: it would never trip, and the next start
+	// must try again.
+	store.err = errors.New("connection refused")
+	if n := Seed(ctx, r, []string{"tenant-c"}, store, store); n != 0 {
+		t.Fatalf("seeded %d with the corpus down", n)
+	}
+	if _, known, _ := r.ForTenant(ctx, "tenant-c"); known {
+		t.Fatal("a canary without a document stays registered")
+	}
+	store.err = nil
+	if n := Seed(ctx, r, []string{"tenant-c"}, store, store); n != 1 {
+		t.Fatalf("the next start did not try again: %d", n)
 	}
 }

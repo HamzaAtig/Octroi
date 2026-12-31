@@ -15,11 +15,14 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/HamzaAtig/Octroi/gate/internal/antivirus"
 	"github.com/HamzaAtig/Octroi/gate/internal/audit"
 	"github.com/HamzaAtig/Octroi/gate/internal/auth"
 	"github.com/HamzaAtig/Octroi/gate/internal/canary"
 	"github.com/HamzaAtig/Octroi/gate/internal/config"
+	"github.com/HamzaAtig/Octroi/gate/internal/embed"
 	"github.com/HamzaAtig/Octroi/gate/internal/httpapi"
+	"github.com/HamzaAtig/Octroi/gate/internal/ingest"
 	"github.com/HamzaAtig/Octroi/gate/internal/limit"
 	"github.com/HamzaAtig/Octroi/gate/internal/metrics"
 	"github.com/HamzaAtig/Octroi/gate/internal/sentinel"
@@ -74,6 +77,7 @@ func run() error {
 
 	audits := store.New(pool)
 	tenants := store.NewTenant(pool)
+	recorder := audit.NewRecorder(os.Stdout, audits, nil)
 	settings := threat.Defaults()
 	scores := threat.NewFallback(store.NewThreat(pool), settings.MaxCallers)
 	monitor := threat.NewMonitor(settings, scores, cfg.StateCache, nil)
@@ -81,7 +85,7 @@ func run() error {
 		Mode:        mode,
 		Monitor:     monitor,
 		Honeytokens: sentinel.NewHoneytokens(cfg.SentinelSecret),
-		Audit:       audit.NewRecorder(os.Stdout, audits, nil),
+		Audit:       recorder,
 		Proxies:     proxies,
 		Headers:     server.SecurityHeaders,
 	}
@@ -105,8 +109,6 @@ func run() error {
 		}, cfg.StateCache, nil)
 	quotaUpdate := httpapi.NewTenantQuotaUpdate(tenants, quotaDefaults)
 	usage := limit.NewFallback(store.NewUsage(pool), limit.MaxTracked)
-	// The decoy documents are written with the corpus, which this service does not hold yet. The
-	// registry is read already, so the count of decoys in place is published.
 	canaries := canary.NewRegistry(store.NewCanaries(pool), cfg.StateCache, nil)
 
 	deps := server.Deps{
@@ -132,6 +134,11 @@ func run() error {
 			Quota:      &limit.Limiter{Quotas: quotas, Usage: usage},
 		},
 	}
+	documents, err := corpus(ctx, cfg, pool, tenants, recorder, canaries)
+	if err != nil {
+		return err
+	}
+	deps.Routes.Ingest = documents
 	registry := metrics.New()
 	server.Instrument(registry, &deps)
 	publish(registry, canaries, pool, map[string]func() int64{
@@ -164,6 +171,90 @@ func run() error {
 	shutdown, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	return srv.Shutdown(shutdown)
+}
+
+// corpus sets up what takes documents in: the providers that compute the vectors, the vector
+// table with its tenant boundary, the antivirus. It returns the ingestion endpoint, or nil when
+// no provider is set up: the service then runs without a corpus.
+func corpus(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, tenants *store.Tenant, recorder *audit.Recorder,
+	canaries *canary.Registry) (http.Handler, error) {
+	providers := map[ingest.Provider]ingest.Embedder{}
+	if cfg.MistralKey != "" {
+		providers[ingest.Mistral] = embed.Mistral(cfg.MistralURL, cfg.MistralModel, cfg.MistralKey, cfg.EmbeddingTimeout)
+	}
+	if cfg.OllamaURL != "" {
+		providers[ingest.Ollama] = embed.Ollama(cfg.OllamaURL, cfg.OllamaModel, cfg.EmbeddingTimeout)
+	}
+	if len(providers) == 0 {
+		slog.Warn("no embedding provider (MISTRAL_API_KEY or OLLAMA_BASE_URL): the service runs without a corpus, ingestion is not served")
+		return nil, nil
+	}
+	router := embed.Router{Providers: providers, Primary: ingest.Provider(cfg.EmbeddingPrimary)}
+
+	vectors, isolation, err := store.OpenVectors(ctx, pool, cfg.EmbeddingDimensions)
+	if err != nil {
+		return nil, errors.New("vector table: " + err.Error() + " (set OCTROI_EMBEDDING_DIMENSIONS to the size of the vectors of the model)")
+	}
+	switch {
+	case isolation.Enforced:
+		slog.Info("tenant isolation: row-level security is enforced on the vector table")
+	case cfg.RequireRLS:
+		return nil, errors.New("OCTROI_REQUIRE_RLS is set and the database does not hold the tenant boundary: " + isolation.Why)
+	default:
+		slog.Warn("tenant isolation: only the application holds the tenant boundary on the vector table", "why", isolation.Why)
+	}
+
+	var scanner antivirus.Scanner = antivirus.None{}
+	if cfg.Antivirus == "CLAMAV" {
+		scanner = antivirus.Clamd{Address: cfg.AntivirusAddress, Timeout: cfg.AntivirusTimeout, MaxBytes: cfg.IngestMaxBytes}
+		slog.Info("antivirus: clamd", "address", cfg.AntivirusAddress)
+	} else {
+		slog.Warn("antivirus: none, uploads are not scanned (set OCTROI_ANTIVIRUS=clamav)")
+	}
+
+	service := &ingest.Service{
+		Embedder: router.For,
+		Store:    vectors,
+		Scanner:  scanner,
+		Audit:    auditor{recorder},
+		RejectPoisoned: func(ctx context.Context, tenant string) (bool, error) {
+			override, err := tenants.PolicyOverride(ctx, tenant)
+			if err != nil || override == nil {
+				return cfg.PolicyRejectPoisoned, err
+			}
+			return override.RejectPoisoned, nil
+		},
+		Signal:       sentinel.Report,
+		MaxBytes:     cfg.IngestMaxBytes,
+		ContentTypes: map[string]bool{"text/plain": true, "text/markdown": true, "application/json": true},
+		ChunkSize:    800,
+		Overlap:      100,
+		AutoClassify: cfg.IngestAutoClassify,
+	}
+
+	// The decoys are written in the background: a provider that is slow or down at the start
+	// does not hold the service.
+	if len(cfg.CanaryTenants) > 0 {
+		go func() {
+			seeding, cancel := context.WithTimeout(ctx, 2*time.Minute)
+			defer cancel()
+			embedder, err := router.For(ingest.Provider(cfg.EmbeddingPrimary))
+			if err != nil {
+				return
+			}
+			if n := canary.Seed(seeding, canaries, cfg.CanaryTenants, embedder, vectors); n > 0 {
+				slog.Info("canary: decoy documents written", "count", n)
+			}
+		}()
+	}
+	return httpapi.Ingest{Service: service, MaxFile: cfg.IngestMaxBytes, Signal: sentinel.Report}, nil
+}
+
+// auditor records what the ingestion reports, under the caller's identity.
+type auditor struct{ recorder *audit.Recorder }
+
+func (a auditor) LogEvent(ctx context.Context, actor auth.Actor, eventType string, data map[string]any) {
+	a.recorder.LogEvent(ctx, audit.Actor{UserID: actor.Subject, TenantID: actor.Tenant, Roles: actor.Roles}, eventType, data)
 }
 
 // publish registers what the process knows outside the request chain: the decoys in place, the

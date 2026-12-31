@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -12,9 +13,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/HamzaAtig/Octroi/gate/internal/antivirus"
 	"github.com/HamzaAtig/Octroi/gate/internal/audit"
 	"github.com/HamzaAtig/Octroi/gate/internal/auth"
 	"github.com/HamzaAtig/Octroi/gate/internal/httpapi"
+	"github.com/HamzaAtig/Octroi/gate/internal/ingest"
 	"github.com/HamzaAtig/Octroi/gate/internal/limit"
 	"github.com/HamzaAtig/Octroi/gate/internal/metrics"
 	"github.com/HamzaAtig/Octroi/gate/internal/sentinel"
@@ -37,6 +40,38 @@ type world struct {
 	events  *recorded
 	tenants *fakeTenants
 	clock   *time.Time
+	corpus  *corpus
+}
+
+// corpus stands for the provider of vectors and for the vector table.
+type corpus struct {
+	mu     sync.Mutex
+	chunks []ingest.Chunk
+	sent   []string
+}
+
+func (c *corpus) Embed(_ context.Context, texts []string) ([][]float32, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.sent = append(c.sent, texts...)
+	vectors := make([][]float32, len(texts))
+	for i := range texts {
+		vectors[i] = []float32{1, 0}
+	}
+	return vectors, nil
+}
+
+func (c *corpus) Upsert(_ context.Context, _ string, chunks []ingest.Chunk) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.chunks = append(c.chunks, chunks...)
+	return nil
+}
+
+type auditAs struct{ events *recorded }
+
+func (a auditAs) LogEvent(ctx context.Context, actor auth.Actor, eventType string, data map[string]any) {
+	a.events.LogEvent(ctx, audit.Actor{UserID: actor.Subject, TenantID: actor.Tenant, Roles: actor.Roles}, eventType, data)
 }
 
 type recorded struct {
@@ -176,6 +211,22 @@ func newLimitedWorld(t *testing.T, mode sentinel.Mode, c caps, proxies ...string
 		}),
 		Sentinel:        httpapi.NewSentinel(monitor),
 		SentinelRelease: httpapi.NewSentinelRelease(monitor),
+	}}
+	w.corpus = &corpus{}
+	deps.Routes.Ingest = httpapi.Ingest{MaxFile: 4000, Signal: sentinel.Report, Service: &ingest.Service{
+		Embedder: func(ingest.Provider) (ingest.Embedder, error) { return w.corpus, nil },
+		Store:    w.corpus,
+		Scanner:  antivirus.None{},
+		Audit:    auditAs{w.events},
+		RejectPoisoned: func(context.Context, string) (bool, error) {
+			return true, nil
+		},
+		Signal:       sentinel.Report,
+		MaxBytes:     4000,
+		ContentTypes: map[string]bool{"text/plain": true},
+		ChunkSize:    800,
+		Overlap:      100,
+		AutoClassify: true,
 	}}
 	Instrument(metrics.New(), &deps)
 	w.handler = New(deps)
@@ -833,4 +884,109 @@ func TestAPanicIsCounted(t *testing.T) {
 	if len(seen) != 2 || seen[0] != 500 || seen[1] != 200 {
 		t.Fatalf("statuses counted: %v", seen)
 	}
+}
+
+// upload sends one document as a multipart form.
+func (w *world) upload(from, token, text string, fields map[string]string) answer {
+	w.t.Helper()
+	var body strings.Builder
+	form := multipart.NewWriter(&body)
+	for name, value := range fields {
+		_ = form.WriteField(name, value)
+	}
+	file, _ := form.CreatePart(map[string][]string{
+		"Content-Disposition": {`form-data; name="file"; filename="notes.txt"`}, "Content-Type": {"text/plain"}})
+	_, _ = io.WriteString(file, text)
+	_ = form.Close()
+	return w.do(call{from: from, method: "POST", path: "/api/v1/ingest", token: token, body: body.String(),
+		headers: map[string]string{"Content-Type": form.FormDataContentType()}})
+}
+
+func (r *recorded) types() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var types []string
+	for _, e := range r.events {
+		types = append(types, e["eventType"].(string))
+	}
+	return types
+}
+
+// Ingrid feeds the corpus of her tenant. Her document is stored under the tenant of her token,
+// masked, and the trail says so. People without the ingestion role cannot write to the corpus.
+func TestIngestionIsAPrivilegedAct(t *testing.T) {
+	w := newWorld(t, sentinel.Enforce)
+	ingrid := w.token("ingrid", "tenant-a", "INGEST", "HR")
+	oscar := w.token("oscar", "tenant-a", "OPS")
+	uma := w.token("uma", "tenant-a")
+
+	text := "Salaries are reviewed in March. Questions to jane@example.org."
+	w.expect(w.upload(other, "", text, nil), 401, "no token")
+	w.expect(w.upload(other, uma, text, nil), 403, "a plain user")
+	w.expect(w.upload(office, oscar, text, nil), 403, "an operator without the ingestion role")
+	if len(w.corpus.chunks) != 0 || len(w.corpus.sent) != 0 {
+		t.Fatal("a refused caller wrote to the corpus")
+	}
+
+	a := w.upload(office, ingrid, text, map[string]string{"allowedRoles": "HR", "tenantId": "tenant-b", "attributes": `{"source":"handbook"}`})
+	w.expect(a, 200, "the ingester")
+	var reply struct{ DocumentID string }
+	if err := json.Unmarshal([]byte(a.body), &reply); err != nil || len(reply.DocumentID) != 36 {
+		t.Fatalf("answer: %s", a.body)
+	}
+	if len(w.corpus.chunks) != 1 {
+		t.Fatalf("%d chunks stored", len(w.corpus.chunks))
+	}
+	chunk := w.corpus.chunks[0]
+	if chunk.Tenant != "tenant-a" || chunk.DocumentID != reply.DocumentID || len(chunk.Readers) != 1 || chunk.Readers[0] != "HR" ||
+		chunk.Attributes["source"] != "handbook" {
+		t.Fatalf("stored: %+v", chunk)
+	}
+	// The address left the service nowhere: not to the provider, not to the store.
+	if strings.Contains(strings.Join(w.corpus.sent, " ")+chunk.Text, "jane@example.org") || !strings.Contains(chunk.Text, "[EMAIL]") {
+		t.Fatalf("not masked: %q sent, %q stored", w.corpus.sent, chunk.Text)
+	}
+	if got := strings.Join(w.events.types(), " "); got != "ingest.classified ingest.completed" {
+		t.Fatalf("trail: %s", got)
+	}
+	if e := w.events.last(); e["userId"] != "ingrid" || e["tenantId"] != "tenant-a" || e["documentId"] != reply.DocumentID {
+		t.Fatalf("trail entry: %v", e)
+	}
+	if len(w.events.signals(office)) != 0 {
+		t.Fatalf("an honest upload was scored: %v", w.events.signals(office))
+	}
+}
+
+// Mallory holds the ingestion role and tries to plant documents: one that claims another tenant,
+// one aimed at readers she is not, one that hides characters. Each is refused with an ordinary
+// answer, nothing reaches the corpus, and the forged ones are scored against her.
+func TestPlantedDocumentsAreRefusedAndScored(t *testing.T) {
+	w := newWorld(t, sentinel.Enforce)
+	mallory := w.token("mallory", "tenant-a", "INGEST")
+
+	a := w.upload(attacker, mallory, "text", map[string]string{"attributes": `{"tenantId":"tenant-b"}`})
+	w.expect(a, 400, "an attribute that names a tenant")
+	if a.body != `{"error":"bad_request","message":"Reserved attribute: tenantId"}` {
+		t.Fatalf("answer: %s", a.body)
+	}
+	a = w.upload(attacker, mallory, "text", map[string]string{"allowedRoles": "OPS"})
+	w.expect(a, 400, "readers she is not")
+	if a.body != `{"error":"bad_request","message":"Cannot target a role you do not hold: OPS"}` {
+		t.Fatalf("answer: %s", a.body)
+	}
+	a = w.upload(attacker, mallory, "Minutes of the board.\u200b\u200b\u200b", nil)
+	w.expect(a, 400, "hidden characters")
+	if a.body != `{"error":"bad_request","message":"Document rejected: poisoning detected (hidden-characters)"}` {
+		t.Fatalf("answer: %s", a.body)
+	}
+	if len(w.corpus.chunks) != 0 || len(w.corpus.sent) != 0 {
+		t.Fatalf("something reached the corpus: %d chunks, %d texts sent", len(w.corpus.chunks), len(w.corpus.sent))
+	}
+	// Scored against her account: it follows her to another address.
+	got := strings.Join(w.events.signals("account:tenant-a/mallory"), " ")
+	if got != "FORGED_INPUT POISONED_DOCUMENT" {
+		t.Fatalf("signals against the account: %q, against the address: %v", got, w.events.signals(attacker))
+	}
+	// A document over the limit is cut off, and is not a signal: people do send large files.
+	w.expect(w.upload(attacker, mallory, strings.Repeat("a", 4001), nil), 413, "a document over the limit")
 }

@@ -53,6 +53,32 @@ type Config struct {
 	// RateLimitAddressPerMinute is the same for one network address, counted before the token is
 	// read. Higher, since many people can share an address.
 	RateLimitAddressPerMinute int64
+
+	// IngestMaxBytes is the largest document accepted.
+	IngestMaxBytes int64
+	// IngestAutoClassify reads the level of a document from its content, and raises the level
+	// the caller declared when the content says more.
+	IngestAutoClassify bool
+	// Antivirus is NOOP (no scan) or CLAMAV.
+	Antivirus        string
+	AntivirusAddress string
+	AntivirusTimeout time.Duration
+
+	// The providers that compute the vectors. One with no key (Mistral) or no address (Ollama)
+	// is off. With none, there is no corpus: ingestion is not served.
+	EmbeddingPrimary string
+	MistralKey       string
+	MistralURL       string
+	MistralModel     string
+	OllamaURL        string
+	OllamaModel      string
+	EmbeddingTimeout time.Duration
+	// EmbeddingDimensions is the size of the vectors. Needed once, to create the vector table.
+	EmbeddingDimensions int
+	// RequireRLS refuses to start when the database does not hold the tenant boundary itself.
+	RequireRLS bool
+	// CanaryTenants get one decoy document each. Empty: none.
+	CanaryTenants []string
 }
 
 // Load reads the environment.
@@ -80,6 +106,42 @@ func Load() (Config, error) {
 
 		RateLimitPerMinute:        r.integer("OCTROI_RATE_LIMIT_PER_MINUTE", 60),
 		RateLimitAddressPerMinute: r.integer("OCTROI_RATE_LIMIT_ADDRESS_PER_MINUTE", 600),
+
+		IngestMaxBytes:      r.integer("OCTROI_INGEST_MAX_BYTES", 10<<20),
+		IngestAutoClassify:  r.boolean("OCTROI_INGEST_AUTO_CLASSIFY", true),
+		Antivirus:           strings.ToUpper(r.str("OCTROI_ANTIVIRUS", "noop")),
+		AntivirusAddress:    r.str("OCTROI_ANTIVIRUS_ADDRESS", "127.0.0.1:3310"),
+		AntivirusTimeout:    time.Duration(r.integer("OCTROI_ANTIVIRUS_TIMEOUT_MS", 5000)) * time.Millisecond,
+		EmbeddingPrimary:    strings.ToUpper(r.str("OCTROI_EMBEDDING_PRIMARY", "MISTRAL")),
+		MistralKey:          r.str("MISTRAL_API_KEY", ""),
+		MistralURL:          r.str("MISTRAL_BASE_URL", "https://api.mistral.ai"),
+		MistralModel:        r.str("MISTRAL_EMBED_MODEL", "mistral-embed"),
+		OllamaURL:           r.str("OLLAMA_BASE_URL", ""),
+		OllamaModel:         r.str("OLLAMA_EMBED_MODEL", "nomic-embed-text:latest"),
+		EmbeddingTimeout:    time.Duration(r.integer("OCTROI_EMBEDDING_TIMEOUT_SECONDS", 30)) * time.Second,
+		EmbeddingDimensions: int(r.integer("OCTROI_EMBEDDING_DIMENSIONS", 0)),
+		RequireRLS:          r.boolean("OCTROI_REQUIRE_RLS", false),
+		CanaryTenants:       list(r.str("OCTROI_CANARY_TENANTS", "")),
+	}
+	if c.IngestMaxBytes < 1 {
+		r.fail("OCTROI_INGEST_MAX_BYTES must be positive")
+	}
+	// A typo must not turn the scan off in silence.
+	if c.Antivirus != "NOOP" && c.Antivirus != "CLAMAV" {
+		r.fail("OCTROI_ANTIVIRUS must be noop or clamav")
+	}
+	if c.EmbeddingPrimary != "MISTRAL" && c.EmbeddingPrimary != "OLLAMA" {
+		r.fail("OCTROI_EMBEDDING_PRIMARY must be MISTRAL or OLLAMA")
+	}
+	if c.AntivirusTimeout <= 0 || c.EmbeddingTimeout <= 0 {
+		r.fail("OCTROI_ANTIVIRUS_TIMEOUT_MS and OCTROI_EMBEDDING_TIMEOUT_SECONDS must be positive")
+	}
+	if c.EmbeddingDimensions < 0 || c.EmbeddingDimensions > 16000 {
+		r.fail("OCTROI_EMBEDDING_DIMENSIONS cannot be negative, nor over 16000")
+	}
+	// The key of the provider travels with each request: never in clear outside this machine.
+	if c.MistralKey != "" && !sealed(c.MistralURL) {
+		r.fail("MISTRAL_BASE_URL must be https, or a loopback address: the key travels with each request")
 	}
 	if c.StateCache < 0 {
 		r.fail("OCTROI_STATE_CACHE_SECONDS cannot be negative")
@@ -96,6 +158,15 @@ func Load() (Config, error) {
 		return Config{}, errors.New("invalid settings: " + strings.Join(r.problems, "; "))
 	}
 	return c, nil
+}
+
+// sealed reports whether an address is https, or plain http on this machine.
+func sealed(address string) bool {
+	u, err := url.Parse(address)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	return u.Scheme == "https" || (u.Scheme == "http" && IsLoopback(u.Hostname()))
 }
 
 // Guard refuses a configuration that is unsafe to expose. The defaults are made for a loopback

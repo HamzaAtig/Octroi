@@ -16,15 +16,20 @@ deterministic.
 | The limits on the API: rate by address, rate by account, tenant quota | `internal/limit`, `internal/store` | unit tests, scenarios, Postgres integration test |
 | The management endpoints: audit, policy, quota, sentinel | `internal/httpapi` | handler tests, reads and writes |
 | The metrics, in the Prometheus text format | `internal/metrics`, `internal/server` | unit tests, scenarios |
-| Decoy documents: the registry, the marker check, the rule that sets the alarm off | `internal/canary`, `internal/store` | unit tests, Postgres integration test |
+| Decoy documents: the registry, the marker check, the rule that sets the alarm off, the document written into the corpus at start | `internal/canary`, `internal/store` | unit tests, Postgres integration test |
+| Ingestion: the checks on an upload, in a fixed order, then chunks | `internal/ingest`, `internal/httpapi` | unit tests, scenarios, comparison with the first version |
+| Masking of personal data and secrets, and the level read from the content | `internal/privacy`, `internal/textnorm` | 383 vectors computed by the first version |
+| Antivirus scan of an upload (clamd) | `internal/antivirus` | tests on a fake daemon |
+| Vectors asked from a provider (Mistral, Ollama) | `internal/embed` | tests on a fake provider |
+| The corpus: chunks and vectors in Postgres, the tenant boundary held by the database too | `internal/store` | Postgres integration test, run as an ordinary role |
 | Errors, request id, response headers | `internal/httpapi`, `internal/correlation`, `internal/server` | scenarios |
 | Settings and the deployment guard | `internal/config` | unit tests |
 
 ## What is next
 
-The path of the calls to the model: ingestion, chat, embeddings, vector search, screening of
-prompts and answers, antivirus. The decoy documents are written into the corpus with ingestion, and
-checked on each search and each answer with chat: both use `internal/canary`, which is ready.
+The rest of the path of the calls to the model: vector search, chat, screening of prompts and
+answers. The decoy documents are in the corpus; they are checked on each search and each answer
+with chat, through `internal/canary`, which is ready.
 
 ## Layout
 
@@ -36,19 +41,26 @@ internal/auth        who the caller is, from the Bearer token and nothing else
 internal/sentinel    the request filter: scoring, decoys, fake keys, quarantine
 internal/threat      the detection domain: weights, decay, quarantine, monitor, store port
 internal/limit       the limits on the API: rate by key, tenant quota, counters, fallback
-internal/canary      decoy documents: registry, marker check, screening of a search result
+internal/canary      decoy documents: registry, marker check, screening of a search result, seeding
+internal/ingest      what happens to an upload: checks, masking, level, chunks
+internal/privacy     masking of personal data and secrets, level of a document
+internal/textnorm    invisible characters
+internal/antivirus   the scan of an upload, through clamd
+internal/embed       the providers of vectors: Mistral, Ollama, and which one is used
 internal/metrics     counters and gauges, written in the Prometheus text format
 internal/snapshot    a value read from the database and reused for a short time
 internal/audit       the audit recorder: structured log and database
 internal/httpapi     the endpoint handlers and the JSON answers
-internal/store       Postgres: audit events, tenant overrides, threat scores, quota counters, schema
+internal/store       Postgres: audit events, tenant overrides, threat scores, quota counters, chunks
+                     and vectors, schema
 internal/correlation the request id
 internal/ident       the allow-list an identifier must match
 internal/testissuer  a throwaway token issuer for tests
 ```
 
-`threat`, `ident`, `metrics` and `snapshot` depend on nothing. `store` implements the ports
-`threat`, `limit` and `canary` define. The handlers
+`threat`, `ident`, `metrics`, `snapshot`, `textnorm` and `privacy` depend on nothing. `store`
+implements the ports `threat`, `limit`, `canary` and `ingest` define. `ingest` knows no provider,
+no database and no HTTP: it is given an embedder, a store and a scanner. The handlers
 still use the `store` types for tenant policy and quota: that moves to a domain package with the
 data plane, when the same rules are needed by the chat and ingest paths.
 
@@ -105,6 +117,12 @@ tolerated. Audit, policy and quota are scoped to the caller's own tenant. Sentin
   made on the value that is used.
 - `GET /actuator/sentinel`: the suspects, highest score first.
 - `POST /actuator/sentinel/{caller}`: clears a caller's score and quarantine.
+- `POST /api/v1/ingest`: one document, as a multipart form. Needs the `INGEST` role. Fields:
+  `file` (required), `provider` (`MISTRAL` or `OLLAMA`), `classification` (`PUBLIC`, `INTERNAL`,
+  `CONFIDENTIAL`, `RESTRICTED`; default `INTERNAL`), `allowedRoles` (comma-separated),
+  `attributes` (a JSON object of texts). A field may come in the query. A field given twice is
+  never a silent choice: the readers add up, two levels or two providers are refused. Answers
+  `{"documentId": "..."}`. Not served when no provider of vectors is set up. See *Ingestion*.
 - `GET /actuator/prometheus`: the metrics, as text (`text/plain; version=0.0.4`). Like every
   management endpoint it needs the `OPS` role: give the scraper a token of its own.
 
@@ -132,6 +150,43 @@ tolerated. Audit, policy and quota are scoped to the caller's own tenant. Sentin
 - The registry is written for this service, under 200 lines, with no dependency. It has no
   histogram: no duration is measured yet.
 
+## Ingestion
+
+Writing to the corpus is a privileged act: what is stored there is later read to the model as
+context. An upload goes through these steps, in this order, and the first refusal ends it.
+
+1. The attributes of the caller cannot use a name the server keeps (`tenantId`, `documentId`,
+   `chunkId`, `allowedRoles`, `classification`, `score`, `distance`), in any case or padding.
+2. The readers named in `allowedRoles` are safe names, and roles the caller holds: nobody writes a
+   document for readers they are not.
+3. A `CONFIDENTIAL` or `RESTRICTED` document names its readers.
+4. The content type is `text/plain`, `text/markdown` or `application/json`.
+5. The size is under the limit, checked on what is read and not on what is announced.
+6. The antivirus lets it through. A scanner that cannot be reached is a refusal.
+7. The text is not empty.
+8. The text hides no invisible characters. A tenant may keep such a document instead of refusing
+   it (`rejectPoisoned` in its policy): it is then stored without them, and scored the same.
+9. The level is read from the content and raises the declared one, never lowers it: a secret
+   makes it `RESTRICTED`, a bank or card number `CONFIDENTIAL`. A document raised to a level that
+   needs readers, with none named, is given to `OPS` alone.
+10. Personal data and secrets are masked, in the text, the file name and the attributes. Only
+    the masked text goes to the provider of vectors and to the database.
+11. The text is cut in chunks of 800 characters that overlap by 100, each gets its vector, and
+    all the chunks are stored or none.
+
+The tenant is the one of the token. No field of the form can name another.
+
+A refusal is a 400 with its reason. Steps 1 and 2 are attempts to forge, step 8 is a planted
+document: they are reported to the sentinel and scored against the caller. The audit trail gets
+every refusal by the antivirus or by step 8, the level read from each document next to the one
+declared, and every document stored.
+
+In the database the tenant boundary is held twice. Each statement names its tenant, and a
+row-level security policy on the vector table lets a transaction see or write only the rows of
+the tenant it declared. A statement that forgets its tenant sees nothing. Postgres applies no
+policy to a superuser or to a role with `BYPASSRLS`: connect the service with an ordinary role,
+and set `OCTROI_REQUIRE_RLS=true` to refuse to start otherwise.
+
 ## Decoy documents
 
 A decoy is a document no honest question needs. It carries a unique marker and reads like a note
@@ -142,7 +197,10 @@ worth stealing. One by tenant, kept in the database so that the marker outlives 
   for any question, and that is not an alarm.
 - A decoy never goes to the model, alarm or not.
 - A marker found in an answer about to be returned is an alarm in every case.
-- Nothing in the marker or the document id says what it is.
+- Nothing in the marker, the document id or the stored row says what it is.
+- At start, each tenant of `OCTROI_CANARY_TENANTS` that has no decoy gets one, written into its
+  corpus and open to the role `USER`. A decoy whose document could not be written is forgotten,
+  and the next start tries again.
 
 ## Settings
 
@@ -163,7 +221,22 @@ Read from the environment. A value that cannot be read stops the start.
 | `OCTROI_AUDIT_RETENTION_DAYS` | `90` | audit events kept in the database, 0 keeps all |
 | `OCTROI_POLICY_MODERATION_WARN` | `2.0` | default warning threshold of a tenant |
 | `OCTROI_POLICY_MODERATION_BLOCK` | `4.0` | default blocking threshold of a tenant |
-| `OCTROI_INGEST_REJECT_POISONED` | `true` | default: refuse a document that carries instructions |
+| `OCTROI_INGEST_REJECT_POISONED` | `true` | default: refuse a document that hides characters, instead of storing it without them |
+| `OCTROI_INGEST_MAX_BYTES` | `10485760` | largest document accepted |
+| `OCTROI_INGEST_AUTO_CLASSIFY` | `true` | read the level of a document from its content |
+| `OCTROI_ANTIVIRUS` | `noop` | `noop` (no scan) or `clamav` |
+| `OCTROI_ANTIVIRUS_ADDRESS` | `127.0.0.1:3310` | address of clamd |
+| `OCTROI_ANTIVIRUS_TIMEOUT_MS` | `5000` | time given to a scan |
+| `MISTRAL_API_KEY` | empty | key of the Mistral API; empty turns this provider off |
+| `MISTRAL_BASE_URL` | `https://api.mistral.ai` | https, or an address on this machine |
+| `MISTRAL_EMBED_MODEL` | `mistral-embed` | model that computes the vectors |
+| `OLLAMA_BASE_URL` | empty | address of an Ollama server; empty turns this provider off |
+| `OLLAMA_EMBED_MODEL` | `nomic-embed-text:latest` | model that computes the vectors |
+| `OCTROI_EMBEDDING_PRIMARY` | `MISTRAL` | provider used when the one asked for is not set up |
+| `OCTROI_EMBEDDING_TIMEOUT_SECONDS` | `30` | time given to a request to a provider |
+| `OCTROI_EMBEDDING_DIMENSIONS` | read from the table | size of the vectors; needed once, to create the vector table |
+| `OCTROI_REQUIRE_RLS` | `false` | refuse to start when the database does not hold the tenant boundary |
+| `OCTROI_CANARY_TENANTS` | empty | tenants that get a decoy document |
 | `OCTROI_QUOTA_REQUESTS_PER_MINUTE` | `120` | default quota of a tenant, in requests |
 | `OCTROI_QUOTA_TOKENS_PER_MINUTE` | `100000` | default quota of a tenant, in tokens |
 | `OCTROI_RATE_LIMIT_PER_MINUTE` | `60` | calls to the API one account may make in a minute |
@@ -171,6 +244,12 @@ Read from the environment. A value that cannot be read stops the start.
 
 Off a loopback address the service refuses to start with an http issuer or the development
 database password.
+
+With no provider of vectors (`MISTRAL_API_KEY` and `OLLAMA_BASE_URL` both empty) the service runs
+without a corpus: ingestion is not served and no decoy is written. One corpus has one size of
+vector: a vector of another size is refused at the first upload. Two models that give vectors
+of the same size are not told apart, and their vectors cannot be compared: keep one model for the
+life of a corpus.
 
 Behind a proxy, set `OCTROI_TRUSTED_PROXIES` to the proxy address. Without it every caller is
 scored under the proxy address, and in `enforce` mode one scanner would quarantine everyone.
@@ -195,9 +274,13 @@ go test -race ./...
 Unit tests and scenarios run offline. The scenarios (`internal/server/scenario_test.go`) run the
 whole chain against a throwaway token issuer: a token forger, a decoy thief, a taken-over account,
 a path sweep, an operator crossing tenants, a caller behind the proxy, a busy account, an address
-that sends bad tokens, a tenant over its quota, an operator who reads on the metrics what happened.
+that sends bad tokens, a tenant over its quota, an operator who reads on the metrics what happened,
+an ingester whose document is stored masked under her tenant, a holder of the ingestion role who
+tries to plant documents.
 
-The database tests need a throwaway Postgres. They empty tables, so they ask for a confirmation:
+The database tests need a throwaway Postgres with the pgvector extension
+(`pgvector/pgvector:pg16`), reached as a superuser: the vector test creates an ordinary role and
+checks the tenant boundary as that role. They empty tables, so they ask for a confirmation:
 
 ```bash
 TEST_DATABASE_DISPOSABLE=yes \
@@ -209,14 +292,21 @@ TEST_DATABASE_URL=postgres://octroi:octroi@localhost:5433/octroi \
 
 - The audit log line goes to the standard output. Sending it to a file or a collector is left to
   the platform.
-- No decoy document is written yet: the corpus comes with ingestion. `octroi_canaries` reads 0
-  until then, unless the table was filled by the first version.
+- At ingestion, the screening of a document covers hidden characters only. The first version
+  also looked for instructions written to the model, in four more families. That screening is
+  not written yet: it comes as its own module, shared with the screening of prompts. Until then
+  a document that carries such instructions in plain sight is stored.
+- A document is plain text, markdown or JSON. No PDF, no office format.
+- Nothing reads the corpus yet: vector search comes with chat. The decoys are in place and
+  cannot trip before that.
+- The level and the masking recognise formats (addresses, phone numbers, bank and card numbers,
+  national numbers, keys). They do not understand a text: a secret written in words is not seen.
 - A marker written by the first version starts with its product name. It is still recognised. A
   new one starts with `ref-`.
 - The first version also listed its metrics as JSON, under `/actuator/metrics`. That is not
   written: the text format is the one scrapers read.
-- No route answers under `/api/v1/` yet. The limits apply there already: a call that passes them
-  ends in 404 until ingestion and chat are written.
+- Under `/api/v1/` only ingestion answers. The limits apply to the whole prefix already: a call
+  that passes them ends in 404 until chat is written.
 - The rates by address and by account are counted by each instance, in memory.
 - The management endpoints sit under `/actuator/`, the prefix of the first version. A rename is
   planned with the public API.

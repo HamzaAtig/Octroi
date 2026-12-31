@@ -91,3 +91,69 @@ func TestRejectPoisonedIsOnUnlessTurnedOff(t *testing.T) {
 		t.Error("OCTROI_INGEST_REJECT_POISONED ignored")
 	}
 }
+
+// With nothing set there is no provider of vectors: the service runs without a corpus, and what
+// protects an upload is on.
+func TestCorpusDefaults(t *testing.T) {
+	t.Setenv("MISTRAL_API_KEY", "")
+	t.Setenv("OLLAMA_BASE_URL", "")
+	c, err := Load()
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if c.MistralKey != "" || c.OllamaURL != "" || len(c.CanaryTenants) != 0 {
+		t.Fatalf("a provider or a decoy is on by default: %+v", c)
+	}
+	if c.IngestMaxBytes != 10<<20 || !c.IngestAutoClassify || c.Antivirus != "NOOP" || c.EmbeddingPrimary != "MISTRAL" ||
+		c.MistralURL != "https://api.mistral.ai" || c.EmbeddingDimensions != 0 || c.RequireRLS {
+		t.Fatalf("defaults: %+v", c)
+	}
+}
+
+func TestCorpusSettingsAreRead(t *testing.T) {
+	t.Setenv("OCTROI_ANTIVIRUS", "clamav")
+	t.Setenv("OCTROI_ANTIVIRUS_ADDRESS", "clamd:3310")
+	t.Setenv("OCTROI_EMBEDDING_PRIMARY", "ollama")
+	t.Setenv("OLLAMA_BASE_URL", "http://ollama:11434")
+	t.Setenv("OCTROI_EMBEDDING_DIMENSIONS", "768")
+	t.Setenv("OCTROI_REQUIRE_RLS", "true")
+	t.Setenv("OCTROI_CANARY_TENANTS", "tenant-a, tenant-b")
+	c, err := Load()
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if c.Antivirus != "CLAMAV" || c.AntivirusAddress != "clamd:3310" || c.EmbeddingPrimary != "OLLAMA" || c.OllamaURL != "http://ollama:11434" ||
+		c.EmbeddingDimensions != 768 || !c.RequireRLS || strings.Join(c.CanaryTenants, "|") != "tenant-a|tenant-b" {
+		t.Fatalf("read: %+v", c)
+	}
+}
+
+// A typo must not turn a protection off in silence, and the key of a provider never travels in
+// clear outside this machine.
+func TestCorpusSettingsThatStopTheStart(t *testing.T) {
+	cases := map[string][2]string{
+		"an antivirus that does not exist": {"OCTROI_ANTIVIRUS", "clamv"},
+		"a provider that does not exist":   {"OCTROI_EMBEDDING_PRIMARY", "openai"},
+		"a document limit of zero":         {"OCTROI_INGEST_MAX_BYTES", "0"},
+		"a negative vector size":           {"OCTROI_EMBEDDING_DIMENSIONS", "-1"},
+		"a timeout of zero":                {"OCTROI_EMBEDDING_TIMEOUT_SECONDS", "0"},
+	}
+	for name, setting := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(setting[0], setting[1])
+			if _, err := Load(); err == nil || !strings.Contains(err.Error(), setting[0]) {
+				t.Fatalf("%s=%s: %v", setting[0], setting[1], err)
+			}
+		})
+	}
+	t.Setenv("MISTRAL_API_KEY", "key-123")
+	t.Setenv("MISTRAL_BASE_URL", "http://proxy.example.org")
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "MISTRAL_BASE_URL") || strings.Contains(err.Error(), "key-123") {
+		t.Fatalf("a key sent in clear: %v", err)
+	}
+	t.Setenv("MISTRAL_BASE_URL", "http://127.0.0.1:9000")
+	if _, err := Load(); err != nil {
+		t.Fatalf("a provider on this machine was refused: %v", err)
+	}
+}
