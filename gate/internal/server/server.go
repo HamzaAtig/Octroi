@@ -1,7 +1,11 @@
 // Package server assembles the request chain and the routes. A request meets the checks in this
 // order:
 //
-//	correlation id, response headers, sentinel, token, account gate, authorization, route.
+//	correlation id, response headers, sentinel, rate by address, token, account gate, rate by
+//	account, tenant quota, authorization, route.
+//
+// The rate by address comes before the token is read: verifying a token costs, and a caller who
+// sends many bad ones is stopped first. The rate by account and the tenant quota need the token.
 //
 // Authorization is decided on the path before the route is looked up: without a token every path
 // answers 401, known or not, so the answers do not map what exists.
@@ -18,6 +22,7 @@ import (
 	"github.com/HamzaAtig/Octroi/gate/internal/auth"
 	"github.com/HamzaAtig/Octroi/gate/internal/correlation"
 	"github.com/HamzaAtig/Octroi/gate/internal/httpapi"
+	"github.com/HamzaAtig/Octroi/gate/internal/limit"
 	"github.com/HamzaAtig/Octroi/gate/internal/sentinel"
 )
 
@@ -42,6 +47,14 @@ type Deps struct {
 	// Ready reports whether the service can serve: the database answers.
 	Ready  func(ctx context.Context) error
 	Routes Routes
+	Limits Limits
+}
+
+// Limits caps the calls to the API. A part left nil is not applied.
+type Limits struct {
+	PerAddress *limit.Rate
+	PerAccount *limit.Rate
+	Quota      *limit.Limiter
 }
 
 // New builds the handler of the service.
@@ -73,10 +86,24 @@ func New(d Deps) http.Handler {
 		return a.Account(), ok
 	}
 
+	address := func(r *http.Request) (string, bool) {
+		return sentinel.CallerKey(d.Filter.Proxies.ClientAddress(r)), true
+	}
+	tenant := func(r *http.Request) (string, bool) {
+		a, ok := auth.ActorFrom(r.Context())
+		return a.Tenant, ok && a.Tenant != ""
+	}
+	quotaFailed := func(w http.ResponseWriter, r *http.Request, err error) {
+		httpapi.InternalError(w, r, "quota read failed", err)
+	}
+
 	var h http.Handler = route(mux)
 	h = authorize(h)
+	h = limit.PerTenant(d.Limits.Quota, tenant, quotaFailed, h)
+	h = limit.PerKey(d.Limits.PerAccount, account, h)
 	h = d.Filter.AccountGate(account, h)
 	h = auth.Authenticate(d.Verify, hooks, h)
+	h = limit.PerKey(d.Limits.PerAddress, address, h)
 	h = d.Filter.Wrap(h)
 	h = headers(h)
 	h = correlation.Middleware(h)

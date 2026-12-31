@@ -53,6 +53,19 @@ func TestGuard(t *testing.T) {
 	}
 }
 
+func TestRateLimitsHaveDefaultsAndAreRead(t *testing.T) {
+	c, err := Load()
+	if err != nil || c.RateLimitPerMinute != 60 || c.RateLimitAddressPerMinute != 600 {
+		t.Fatalf("defaults: %d by account, %d by address (%v)", c.RateLimitPerMinute, c.RateLimitAddressPerMinute, err)
+	}
+	t.Setenv("OCTROI_RATE_LIMIT_PER_MINUTE", "5")
+	t.Setenv("OCTROI_RATE_LIMIT_ADDRESS_PER_MINUTE", "50")
+	c, err = Load()
+	if err != nil || c.RateLimitPerMinute != 5 || c.RateLimitAddressPerMinute != 50 {
+		t.Fatalf("read: %d by account, %d by address (%v)", c.RateLimitPerMinute, c.RateLimitAddressPerMinute, err)
+	}
+}
+
 func TestATypoStopsTheStart(t *testing.T) {
 	t.Setenv("OCTROI_QUOTA_REQUESTS_PER_MINUTE", "12O")
 	t.Setenv("SENTINEL_MODE", "enforced")

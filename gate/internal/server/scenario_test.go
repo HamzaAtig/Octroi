@@ -15,6 +15,7 @@ import (
 	"github.com/HamzaAtig/Octroi/gate/internal/audit"
 	"github.com/HamzaAtig/Octroi/gate/internal/auth"
 	"github.com/HamzaAtig/Octroi/gate/internal/httpapi"
+	"github.com/HamzaAtig/Octroi/gate/internal/limit"
 	"github.com/HamzaAtig/Octroi/gate/internal/sentinel"
 	"github.com/HamzaAtig/Octroi/gate/internal/store"
 	"github.com/HamzaAtig/Octroi/gate/internal/testissuer"
@@ -112,6 +113,17 @@ func (noAudit) Recent(context.Context, store.Query) ([]store.Record, error) { re
 
 func newWorld(t *testing.T, mode sentinel.Mode, proxies ...string) *world {
 	t.Helper()
+	return newLimitedWorld(t, mode, caps{}, proxies...)
+}
+
+// caps are the limits of a world. Zero leaves a limit out.
+type caps struct {
+	perAddress, perAccount int64
+	quota                  limit.TenantQuota
+}
+
+func newLimitedWorld(t *testing.T, mode sentinel.Mode, c caps, proxies ...string) *world {
+	t.Helper()
 	iss := testissuer.New(t)
 	verify, err := auth.OIDC(auth.Options{Issuer: iss.URL, Audiences: []string{"octroi-api"}})
 	if err != nil {
@@ -130,12 +142,37 @@ func newWorld(t *testing.T, mode sentinel.Mode, proxies ...string) *world {
 	filter := &sentinel.Filter{Mode: mode, Monitor: monitor, Honeytokens: w.tokens, Audit: w.events,
 		Proxies: trusted, Headers: SecurityHeaders, Now: func() time.Time { return *clock }}
 	quotaDefaults := httpapi.QuotaDefaults{RequestsPerMinute: 120, TokensPerMinute: 100000}
-	w.handler = New(Deps{Verify: verify, Filter: filter, Routes: Routes{
+	tick := func() time.Time { return *clock }
+	var limits Limits
+	if c.perAddress > 0 {
+		limits.PerAddress = limit.NewRate(c.perAddress, 100, tick)
+	}
+	if c.perAccount > 0 {
+		limits.PerAccount = limit.NewRate(c.perAccount, 100, tick)
+	}
+	quotas := limit.NewQuotas(c.quota, func(context.Context) (map[string]limit.TenantQuota, error) {
+		w.tenants.mu.Lock()
+		defer w.tenants.mu.Unlock()
+		found := map[string]limit.TenantQuota{}
+		for tenant, q := range w.tenants.quotas {
+			found[tenant] = limit.TenantQuota{RequestsPerMinute: q.RequestsPerMinute, TokensPerMinute: q.TokensPerMinute}
+		}
+		return found, nil
+	}, time.Hour, tick)
+	if c.quota != (limit.TenantQuota{}) {
+		limits.Quota = &limit.Limiter{Quotas: quotas, Usage: limit.NewMemory(100), Now: tick}
+		quotaDefaults = httpapi.QuotaDefaults{RequestsPerMinute: c.quota.RequestsPerMinute, TokensPerMinute: c.quota.TokensPerMinute}
+	}
+	quotaUpdate := httpapi.NewTenantQuotaUpdate(w.tenants, quotaDefaults)
+	w.handler = New(Deps{Verify: verify, Filter: filter, Limits: limits, Routes: Routes{
 		Audit:           httpapi.NewAudit(noAudit{}),
 		TenantPolicy:    httpapi.NewTenantPolicy(w.tenants, httpapi.PolicyDefaults{ModerationWarn: 2, ModerationBlock: 4, RejectPoisoned: true}),
 		TenantPolicySet: httpapi.NewTenantPolicyUpdate(w.tenants, httpapi.PolicyDefaults{ModerationWarn: 2, ModerationBlock: 4, RejectPoisoned: true}),
 		TenantQuota:     httpapi.NewTenantQuota(w.tenants, quotaDefaults),
-		TenantQuotaSet:  httpapi.NewTenantQuotaUpdate(w.tenants, quotaDefaults),
+		TenantQuotaSet: http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+			quotaUpdate.ServeHTTP(rw, r)
+			quotas.Drop()
+		}),
 		Sentinel:        httpapi.NewSentinel(monitor),
 		SentinelRelease: httpapi.NewSentinelRelease(monitor),
 	}})
@@ -567,5 +604,113 @@ func TestPanicIsContained(t *testing.T) {
 	h.ServeHTTP(rec, httptest.NewRequest("GET", "/x", nil))
 	if rec.Code != 500 || strings.TrimSpace(rec.Body.String()) != `{"error":"internal_error","message":"Unexpected server error"}` {
 		t.Fatalf("got %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+const (
+	rateRefused   = `{"error":"rate_limit_exceeded"}`
+	quotaRefused  = `{"error":"tenant_rate_limit_exceeded"}`
+	budgetRefused = `{"error":"tenant_token_budget_exceeded"}`
+)
+
+// One account asks too much. It is slowed wherever it connects from. Its neighbour at the same
+// address is not, and the management endpoints stay reachable for it.
+func TestBusyAccountIsSlowedNotItsNeighbours(t *testing.T) {
+	w := newLimitedWorld(t, sentinel.Off, caps{perAccount: 3})
+	alice := w.token("alice", "tenant-a", "OPS")
+	bob := w.token("bob", "tenant-a")
+
+	for i := 1; i <= 3; i++ {
+		// No route answers under the API yet: a call that passes every check ends in 404.
+		w.expect(w.do(call{from: office, path: "/api/v1/chat", token: alice}), 404, "a call inside the allowance")
+	}
+	a := w.do(call{from: office, path: "/api/v1/chat", token: alice})
+	w.expect(a, 429, "the fourth call of the minute")
+	if a.body != rateRefused || a.header.Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("refusal: %s %v", a.body, a.header)
+	}
+	w.expect(w.do(call{from: other, path: "/api/v1/chat", token: alice}), 429, "the same account from another address")
+	w.expect(w.do(call{from: office, path: "/api/v1/chat", token: bob}), 404, "another account at the same address")
+	w.expect(w.do(call{from: office, path: "/actuator/tenantquota", token: alice}), 200, "a management endpoint while slowed")
+
+	*w.clock = w.clock.Add(time.Minute)
+	w.expect(w.do(call{from: office, path: "/api/v1/chat", token: alice}), 404, "one minute later")
+}
+
+// An address is counted before the token is read: a caller who sends bad tokens is stopped
+// without the cost of verifying each one, and learns nothing more from the answers.
+func TestAddressIsCountedBeforeTheToken(t *testing.T) {
+	w := newLimitedWorld(t, sentinel.Off, caps{perAddress: 3})
+	for i := 1; i <= 3; i++ {
+		w.expect(w.do(call{from: attacker, path: "/api/v1/chat", token: "not-a-token"}), 401, "a bad token inside the allowance")
+	}
+	a := w.do(call{from: attacker, path: "/api/v1/chat", token: "not-a-token"})
+	w.expect(a, 429, "the fourth call from the address")
+	if a.body != rateRefused {
+		t.Fatalf("refusal: %s", a.body)
+	}
+	// A valid caller at that address is stopped too: the address is what is counted.
+	w.expect(w.do(call{from: attacker, path: "/api/v1/chat", token: w.token("alice", "tenant-a")}), 429, "a valid token from the same address")
+	w.expect(w.do(call{from: office, path: "/api/v1/chat", token: w.token("alice", "tenant-a")}), 404, "the same account from another address")
+	w.expect(w.do(call{from: attacker, path: "/actuator/health"}), 200, "health from the limited address")
+}
+
+// A tenant has one budget for all its people. An operator raises it while the service runs.
+func TestTenantQuotaIsSharedAndChangedLive(t *testing.T) {
+	w := newLimitedWorld(t, sentinel.Off, caps{quota: limit.TenantQuota{RequestsPerMinute: 2, TokensPerMinute: 1000}})
+	alice, bob := w.token("alice", "tenant-a"), w.token("bob", "tenant-a")
+	oscar := w.token("oscar", "tenant-a", "OPS")
+	carol := w.token("carol", "tenant-b")
+
+	// A call with no token is refused by the access rules and costs the tenant nothing.
+	w.expect(w.do(call{from: attacker, path: "/api/v1/chat"}), 401, "no token")
+	w.expect(w.do(call{from: office, path: "/api/v1/chat", token: alice}), 404, "first call of the tenant")
+	w.expect(w.do(call{from: other, path: "/api/v1/chat", token: bob}), 404, "second call of the tenant")
+	a := w.do(call{from: office, path: "/api/v1/chat", token: alice})
+	w.expect(a, 429, "third call of the tenant")
+	if a.body != quotaRefused {
+		t.Fatalf("refusal: %s", a.body)
+	}
+	w.expect(w.do(call{from: office, path: "/api/v1/chat", token: carol}), 404, "another tenant")
+
+	// Reading and changing the quota is not counted against it.
+	a = w.do(call{from: office, method: http.MethodPost, path: "/actuator/tenantquota/tenant-a", token: oscar,
+		body: `{"requestsPerMinute":4}`, headers: map[string]string{"Content-Type": "application/json"}})
+	w.expect(a, 200, "the operator raises the quota")
+	w.expect(w.do(call{from: office, path: "/api/v1/chat", token: alice}), 404, "the call after the change")
+
+	// The size of a request counts against the token budget: 3200 bytes are 800 tokens, on a
+	// budget of 1000. A tenant that has made no call yet meets the budget before the request limit.
+	dave := w.token("dave", "tenant-c")
+	big := strings.Repeat("x", 3200)
+	w.expect(w.do(call{from: office, method: http.MethodPost, path: "/api/v1/chat", token: dave, body: big}), 404, "a large request")
+	a = w.do(call{from: office, method: http.MethodPost, path: "/api/v1/chat", token: dave, body: big})
+	w.expect(a, 429, "a second large request")
+	if a.body != budgetRefused {
+		t.Fatalf("refusal: %s", a.body)
+	}
+}
+
+// The limits sit behind the sentinel. Both refuse with the same status and body, so the answer
+// does not tell a caller which one stopped it. Only the sentinel names a delay.
+func TestQuarantineComesBeforeTheLimits(t *testing.T) {
+	w := newLimitedWorld(t, sentinel.Enforce, caps{perAddress: 2})
+	w.do(call{from: attacker, path: "/.env"})
+	w.do(call{from: attacker, path: "/.env"})
+	for i := 1; i <= 4; i++ {
+		a := w.do(call{from: attacker, path: "/api/v1/chat"})
+		w.expect(a, 429, "a quarantined address")
+		if a.body != rateRefused || a.header.Get("Retry-After") == "" {
+			t.Fatalf("call %d was not answered by the sentinel: %s %v", i, a.body, a.header)
+		}
+	}
+	// An address that is only over its rate gets the same body, and no delay.
+	for i := 1; i <= 2; i++ {
+		w.do(call{from: other, path: "/api/v1/chat"})
+	}
+	a := w.do(call{from: other, path: "/api/v1/chat"})
+	w.expect(a, 429, "an address over its rate")
+	if a.body != rateRefused || a.header.Get("Retry-After") != "" {
+		t.Fatalf("the rate refusal differs from what is expected: %s %v", a.body, a.header)
 	}
 }

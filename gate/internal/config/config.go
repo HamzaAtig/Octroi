@@ -47,6 +47,12 @@ type Config struct {
 	PolicyRejectPoisoned   bool
 	QuotaRequestsPerMinute int
 	QuotaTokensPerMinute   int64
+
+	// RateLimitPerMinute is what one account may ask of the API in a minute.
+	RateLimitPerMinute int64
+	// RateLimitAddressPerMinute is the same for one network address, counted before the token is
+	// read. Higher, since many people can share an address.
+	RateLimitAddressPerMinute int64
 }
 
 // Load reads the environment.
@@ -71,6 +77,9 @@ func Load() (Config, error) {
 		PolicyRejectPoisoned:   r.boolean("OCTROI_INGEST_REJECT_POISONED", true),
 		QuotaRequestsPerMinute: int(r.integer("OCTROI_QUOTA_REQUESTS_PER_MINUTE", 120)),
 		QuotaTokensPerMinute:   r.integer("OCTROI_QUOTA_TOKENS_PER_MINUTE", 100000),
+
+		RateLimitPerMinute:        r.integer("OCTROI_RATE_LIMIT_PER_MINUTE", 60),
+		RateLimitAddressPerMinute: r.integer("OCTROI_RATE_LIMIT_ADDRESS_PER_MINUTE", 600),
 	}
 	if c.StateCache < 0 {
 		r.fail("OCTROI_STATE_CACHE_SECONDS cannot be negative")

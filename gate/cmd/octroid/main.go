@@ -18,6 +18,7 @@ import (
 	"github.com/HamzaAtig/Octroi/gate/internal/auth"
 	"github.com/HamzaAtig/Octroi/gate/internal/config"
 	"github.com/HamzaAtig/Octroi/gate/internal/httpapi"
+	"github.com/HamzaAtig/Octroi/gate/internal/limit"
 	"github.com/HamzaAtig/Octroi/gate/internal/sentinel"
 	"github.com/HamzaAtig/Octroi/gate/internal/server"
 	"github.com/HamzaAtig/Octroi/gate/internal/store"
@@ -86,6 +87,20 @@ func run() error {
 	quotaDefaults := httpapi.QuotaDefaults{
 		RequestsPerMinute: cfg.QuotaRequestsPerMinute, TokensPerMinute: cfg.QuotaTokensPerMinute}
 
+	quotas := limit.NewQuotas(limit.TenantQuota{RequestsPerMinute: cfg.QuotaRequestsPerMinute, TokensPerMinute: cfg.QuotaTokensPerMinute},
+		func(ctx context.Context) (map[string]limit.TenantQuota, error) {
+			found, err := tenants.QuotaOverrides(ctx)
+			if err != nil {
+				return nil, err
+			}
+			overrides := make(map[string]limit.TenantQuota, len(found))
+			for tenant, q := range found {
+				overrides[tenant] = limit.TenantQuota{RequestsPerMinute: q.RequestsPerMinute, TokensPerMinute: q.TokensPerMinute}
+			}
+			return overrides, nil
+		}, cfg.StateCache, nil)
+	quotaUpdate := httpapi.NewTenantQuotaUpdate(tenants, quotaDefaults)
+
 	handler := server.New(server.Deps{
 		Verify: verify,
 		Filter: filter,
@@ -95,9 +110,18 @@ func run() error {
 			TenantPolicy:    httpapi.NewTenantPolicy(tenants, policyDefaults),
 			TenantPolicySet: httpapi.NewTenantPolicyUpdate(tenants, policyDefaults),
 			TenantQuota:     httpapi.NewTenantQuota(tenants, quotaDefaults),
-			TenantQuotaSet:  httpapi.NewTenantQuotaUpdate(tenants, quotaDefaults),
+			// A quota changed here applies to the next request here: the copy is dropped.
+			TenantQuotaSet: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				quotaUpdate.ServeHTTP(w, r)
+				quotas.Drop()
+			}),
 			Sentinel:        httpapi.NewSentinel(monitor),
 			SentinelRelease: httpapi.NewSentinelRelease(monitor),
+		},
+		Limits: server.Limits{
+			PerAddress: limit.NewRate(cfg.RateLimitAddressPerMinute, limit.MaxTracked, nil),
+			PerAccount: limit.NewRate(cfg.RateLimitPerMinute, limit.MaxTracked, nil),
+			Quota:      &limit.Limiter{Quotas: quotas, Usage: limit.NewFallback(store.NewUsage(pool), limit.MaxTracked)},
 		},
 	})
 
