@@ -44,6 +44,9 @@ type Routes struct {
 	Metrics http.Handler
 	// Ingest may be nil, when no corpus is set up: the path then answers like any unknown one.
 	Ingest http.Handler
+	// Chat and ChatStream may be nil, when no corpus or no model is set up.
+	Chat       http.Handler
+	ChatStream http.Handler
 }
 
 // Deps is what the chain needs.
@@ -83,6 +86,12 @@ func New(d Deps) http.Handler {
 	}
 	if d.Routes.Ingest != nil {
 		mux.Handle("POST /api/v1/ingest", d.Routes.Ingest)
+	}
+	if d.Routes.Chat != nil {
+		mux.Handle("POST /api/v1/chat", d.Routes.Chat)
+	}
+	if d.Routes.ChatStream != nil {
+		mux.Handle("POST /api/v1/chat/stream", d.Routes.ChatStream)
 	}
 
 	hooks := auth.Hooks{

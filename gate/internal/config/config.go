@@ -73,6 +73,16 @@ type Config struct {
 	OllamaURL        string
 	OllamaModel      string
 	EmbeddingTimeout time.Duration
+	// The models that answer. A provider is used for chat when it is set up for the vectors.
+	MistralChatModel  string
+	OllamaChatModel   string
+	GenerationTimeout time.Duration
+	// GroundingMode says what is done with an answer the documents do not support: OFF, FLAG
+	// (written to the audit trail) or ENFORCE (withheld under GroundingMinCoverage).
+	GroundingMode        string
+	GroundingMinCoverage float64
+	// CanaryMinScore is how close a question must be to a decoy to count as a search for it.
+	CanaryMinScore float64
 	// EmbeddingDimensions is the size of the vectors. Needed once, to create the vector table.
 	EmbeddingDimensions int
 	// RequireRLS refuses to start when the database does not hold the tenant boundary itself.
@@ -122,6 +132,23 @@ func Load() (Config, error) {
 		EmbeddingDimensions: int(r.integer("OCTROI_EMBEDDING_DIMENSIONS", 0)),
 		RequireRLS:          r.boolean("OCTROI_REQUIRE_RLS", false),
 		CanaryTenants:       list(r.str("OCTROI_CANARY_TENANTS", "")),
+
+		MistralChatModel:     r.str("MISTRAL_CHAT_MODEL", "mistral-large-latest"),
+		OllamaChatModel:      r.str("OLLAMA_CHAT_MODEL", "llama3.1:8b"),
+		GenerationTimeout:    time.Duration(r.integer("OCTROI_GENERATION_TIMEOUT_SECONDS", 60)) * time.Second,
+		GroundingMode:        strings.ToUpper(r.str("OCTROI_GROUNDING_MODE", "FLAG")),
+		GroundingMinCoverage: r.float("OCTROI_GROUNDING_MIN_COVERAGE", 0.3),
+		CanaryMinScore:       r.float("OCTROI_CANARY_MIN_SCORE", 0.5),
+	}
+	// A typo must not turn a check off in silence.
+	if c.GroundingMode != "OFF" && c.GroundingMode != "FLAG" && c.GroundingMode != "ENFORCE" {
+		r.fail("OCTROI_GROUNDING_MODE must be OFF, FLAG or ENFORCE")
+	}
+	if c.GroundingMinCoverage < 0 || c.GroundingMinCoverage > 1 || c.CanaryMinScore < 0 || c.CanaryMinScore > 1 {
+		r.fail("OCTROI_GROUNDING_MIN_COVERAGE and OCTROI_CANARY_MIN_SCORE are shares, from 0 to 1")
+	}
+	if c.GenerationTimeout <= 0 {
+		r.fail("OCTROI_GENERATION_TIMEOUT_SECONDS must be positive")
 	}
 	if c.IngestMaxBytes < 1 {
 		r.fail("OCTROI_INGEST_MAX_BYTES must be positive")

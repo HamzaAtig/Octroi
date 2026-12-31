@@ -19,8 +19,10 @@ import (
 	"github.com/HamzaAtig/Octroi/gate/internal/audit"
 	"github.com/HamzaAtig/Octroi/gate/internal/auth"
 	"github.com/HamzaAtig/Octroi/gate/internal/canary"
+	"github.com/HamzaAtig/Octroi/gate/internal/chat"
 	"github.com/HamzaAtig/Octroi/gate/internal/config"
 	"github.com/HamzaAtig/Octroi/gate/internal/embed"
+	"github.com/HamzaAtig/Octroi/gate/internal/generate"
 	"github.com/HamzaAtig/Octroi/gate/internal/httpapi"
 	"github.com/HamzaAtig/Octroi/gate/internal/ingest"
 	"github.com/HamzaAtig/Octroi/gate/internal/limit"
@@ -138,7 +140,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	deps.Routes.Ingest = documents
+	deps.Routes.Ingest, deps.Routes.Chat, deps.Routes.ChatStream = documents.ingest, documents.chat, documents.chatStream
 	registry := metrics.New()
 	server.Instrument(registry, &deps)
 	publish(registry, canaries, pool, map[string]func() int64{
@@ -173,33 +175,42 @@ func run() error {
 	return srv.Shutdown(shutdown)
 }
 
+// corpusRoutes are the endpoints that read or write the corpus. A nil one is not served.
+type corpusRoutes struct {
+	ingest, chat, chatStream http.Handler
+}
+
 // corpus sets up what takes documents in: the providers that compute the vectors, the vector
-// table with its tenant boundary, the antivirus. It returns the ingestion endpoint, or nil when
-// no provider is set up: the service then runs without a corpus.
+// table with its tenant boundary, the antivirus, and the models that answer from it. It returns
+// the endpoints of the corpus, or none when no provider is set up: the service then runs
+// without a corpus.
 func corpus(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, tenants *store.Tenant, recorder *audit.Recorder,
-	canaries *canary.Registry) (http.Handler, error) {
+	canaries *canary.Registry) (corpusRoutes, error) {
 	providers := map[ingest.Provider]ingest.Embedder{}
+	models := map[ingest.Provider]chat.Generator{}
 	if cfg.MistralKey != "" {
 		providers[ingest.Mistral] = embed.Mistral(cfg.MistralURL, cfg.MistralModel, cfg.MistralKey, cfg.EmbeddingTimeout)
+		models[ingest.Mistral] = generate.Mistral(cfg.MistralURL, cfg.MistralChatModel, cfg.MistralKey, cfg.GenerationTimeout)
 	}
 	if cfg.OllamaURL != "" {
 		providers[ingest.Ollama] = embed.Ollama(cfg.OllamaURL, cfg.OllamaModel, cfg.EmbeddingTimeout)
+		models[ingest.Ollama] = generate.Ollama(cfg.OllamaURL, cfg.OllamaChatModel, cfg.GenerationTimeout)
 	}
 	if len(providers) == 0 {
-		slog.Warn("no embedding provider (MISTRAL_API_KEY or OLLAMA_BASE_URL): the service runs without a corpus, ingestion is not served")
-		return nil, nil
+		slog.Warn("no provider (MISTRAL_API_KEY or OLLAMA_BASE_URL): the service runs without a corpus, ingestion and chat are not served")
+		return corpusRoutes{}, nil
 	}
 	router := embed.Router{Providers: providers, Primary: ingest.Provider(cfg.EmbeddingPrimary)}
 
 	vectors, isolation, err := store.OpenVectors(ctx, pool, cfg.EmbeddingDimensions)
 	if err != nil {
-		return nil, errors.New("vector table: " + err.Error() + " (set OCTROI_EMBEDDING_DIMENSIONS to the size of the vectors of the model)")
+		return corpusRoutes{}, errors.New("vector table: " + err.Error() + " (set OCTROI_EMBEDDING_DIMENSIONS to the size of the vectors of the model)")
 	}
 	switch {
 	case isolation.Enforced:
 		slog.Info("tenant isolation: row-level security is enforced on the vector table")
 	case cfg.RequireRLS:
-		return nil, errors.New("OCTROI_REQUIRE_RLS is set and the database does not hold the tenant boundary: " + isolation.Why)
+		return corpusRoutes{}, errors.New("OCTROI_REQUIRE_RLS is set and the database does not hold the tenant boundary: " + isolation.Why)
 	default:
 		slog.Warn("tenant isolation: only the application holds the tenant boundary on the vector table", "why", isolation.Why)
 	}
@@ -247,7 +258,36 @@ func corpus(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, tenants 
 			}
 		}()
 	}
-	return httpapi.Ingest{Service: service, MaxFile: cfg.IngestMaxBytes, Signal: sentinel.Report}, nil
+
+	// The question is turned into a vector by the provider the corpus was written with: vectors
+	// of two models cannot be compared.
+	questions, err := router.For(ingest.Provider(cfg.EmbeddingPrimary))
+	if err != nil {
+		return corpusRoutes{}, err
+	}
+	asker := &chat.Service{
+		Embedder:  questions,
+		Corpus:    vectors,
+		Generator: generate.Router{Providers: models}.For,
+		Audit:     auditor{recorder},
+		Thresholds: func(ctx context.Context, tenant string) (float64, float64, error) {
+			override, err := tenants.PolicyOverride(ctx, tenant)
+			if err != nil || override == nil {
+				return cfg.PolicyModerationWarn, cfg.PolicyModerationBlock, err
+			}
+			return override.ModerationWarn, override.ModerationBlock, nil
+		},
+		Signal:         sentinel.Report,
+		Markers:        canaries.Markers,
+		CanaryMinScore: cfg.CanaryMinScore,
+		Grounding:      cfg.GroundingMode,
+		MinCoverage:    cfg.GroundingMinCoverage,
+	}
+	return corpusRoutes{
+		ingest:     httpapi.Ingest{Service: service, MaxFile: cfg.IngestMaxBytes, Signal: sentinel.Report},
+		chat:       httpapi.Chat{Service: asker, Signal: sentinel.Report},
+		chatStream: httpapi.Chat{Service: asker, Stream: true, Signal: sentinel.Report},
+	}, nil
 }
 
 // auditor records what the ingestion reports, under the caller's identity.
