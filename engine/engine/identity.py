@@ -137,20 +137,28 @@ def read_target(run):
         known["tenant_routes"] = [route for route in tenant if route not in decoys][:10]
         for route in sorted(decoys):
             run.fact("decoy_declared", route)
+    read_accounts(run)
+    known["client"] = target.get("clientId", "")
+    known["redirect"] = next(iter(lines(target.get("redirectUri")) + lines(target.get("appUrls"))), "")
+    known["issuer_declared"] = target.get("issuer", "").strip()
+
+
+def read_accounts(run):
+    """The tokens of the test accounts and the name of another tenant. Another layer that speaks with an
+    account reads them the same way; what is already known is left as it is."""
+    target, known = run.target, run.known
     for role, name in (("user", "token"), ("other-app", "other_token"), ("other-tenant", "tenant_token")):
         account = next((a for a in target.get("accounts", []) if a.get("role") == role and a.get("secretRef")), None)
-        if account is None:
+        if account is None or name in known or name in run.accounts_read:
             continue
+        run.accounts_read.add(name)                 # a secret that cannot be read is said once
         value, problem = secret_of(account["secretRef"])
         if problem:
             run.note(problem, account["name"])
             continue
         known[name] = value
         run.client.hide(value, f"token of {account['name'] or role}")
-    known["client"] = target.get("clientId", "")
-    known["redirect"] = next(iter(lines(target.get("redirectUri")) + lines(target.get("appUrls"))), "")
-    known["issuer_declared"] = target.get("issuer", "").strip()
-    known["other_tenant"] = (target.get("otherTenant") or "").strip()
+    known.setdefault("other_tenant", (target.get("otherTenant") or "").strip())
 
 
 def refused(status):

@@ -5,6 +5,7 @@ Three rules hold for every request, whatever the check:
   it waits its turn (the declared rate);
   it is recorded with its answer, without any secret (Client.evidence).
 """
+import hashlib
 import json
 import os
 import re
@@ -114,8 +115,10 @@ class Client:
         text = TOKEN_SHAPE.sub("<token>", self.clean(" ".join(text.split())))
         return SECRET_VALUE.sub(lambda m: m.group(1) + "<masked>", text)[:BODY_KEPT]
 
-    def send(self, method, url, headers=None, body=None, shown=None, note=""):
-        """One request. shown replaces the value of a header in the record, for a token built by a check."""
+    def send(self, method, url, headers=None, body=None, shown=None, note="", private=False):
+        """One request. shown replaces the value of a header in the record, for a token built by a check.
+        private: neither what was sent nor what came back is kept, only their sizes and a digest of what
+        was sent. For a text of the person's own file that no result may copy."""
         if not self.scope.allows(url):
             raise OutOfScope(url)
         if len(self.evidence) >= self.limit:
@@ -143,9 +146,12 @@ class Client:
                 for name, value in found.items() if name in KEPT_HEADERS}
         sent = {name: (shown or {}).get(name, self.clean(value)) for name, value in headers.items()
                 if name not in ("User-Agent", "Accept")}
+        sent_body = self.clean(data.decode("utf-8", "replace"))[:300] if data else ""
+        if private:
+            sent_body = f"<not kept: {len(data or b'')} bytes, sha256 {hashlib.sha256(data or b'').hexdigest()[:16]}>"
         record = {"id": f"e{len(self.evidence) + 1}", "note": note, "method": method, "url": self.clean(url), "sent": sent,
-                  "sentBody": self.clean(data.decode("utf-8", "replace"))[:300] if data else "", "status": status,
-                  "headers": kept, "body": self.kept_body(text),
+                  "sentBody": sent_body, "status": status,
+                  "headers": kept, "body": f"<not kept: {len(text)} characters>" if private else self.kept_body(text),
                   "ms": round((time.monotonic() - started) * 1000)}
         self.evidence.append(record)
         return Answer(status, found, text, record["id"])
@@ -221,6 +227,7 @@ class Run:
         self.notes = []                 # what was missing or left aside, as codes the pages put into words
         self.forced = {}                # check id -> who asked for it (human, llm) though the engine would leave it aside
         self.decisions = []             # who decided what, as codes and counts: the trace of the steering
+        self.accounts_read = set()      # the test accounts whose secret was already asked for
         self.started = time.time()
         for row in target.get("services") or []:
             self.known.setdefault(row.get("kind"), row.get("url"))      # the first address of each kind

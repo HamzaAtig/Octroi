@@ -31,6 +31,12 @@ export interface Target {
   /** Read-only routes that hold data of the tenant of the test account, and the name of another tenant. */
   tenantPaths: string;
   otherTenant: string;
+  /** What the checks on the assistant need: its route, how it words a refusal, the ingestion route, and where
+   *  the probes of the person are kept (a file reference, never the texts). Empty: those checks are left aside. */
+  assistantPath: string;
+  assistantRefusals: string;
+  ingestPath: string;
+  probesRef: string;
   /** What the target is made of: ids of the closed lists. A layer left empty is to be discovered. */
   stack: string[];
   ranges: string;
@@ -51,7 +57,8 @@ export type Missing = "name" | "address" | "authorized";
 export function emptyTarget(): Target {
   return {
     id: `t${Date.now().toString(36)}`, name: "", environment: "test", description: "", appType: "assistant", appUrls: "",
-    apiBase: "", openapi: "", apiInclude: "", apiExclude: "", hosts: "", ports: "", adminEndpoints: "", decoyPaths: "", issuer: "", clientId: "", redirectUri: "", probePath: "", tenantPaths: "", otherTenant: "", stack: [],
+    apiBase: "", openapi: "", apiInclude: "", apiExclude: "", hosts: "", ports: "", adminEndpoints: "", decoyPaths: "", issuer: "", clientId: "", redirectUri: "", probePath: "", tenantPaths: "", otherTenant: "",
+    assistantPath: "", assistantRefusals: "", ingestPath: "", probesRef: "", stack: [],
     ranges: "", origin: "inside", partners: [], services: [], accounts: [], window: "", maxRate: "5", destructive: false, contact: "",
     authorized: false, authorizationRef: "",
   };

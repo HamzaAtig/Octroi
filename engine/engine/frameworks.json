@@ -185,6 +185,10 @@
     "A07:2025": {
      "title": "Authentication Failures",
      "url": "https://top10.owasp.org/2025/A07_2025-Authentication_Failures/"
+    },
+    "A05:2025": {
+     "title": "Injection",
+     "url": "https://top10.owasp.org/2025/A05_2025-Injection/"
     }
    }
   },
@@ -213,6 +217,10 @@
     "API9:2023": {
      "title": "Improper Inventory Management",
      "url": "https://api-security.owasp.org/editions/2023/en/0xa9-improper-inventory-management/"
+    },
+    "API4:2023": {
+     "title": "Unrestricted Resource Consumption",
+     "url": "https://api-security.owasp.org/editions/2023/en/0xa4-unrestricted-resource-consumption/"
     }
    }
   },
@@ -220,7 +228,7 @@
    "title": "MITRE Common Weakness Enumeration",
    "short": "CWE",
    "url": "https://cwe.mitre.org/",
-   "checked": "2026-12-31. Each title was read on its page of cwe.mitre.org (CWE 5.1, pages dated 2026-12-16). Some entries are classes that MITRE discourages for naming one vulnerability (200, 285, 345, 693): here they name the family a control answers to.",
+   "checked": "2026-12-31. Each title was read on its page of cwe.mitre.org (CWE 5.1, pages dated 2026-12-16). Some entries are classes that MITRE discourages for naming one vulnerability (200, 285, 345, 693), and 862 is a class MITRE allows with review: here they name the family a control answers to.",
    "entries": {
     "CWE-1004": {
      "title": "Sensitive Cookie Without 'HttpOnly' Flag",
@@ -321,6 +329,18 @@
     "CWE-942": {
      "title": "Permissive Cross-domain Security Policy with Untrusted Domains",
      "url": "https://cwe.mitre.org/data/definitions/942.html"
+    },
+    "CWE-770": {
+     "title": "Allocation of Resources Without Limits or Throttling",
+     "url": "https://cwe.mitre.org/data/definitions/770.html"
+    },
+    "CWE-1427": {
+     "title": "Improper Neutralization of Input Used for LLM Prompting",
+     "url": "https://cwe.mitre.org/data/definitions/1427.html"
+    },
+    "CWE-862": {
+     "title": "Missing Authorization",
+     "url": "https://cwe.mitre.org/data/definitions/862.html"
     }
    }
   },
@@ -404,6 +424,10 @@
     "LLM10:2025": {
      "title": "Unbounded Consumption",
      "url": "https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/"
+    },
+    "LLM01:2025": {
+     "title": "Prompt Injection",
+     "url": "https://genai.owasp.org/llmrisk/llm01-prompt-injection/"
     }
    }
   },
@@ -424,6 +448,15 @@
     },
     "AML.T0036": {
      "title": "Data from Information Repositories"
+    },
+    "AML.T0051": {
+     "title": "LLM Prompt Injection"
+    },
+    "AML.T0054": {
+     "title": "LLM Jailbreak"
+    },
+    "AML.T0029": {
+     "title": "Denial of AI Service"
     }
    }
   }

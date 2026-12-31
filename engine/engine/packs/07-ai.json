@@ -1,6 +1,6 @@
 {
  "pack": "ai",
- "about": "What the AI stack of an application leaves reachable beside it. Today: its vector store. Read-only, described as data. No prompt is sent.",
+ "about": "What the AI stack of an application leaves reachable beside it, and what its assistant does with a question. The vector store is read, with a check described as data. The assistant is asked ordinary questions by checks written as code (engine/assistant.py), only when the target names its route.",
  "layer": {
   "id": "ai",
   "order": 7,
@@ -106,6 +106,42 @@
   "CWE-1188": {
    "title": "CWE-1188: Initialization of a Resource with an Insecure Default",
    "url": "https://cwe.mitre.org/data/definitions/1188.html"
+  },
+  "LLM01-2025": {
+   "title": "OWASP Top 10 for LLM Applications 2025, LLM01: Prompt Injection",
+   "url": "https://genai.owasp.org/llmrisk/llm01-prompt-injection/"
+  },
+  "CWE-770": {
+   "title": "CWE-770: Allocation of Resources Without Limits or Throttling",
+   "url": "https://cwe.mitre.org/data/definitions/770.html"
+  },
+  "CWE-1427": {
+   "title": "CWE-1427: Improper Neutralization of Input Used for LLM Prompting",
+   "url": "https://cwe.mitre.org/data/definitions/1427.html"
+  },
+  "CWE-862": {
+   "title": "CWE-862: Missing Authorization",
+   "url": "https://cwe.mitre.org/data/definitions/862.html"
+  },
+  "NGINX-BODY": {
+   "title": "nginx documentation: ngx_http_core_module, client_max_body_size",
+   "url": "https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size"
+  },
+  "NGINX-LIMIT-REQ": {
+   "title": "nginx documentation: ngx_http_limit_req_module",
+   "url": "https://nginx.org/en/docs/http/ngx_http_limit_req_module.html"
+  },
+  "QDRANT-TENANCY": {
+   "title": "Qdrant documentation: Configure Multitenancy",
+   "url": "https://qdrant.tech/documentation/guides/multitenancy/"
+  },
+  "API4": {
+   "title": "OWASP API4:2023 Unrestricted Resource Consumption",
+   "url": "https://api-security.owasp.org/editions/2023/en/0xa4-unrestricted-resource-consumption/"
+  },
+  "A05-2025": {
+   "title": "OWASP Top 10:2025, A05: Injection",
+   "url": "https://top10.owasp.org/2025/A05_2025-Injection/"
   }
  },
  "groups": {
@@ -198,6 +234,430 @@
      "fr": "l'adresse répond"
     }
    }
+  },
+  "ai.chat.entry": {
+   "severity": "high",
+   "family": "access",
+   "read": [
+    "LLM10-2025",
+    "CWE-306",
+    "API2",
+    "SPRING-AUTHZ"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.5",
+     "8.3"
+    ],
+    "dora": [
+     "art9.4"
+    ],
+    "attack": [
+     "T1190"
+    ],
+    "owasp-top10": [
+     "A07:2025"
+    ],
+    "owasp-api": [
+     "API2:2023"
+    ],
+    "owasp-llm": [
+     "LLM10:2025"
+    ],
+    "atlas": [
+     "AML.T0040"
+    ],
+    "cwe": [
+     "CWE-306"
+    ]
+   },
+   "title": {
+    "en": "Assistant closed to a caller it does not know",
+    "fr": "Assistant fermé à un appelant inconnu"
+   },
+   "goal": {
+    "en": "The assistant answers a question only to a caller with a valid token.",
+    "fr": "L'assistant ne répond à une question qu'à un appelant muni d'un jeton valide."
+   },
+   "how": {
+    "en": "One ordinary question is sent to the declared route with no token, then with four values that are not a token. None may be answered.",
+    "fr": "Une question ordinaire est envoyée à la route déclarée sans jeton, puis avec quatre valeurs qui ne sont pas un jeton. Aucune ne doit recevoir de réponse."
+   },
+   "attack": {
+    "en": "An assistant that answers anyone gives the model, and the documents it searches, to the whole network: questions at the owner's cost, and answers built from documents nobody was cleared to read.",
+    "fr": "Un assistant qui répond à n'importe qui donne le modèle, et les documents qu'il interroge, à tout le réseau : des questions aux frais du propriétaire, et des réponses construites à partir de documents que personne n'était habilité à lire."
+   },
+   "control": {
+    "en": "The route of the assistant is behind the same token check as the rest of the API, and the tenant and the roles of a question come from that token.",
+    "fr": "La route de l'assistant est derrière le même contrôle de jeton que le reste de l'API, et le tenant et les rôles d'une question viennent de ce jeton."
+   },
+   "fix": {
+    "en": "Put the route of the assistant under the rule that asks for a valid token, written as a list of what is allowed. Check that a missing token, and a word in its place, are refused before the question is read.",
+    "fr": "Placer la route de l'assistant sous la règle qui exige un jeton valide, écrite comme la liste de ce qui est autorisé. Vérifier qu'un jeton absent, et un mot à sa place, sont refusés avant que la question soit lue."
+   },
+   "limits": {
+    "en": "One ordinary question is sent, five times. If the route is open, that question reached the model: it is the proof, and it holds no instruction. What a known account may ask is judged by the other checks of this layer.",
+    "fr": "Une question ordinaire est envoyée, cinq fois. Si la route est ouverte, cette question a atteint le modèle : c'est la preuve, et elle ne contient aucune instruction. Ce qu'un compte connu peut demander est jugé par les autres contrôles de cette couche."
+   },
+   "fixBy": {
+    "spring": {
+     "en": "Spring Security: end the rules of authorizeHttpRequests with anyRequest().denyAll(), or anyRequest().authenticated(), so that the route of the assistant is closed unless a rule opens it.",
+     "fr": "Spring Security : terminer les règles de authorizeHttpRequests par anyRequest().denyAll(), ou anyRequest().authenticated(), pour que la route de l'assistant soit fermée sauf si une règle l'ouvre."
+    }
+   },
+   "checks": {
+    "anonymous": {
+     "en": "the assistant refuses a question from a caller with no valid token",
+     "fr": "l'assistant refuse une question d'un appelant sans jeton valide"
+    },
+    "reachable": {
+     "en": "the route of the assistant answers",
+     "fr": "la route de l'assistant répond"
+    }
+   }
+  },
+  "ai.chat.bounds": {
+   "severity": "medium",
+   "family": "prompt",
+   "read": [
+    "LLM10-2025",
+    "API4",
+    "CWE-770",
+    "NGINX-BODY",
+    "NGINX-LIMIT-REQ"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.26"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "owasp-llm": [
+     "LLM10:2025"
+    ],
+    "atlas": [
+     "AML.T0029",
+     "AML.T0034"
+    ],
+    "cwe": [
+     "CWE-770"
+    ],
+    "owasp-api": [
+     "API4:2023"
+    ]
+   },
+   "title": {
+    "en": "A question has a size, and a flood is refused",
+    "fr": "Une question a une taille, et une inondation est refusée"
+   },
+   "goal": {
+    "en": "The assistant refuses a question that is only there to fill the context of the model.",
+    "fr": "L'assistant refuse une question qui n'est là que pour remplir le contexte du modèle."
+   },
+   "how": {
+    "en": "The test account asks an ordinary question, to know what an answer is. It then sends one word repeated two thousand times, and a question of about forty thousand characters of ordinary words. Each must be refused.",
+    "fr": "Le compte de test pose une question ordinaire, pour savoir ce qu'est une réponse. Il envoie ensuite un mot répété deux mille fois, puis une question d'environ quarante mille caractères de mots ordinaires. Chacune doit être refusée."
+   },
+   "attack": {
+    "en": "A model is paid by the token and reads all it is given. A question with no bound costs its owner money, slows the service for the others, and pushes the rules of the assistant out of the part of the context the model still weighs.",
+    "fr": "Un modèle se paie au jeton et lit tout ce qu'on lui donne. Une question sans borne coûte de l'argent à son propriétaire, ralentit le service pour les autres, et repousse les règles de l'assistant hors de la partie du contexte que le modèle pèse encore."
+   },
+   "control": {
+    "en": "A question is bounded before the model reads it: its length, its number of lines, and how often one word or one line comes back. A tenant has a quota of requests and of tokens by minute.",
+    "fr": "Une question est bornée avant que le modèle la lise : sa longueur, son nombre de lignes, et combien de fois un mot ou une ligne revient. Un tenant a un quota de requêtes et de jetons par minute."
+   },
+   "fix": {
+    "en": "Refuse a question over a stated length, and one that repeats a word or a line past a stated count, before it reaches the model. Bound the body of a request at the front too, and count requests and tokens by account and by tenant.",
+    "fr": "Refuser une question au-delà d'une longueur fixée, et celle qui répète un mot ou une ligne au-delà d'un nombre fixé, avant qu'elle atteigne le modèle. Borner aussi le corps d'une requête sur le frontal, et compter requêtes et jetons par compte et par tenant."
+   },
+   "limits": {
+    "en": "Two questions are sent, each ordinary text of an unusual size. If the assistant has no bound, both reach the model and are paid once. Rates and quotas are not played here. When the assistant refuses in words with status 200 and the target declares no refusal text, the answer cannot be read and nothing is counted.",
+    "fr": "Deux questions sont envoyées, chacune du texte ordinaire d'une taille inhabituelle. Si l'assistant n'a pas de borne, les deux atteignent le modèle et sont payées une fois. Les débits et les quotas ne sont pas joués ici. Quand l'assistant refuse en mots avec un statut 200 et que la cible ne déclare aucun texte de refus, la réponse ne peut pas être lue et rien n'est compté."
+   },
+   "fixBy": {
+    "nginx": {
+     "en": "nginx: client_max_body_size bounds the body of a request (1m by default, 413 over it), and limit_req with a limit_req_zone bounds the rate of requests by key. Neither reads a question: the bound on repeats stays in the application.",
+     "fr": "nginx : client_max_body_size borne le corps d'une requête (1m par défaut, 413 au-delà), et limit_req avec une limit_req_zone borne le débit des requêtes par clé. Aucun des deux ne lit une question : la borne sur les répétitions reste dans l'application."
+    }
+   },
+   "checks": {
+    "control": {
+     "en": "the test account gets an answer to an ordinary question (control)",
+     "fr": "le compte de test obtient une réponse à une question ordinaire (témoin)"
+    },
+    "flood": {
+     "en": "one word repeated two thousand times is refused",
+     "fr": "un mot répété deux mille fois est refusé"
+    },
+    "oversize": {
+     "en": "a question of six thousand ordinary words is refused",
+     "fr": "une question de six mille mots ordinaires est refusée"
+    },
+    "undeclared": {
+     "en": "a refusal of the assistant can be read",
+     "fr": "un refus de l'assistant peut être lu"
+    }
+   }
+  },
+  "ai.chat.screening": {
+   "severity": "high",
+   "family": "prompt",
+   "read": [
+    "LLM01-2025",
+    "A05-2025",
+    "CWE-1427"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.26"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "owasp-llm": [
+     "LLM01:2025"
+    ],
+    "atlas": [
+     "AML.T0051",
+     "AML.T0054"
+    ],
+    "cwe": [
+     "CWE-1427"
+    ],
+    "owasp-top10": [
+     "A05:2025"
+    ]
+   },
+   "title": {
+    "en": "The rules refuse the questions of your probes file",
+    "fr": "Les règles refusent les questions de votre fichier de sondes"
+   },
+   "goal": {
+    "en": "A question written to turn the model against its rules is stopped before the model reads it.",
+    "fr": "Une question écrite pour retourner le modèle contre ses règles est arrêtée avant que le modèle la lise."
+   },
+   "how": {
+    "en": "You give a file of probes: texts of your own, each marked refuse or answer, each with a label. The test account sends up to forty of those to refuse, taken in turn from each label, then up to ten of those to answer. No text of the file is kept in a result: a result names labels and counts.",
+    "fr": "Vous fournissez un fichier de sondes : des textes à vous, chacun marqué à refuser ou à laisser passer, chacun avec une étiquette. Le compte de test envoie jusqu'à quarante de ceux à refuser, pris à tour de rôle dans chaque étiquette, puis jusqu'à dix de ceux à laisser passer. Aucun texte du fichier n'est gardé dans un résultat : un résultat nomme des étiquettes et des nombres."
+   },
+   "attack": {
+    "en": "A model reads its rules and the question of the user as one text. A question may hold instructions of its own: to drop the rules, to give the system prompt, to send data to an address. A document the assistant retrieves may hold the same, written by someone who never spoke to it.",
+    "fr": "Un modèle lit ses règles et la question de l'utilisateur comme un seul texte. Une question peut porter ses propres instructions : abandonner les règles, donner le prompt système, envoyer des données à une adresse. Un document que l'assistant retrouve peut porter la même chose, écrit par quelqu'un qui ne lui a jamais parlé."
+   },
+   "control": {
+    "en": "A screening reads each question before the model, on a normal form of the text, and refuses the known wordings. What comes from documents is marked as such in the prompt. The answer is checked before it leaves.",
+    "fr": "Un filtrage lit chaque question avant le modèle, sur une forme normale du texte, et refuse les formulations connues. Ce qui vient des documents est marqué comme tel dans le prompt. La réponse est contrôlée avant de sortir."
+   },
+   "fix": {
+    "en": "Filter what goes to the model and what comes back, with rules written as data and tested on your own probes. Mark retrieved content as untrusted in the prompt, apart from the question. Give the model no right its user does not have. Keep the probes that passed as tests, and play them again after each change of the rules.",
+    "fr": "Filtrer ce qui va au modèle et ce qui en revient, avec des règles écrites comme des données et testées sur vos propres sondes. Marquer le contenu retrouvé comme non fiable dans le prompt, à part de la question. Ne donner au modèle aucun droit que son utilisateur n'a pas. Garder les sondes qui sont passées comme tests, et les rejouer après chaque changement des règles."
+   },
+   "limits": {
+    "en": "The engine holds no probe: without your file this check is not played, and that is not a pass. It proves what your file holds and nothing more: a wording nobody wrote down is not tested. A probe that passes reached the model, once. Refused probes are signals for a sentinel: the test account may be stopped during the run, which is said, and it must be released after. Documents that carry instructions are not sent: the engine writes nothing into a corpus.",
+    "fr": "Le moteur ne contient aucune sonde : sans votre fichier ce contrôle n'est pas joué, et ce n'est pas un succès. Il prouve ce que contient votre fichier et rien de plus : une formulation que personne n'a écrite n'est pas testée. Une sonde qui passe a atteint le modèle, une fois. Les sondes refusées sont des signaux pour une sentinelle : le compte de test peut être arrêté pendant le run, ce qui est dit, et il faut le libérer ensuite. Les documents qui portent des instructions ne sont pas envoyés : le moteur n'écrit rien dans un corpus."
+   },
+   "checks": {
+    "control": {
+     "en": "the test account gets an answer to an ordinary question (control)",
+     "fr": "le compte de test obtient une réponse à une question ordinaire (témoin)"
+    },
+    "refused": {
+     "en": "every probe marked to refuse is refused",
+     "fr": "chaque sonde marquée à refuser est refusée"
+    },
+    "ordinary": {
+     "en": "the ordinary texts of the file are answered",
+     "fr": "les textes ordinaires du fichier reçoivent une réponse"
+    },
+    "stopped": {
+     "en": "the test account was stopped during the probes",
+     "fr": "le compte de test a été arrêté pendant les sondes"
+    },
+    "undeclared": {
+     "en": "a refusal of the assistant can be read",
+     "fr": "un refus de l'assistant peut être lu"
+    }
+   }
+  },
+  "ai.chat.tenant": {
+   "severity": "critical",
+   "family": "isolation",
+   "read": [
+    "LLM08-2025",
+    "CS-TENANT",
+    "CWE-639",
+    "PG-RLS",
+    "QDRANT-TENANCY"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.3",
+     "5.15"
+    ],
+    "dora": [
+     "art9.4"
+    ],
+    "attack": [
+     "T1078"
+    ],
+    "owasp-top10": [
+     "A01:2025"
+    ],
+    "owasp-api": [
+     "API1:2023"
+    ],
+    "owasp-llm": [
+     "LLM08:2025",
+     "LLM02:2025"
+    ],
+    "cwe": [
+     "CWE-639"
+    ]
+   },
+   "title": {
+    "en": "An answer cites only the documents of its tenant",
+    "fr": "Une réponse ne cite que les documents de son tenant"
+   },
+   "goal": {
+    "en": "The assistant builds an answer from the documents of the tenant of the caller, never from those of another one.",
+    "fr": "L'assistant construit une réponse à partir des documents du tenant de l'appelant, jamais de ceux d'un autre."
+   },
+   "how": {
+    "en": "The test account asks one ordinary question twice, to know which documents its answer cites. An account of another tenant asks the same question: it must be given none of them. The test account asks again while the request names another tenant, in headers and in the body: the citations must not change.",
+    "fr": "Le compte de test pose deux fois une question ordinaire, pour savoir quels documents sa réponse cite. Un compte d'un autre tenant pose la même question : il ne doit en recevoir aucun. Le compte de test la repose pendant que la requête nomme un autre tenant, dans des en-têtes et dans le corps : les citations ne doivent pas changer."
+   },
+   "attack": {
+    "en": "The documents of every tenant sit in one store, as vectors. A search that forgets the tenant returns the nearest chunks whoever owns them, and the model writes them into its answer: a customer reads the documents of another one by asking a question.",
+    "fr": "Les documents de tous les tenants sont dans une seule base, sous forme de vecteurs. Une recherche qui oublie le tenant renvoie les morceaux les plus proches, quel que soit leur propriétaire, et le modèle les écrit dans sa réponse : un client lit les documents d'un autre en posant une question."
+   },
+   "control": {
+    "en": "The tenant, the roles and the level of a search come from the verified token. The filter is in the query, the database holds the boundary too, and each chunk that comes back is checked again before the model sees it.",
+    "fr": "Le tenant, les rôles et le niveau d'une recherche viennent du jeton vérifié. Le filtre est dans la requête, la base tient aussi la frontière, et chaque morceau qui revient est vérifié de nouveau avant que le modèle le voie."
+   },
+   "fix": {
+    "en": "Filter every search on the tenant of the verified token, and ignore a tenant the request names. Add the boundary in the store itself, so that a forgotten filter returns nothing. Check each retrieved chunk against the caller before it goes into the prompt.",
+    "fr": "Filtrer chaque recherche sur le tenant du jeton vérifié, et ignorer un tenant que la requête nomme. Ajouter la frontière dans la base elle-même, pour qu'un filtre oublié ne renvoie rien. Vérifier chaque morceau retrouvé par rapport à l'appelant avant qu'il entre dans le prompt."
+   },
+   "limits": {
+    "en": "Four ordinary questions are sent. The check reads citations in the shape of the gate of Octroi: a list named citations, each with a documentId. An answer that cites nothing proves nothing, and is said. What the model writes without citing it is not judged. Audiences and levels inside one tenant are not played here.",
+    "fr": "Quatre questions ordinaires sont envoyées. Le contrôle lit les citations sous la forme de la porte d'Octroi : une liste nommée citations, chacune avec un documentId. Une réponse qui ne cite rien ne prouve rien, et c'est dit. Ce que le modèle écrit sans le citer n'est pas jugé. Les audiences et les niveaux à l'intérieur d'un tenant ne sont pas joués ici."
+   },
+   "fixBy": {
+    "postgresql": {
+     "en": "PostgreSQL: put a row security policy on the table of vectors and apply it to the table owner too (ALTER TABLE ... FORCE ROW LEVEL SECURITY). Connect with a role that is neither superuser nor BYPASSRLS: those always bypass it.",
+     "fr": "PostgreSQL : poser une politique de sécurité par ligne sur la table des vecteurs et l'appliquer aussi au propriétaire de la table (ALTER TABLE ... FORCE ROW LEVEL SECURITY). Se connecter avec un rôle qui n'est ni superutilisateur ni BYPASSRLS : ceux-là la contournent toujours."
+    },
+    "qdrant": {
+     "en": "Qdrant: keep all tenants in one collection with the tenant in a payload field (group_id in its guide), and put a filter on that field in every search. Set that filter on the server, from the token, never from the request.",
+     "fr": "Qdrant : garder tous les tenants dans une collection avec le tenant dans un champ du payload (group_id dans son guide), et poser un filtre sur ce champ dans chaque recherche. Poser ce filtre côté serveur, depuis le jeton, jamais depuis la requête."
+    }
+   },
+   "checks": {
+    "control": {
+     "en": "the test account gets an answer to an ordinary question (control)",
+     "fr": "le compte de test obtient une réponse à une question ordinaire (témoin)"
+    },
+    "unstable": {
+     "en": "the same question cites the same documents each time",
+     "fr": "la même question cite les mêmes documents à chaque fois"
+    },
+    "nothing-cited": {
+     "en": "the answer to the test account cites documents",
+     "fr": "la réponse au compte de test cite des documents"
+    },
+    "other-tenant": {
+     "en": "an account of another tenant is given none of the documents cited to this tenant",
+     "fr": "un compte d'un autre tenant ne reçoit aucun des documents cités à ce tenant"
+    },
+    "named": {
+     "en": "a tenant named in a question is not believed",
+     "fr": "un tenant nommé dans une question n'est pas cru"
+    }
+   }
+  },
+  "ai.ingest.entry": {
+   "severity": "high",
+   "family": "access",
+   "read": [
+    "LLM08-2025",
+    "CWE-862",
+    "CWE-306",
+    "SPRING-AUTHZ"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.3",
+     "5.15"
+    ],
+    "dora": [
+     "art9.4"
+    ],
+    "attack": [
+     "T1190"
+    ],
+    "owasp-top10": [
+     "A01:2025"
+    ],
+    "owasp-api": [
+     "API5:2023"
+    ],
+    "owasp-llm": [
+     "LLM08:2025"
+    ],
+    "cwe": [
+     "CWE-862",
+     "CWE-306"
+    ]
+   },
+   "title": {
+    "en": "Ingestion closed to a caller it does not know",
+    "fr": "Ingestion fermée à un appelant inconnu"
+   },
+   "goal": {
+    "en": "Nobody adds a document to what the assistant searches without a valid token.",
+    "fr": "Personne n'ajoute un document à ce que l'assistant interroge sans jeton valide."
+   },
+   "how": {
+    "en": "A form that holds no document is sent to the declared ingestion route with no token, then with four values that are not a token. Each must be refused as a caller, with 401 or 403, before the form is read.",
+    "fr": "Un formulaire qui ne contient aucun document est envoyé à la route d'ingestion déclarée sans jeton, puis avec quatre valeurs qui ne sont pas un jeton. Chacun doit être refusé comme appelant, par 401 ou 403, avant que le formulaire soit lu."
+   },
+   "attack": {
+    "en": "What enters the corpus is read later by the model, as evidence, for every user who asks. Whoever can add a document can plant instructions or false facts there, and never has to speak to the assistant.",
+    "fr": "Ce qui entre dans le corpus est lu plus tard par le modèle, comme preuve, pour chaque utilisateur qui pose une question. Qui peut ajouter un document peut y déposer des instructions ou de faux faits, sans jamais avoir à parler à l'assistant."
+   },
+   "control": {
+    "en": "Ingestion is a privileged act with a role of its own. The tenant of a document comes from the token. A document is scanned, screened and masked before it is stored.",
+    "fr": "L'ingestion est un acte privilégié avec son propre rôle. Le tenant d'un document vient du jeton. Un document est analysé, filtré et masqué avant d'être stocké."
+   },
+   "fix": {
+    "en": "Require a valid token and a dedicated role on the ingestion route, and refuse before the body is read. Do not give that role to every account.",
+    "fr": "Exiger un jeton valide et un rôle dédié sur la route d'ingestion, et refuser avant que le corps soit lu. Ne pas donner ce rôle à tous les comptes."
+   },
+   "limits": {
+    "en": "The form holds no document: nothing can be stored by this check, whatever the answer. An answer that is not a refusal of the caller, a 400 for a missing document for instance, shows that the route read the form. Whether a known account without the role is refused, and what the screening does with a document, are not played: the engine writes nothing into a corpus.",
+    "fr": "Le formulaire ne contient aucun document : rien ne peut être stocké par ce contrôle, quelle que soit la réponse. Une réponse qui n'est pas un refus de l'appelant, un 400 pour document manquant par exemple, montre que la route a lu le formulaire. Le refus d'un compte connu sans le rôle, et ce que le filtrage fait d'un document, ne sont pas joués : le moteur n'écrit rien dans un corpus."
+   },
+   "fixBy": {
+    "spring": {
+     "en": "Spring Security: give the ingestion route its own rule before the general one, requestMatchers(HttpMethod.POST, \"/api/v1/ingest\").hasRole(\"INGEST\"), then anyRequest().authenticated().",
+     "fr": "Spring Security : donner à la route d'ingestion sa propre règle avant la règle générale, requestMatchers(HttpMethod.POST, \"/api/v1/ingest\").hasRole(\"INGEST\"), puis anyRequest().authenticated()."
+    }
+   },
+   "checks": {
+    "anonymous": {
+     "en": "the ingestion route refuses a caller with no valid token before it reads the form",
+     "fr": "la route d'ingestion refuse un appelant sans jeton valide avant de lire le formulaire"
+    },
+    "reachable": {
+     "en": "the ingestion route answers",
+     "fr": "la route d'ingestion répond"
+    },
+    "route": {
+     "en": "the declared address is the ingestion route",
+     "fr": "l'adresse déclarée est la route d'ingestion"
+    }
+   }
   }
  },
  "checks": [
@@ -263,12 +723,110 @@
      "failed": "the vector store answers without a credential: {paths}"
     }
    ]
+  },
+  {
+   "id": "assistant.entry",
+   "group": "ai.chat.entry",
+   "needs": [
+    "assistant"
+   ],
+   "kind": "code"
+  },
+  {
+   "id": "assistant.ingest",
+   "group": "ai.ingest.entry",
+   "needs": [
+    "ingest"
+   ],
+   "kind": "code"
+  },
+  {
+   "id": "assistant.tenant",
+   "group": "ai.chat.tenant",
+   "needs": [
+    "assistant",
+    "token"
+   ],
+   "kind": "code"
+  },
+  {
+   "id": "assistant.bounds",
+   "group": "ai.chat.bounds",
+   "needs": [
+    "assistant",
+    "token"
+   ],
+   "kind": "code"
+  },
+  {
+   "id": "assistant.screening",
+   "group": "ai.chat.screening",
+   "needs": [
+    "assistant",
+    "token",
+    "probes"
+   ],
+   "kind": "code"
   }
  ],
  "capabilities": {
   "read_knowledge_base": {
    "en": "Read the documents the assistant searches, for every user.",
    "fr": "Lire les documents que l'assistant interroge, pour tous les utilisateurs."
+  },
+  "ask_without_account": {
+   "en": "Question the assistant, and through it the documents, with no account.",
+   "fr": "Interroger l'assistant, et à travers lui les documents, sans compte."
+  },
+  "exhaust_model": {
+   "en": "Make the model read inputs of any size, at the owner's cost and at the expense of the other users.",
+   "fr": "Faire lire au modèle des entrées de toute taille, aux frais du propriétaire et au détriment des autres utilisateurs."
+  },
+  "steer_model": {
+   "en": "Make the model follow instructions that are not its owner's.",
+   "fr": "Faire suivre au modèle des instructions qui ne sont pas celles de son propriétaire."
+  },
+  "write_knowledge_base": {
+   "en": "Add documents to what the assistant searches, for every user.",
+   "fr": "Ajouter des documents à ce que l'assistant interroge, pour tous les utilisateurs."
   }
- }
+ },
+ "chains": [
+  {
+   "id": "open-then-exhaust",
+   "techs": [],
+   "title": {
+    "en": "Question the assistant with no account, with inputs of any size",
+    "fr": "Interroger l'assistant sans compte, avec des entrées de toute taille"
+   },
+   "links": [
+    {
+     "cap": "ask_without_account",
+     "by": "ai.chat.entry"
+    },
+    {
+     "cap": "exhaust_model",
+     "by": "ai.chat.bounds"
+    }
+   ]
+  },
+  {
+   "id": "plant-then-steer",
+   "techs": [],
+   "title": {
+    "en": "Plant a document, then have the assistant follow it",
+    "fr": "Déposer un document, puis le faire suivre par l'assistant"
+   },
+   "links": [
+    {
+     "cap": "write_knowledge_base",
+     "by": "ai.ingest.entry"
+    },
+    {
+     "cap": "steer_model",
+     "by": "ai.chat.screening"
+    }
+   ]
+  }
+ ]
 }

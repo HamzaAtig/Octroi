@@ -480,11 +480,15 @@ class Targets:
     TEXTS = {"name": 120, "description": 300, "appUrls": 2000, "apiBase": 300, "openapi": 300, "apiInclude": 2000,
              "apiExclude": 2000, "hosts": 2000, "ports": 200, "adminEndpoints": 300, "ranges": 2000, "window": 200,
              "maxRate": 6, "contact": 200, "authorizationRef": 200, "issuer": 300, "clientId": 120, "redirectUri": 300,
-             "probePath": 300, "decoyPaths": 1000, "tenantPaths": 1000, "otherTenant": 120}
+             "probePath": 300, "decoyPaths": 1000, "tenantPaths": 1000, "otherTenant": 120,
+             "assistantPath": 300, "assistantRefusals": 1000, "ingestPath": 300, "probesRef": 300}
     ROWS = {"partners": ("name", "url"), "accounts": ("name", "role", "tenant", "secretRef"), "services": ("kind", "url")}
     ID = re.compile(r"^t[a-z0-9]{1,20}$")
     # Where a secret is kept, never the secret: a token typed here would be written to a file.
     SECRET = re.compile(r"^(|env:[A-Za-z_][A-Za-z0-9_]*|file:[^\n]+)$")
+    # Where the probes of the person are kept, never the probes: a text typed here would be written to a file.
+    PROBES = re.compile(r"^(|file:[^\n]+)$")
+    PATH = re.compile(r"^(|/[^\s]*)$")
 
     def __init__(self, path, catalogue=None):
         self.path = path
@@ -514,6 +518,11 @@ class Targets:
             if not isinstance(value, str) or len(value) > most:
                 raise ValueError(field)
             out[field] = value.strip()
+        if not self.PROBES.match(out["probesRef"]):
+            raise ValueError("probesRef")
+        for field in ("assistantPath", "ingestPath"):
+            if not self.PATH.match(out[field]):
+                raise ValueError(field)
         for field, allowed in self.catalogue["enums"].items():
             if raw.get(field, allowed[0]) not in allowed:
                 raise ValueError(field)
@@ -958,8 +967,13 @@ def practice_target(folder, targets):
     played by the engine, on a target that lives in this process and holds nothing.
     Returns what to call before each campaign: the practice tokens live five minutes."""
     import training
-    practice, _ = training.start(["redirect", "cookies", "admin-user", "weak-secret"])
+    practice, _ = training.start(["redirect", "cookies", "admin-user", "weak-secret", "chat-unbounded", "chat-unscreened", "ingest-open"])
     files = [os.path.join(folder, name) for name in ("practice-token", "practice-other-token", "practice-tenant-token")]
+    # The probes of the practice assistant are stand-ins: one made-up word that its rule stops. A real file
+    # holds the texts of the person who tests, and stays with that person.
+    probes = os.path.join(folder, "practice-probes")
+    with open(probes, "w", encoding="utf-8") as f:
+        f.write(training.practice_probes())
 
     def refresh():
         for path, token in zip(files, (practice.mint(), practice.mint("bob", audience=training.OTHER),
@@ -967,7 +981,7 @@ def practice_target(folder, targets):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(token)
     refresh()
-    target = training.target_of(practice, *files)
+    target = training.target_of(practice, *files, probes_file=probes)
     targets.save(target["id"], {**target, "maxRate": "20"})
     return refresh
 

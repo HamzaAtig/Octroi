@@ -129,7 +129,7 @@ export default function CampaignLaunch({ run, onChanged }: { run: LaunchState["r
                     {t(steering === "pseudo" ? "steer.auto.text" : steering === "human" ? "steer.hitl.text" : "steer.llm.text")}
                   </div>
                 </div>
-                <div className="text-lab-ink2 text-xs">{t("campaign.rules", { rate: target?.maxRate || "5" })}</div>
+                <div className="text-lab-ink2 text-xs">{t(target?.assistantPath || target?.ingestPath ? "campaign.rules.assistant" : "campaign.rules", { rate: target?.maxRate || "5" })}</div>
               </div>
             )}
             {plan?.blocked && <Notice tone="danger">{t(`campaign.error.${plan.blocked}` as MessageKey)}</Notice>}

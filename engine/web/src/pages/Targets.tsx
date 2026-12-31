@@ -149,6 +149,13 @@ export default function Targets() {
             <Field label={t("targets.otherTenant")} hint={t("targets.otherTenant.hint")}>{text("otherTenant", 0, "globex")}</Field>
           </Section>
 
+          <Section title={t("targets.s.assistant")} hint={t("targets.assistant.hint")}>
+            <Field label={t("targets.assistantPath")} hint={t("targets.assistantPath.hint")}>{text("assistantPath", 0, "/api/v1/chat")}</Field>
+            <Field label={t("targets.assistantRefusals")} hint={t("targets.assistantRefusals.hint")}>{text("assistantRefusals", 2, "I cannot help with that request.")}</Field>
+            <Field label={t("targets.ingestPath")} hint={t("targets.ingestPath.hint")}>{text("ingestPath", 0, "/api/v1/ingest")}</Field>
+            <Field label={t("targets.probesRef")} hint={t("targets.probesRef.hint")}>{text("probesRef", 0, "file:/path/to/probes.tsv")}</Field>
+          </Section>
+
           <Panel title={t("targets.s.stack")} hint={t("targets.stack.hint")}>
             <div className="space-y-3">
               <label className="block max-w-xs">

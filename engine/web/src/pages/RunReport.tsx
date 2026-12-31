@@ -355,17 +355,28 @@ function Team({ run, guide }: { run: RunDetail; guide: Guide }) {
       <Panel title={t("team.tofix")}>
         {failed.length === 0 ? <StateWord kind="check" tone="success">{t("team.tofix.none")}</StateWord> : (
           <ol className="space-y-5">
-            {failed.map((v) => {
-              const group = guide.group(v.finding);
+            {/* One card for a group: each of its checks that failed, then the correction once. */}
+            {failed.filter((v, i) => failed.findIndex((other) => other.finding === v.finding) === i).map((first) => {
+              const group = guide.group(first.finding);
+              const mine = failed.filter((v) => v.finding === first.finding);
+              const v = { finding: first.finding, evidence: mine.flatMap((one) => one.evidence ?? []) };
               return (
-                <li key={v.finding + v.name} className="border-l-2 border-lab-danger pl-4">
+                <li key={first.finding} className="border-l-2 border-lab-danger pl-4">
                   <div className="flex flex-wrap items-center gap-2 mb-2">
                     <span className="font-medium text-lab-ink">{group.title}</span>
                     <SeverityBadge severity={group.severity} />
-                    <span className="w-full text-lab-ink2">{guide.check(v.name)}</span>
                   </div>
                   <dl className="space-y-2">
-                    <Field label={t("team.observed")}><code className="font-mono text-xs break-all">{v.detail || t("team.observed.none")}</code></Field>
+                    <Field label={t("team.failed")}>
+                      <ul className="space-y-2">
+                        {mine.map((one) => (
+                          <li key={one.name}>
+                            <div className="text-lab-ink">{guide.check(one.name)}</div>
+                            <div className="text-xs text-lab-ink2 break-words">{t("team.observed")} : {one.detail || t("team.observed.none")}</div>
+                          </li>
+                        ))}
+                      </ul>
+                    </Field>
                     <Field label={t("team.why")}>{group.attack}</Field>
                     <Field label={t("team.control")}>{group.control}</Field>
                     <Field label={t("team.fix")}><span className="text-lab-ink">{group.fix}</span></Field>

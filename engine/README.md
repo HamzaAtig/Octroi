@@ -32,7 +32,8 @@ fault.
 
 A check is of one of two kinds:
 
-- `code`: a function of the engine carries the same id (`@check("identity.jwt.none")`);
+- `code`: a function of the engine carries the same id (`@check("identity.jwt.none")`). The checks on
+  the assistant are of this kind, and send POST requests to its two routes only;
 - `http`: read-only requests and rules about the answers, with no code (`engine/httpcheck.py`).
   Only GET, HEAD, OPTIONS and TRACE are allowed, and no request carries a credential. A rule reads a
   header, a status or a word in the body. A path may name
@@ -56,12 +57,34 @@ the file says how each framework was read. The words of the schema follow ISO/IE
 (layers, technologies), threat (attack), vulnerability (a failed check), control, treatment (fix),
 consequence (capability), risk scenario (chain).
 
-Written today: 36 checks in 32 groups, on the nine layers of the catalogue: survey, hosting, server,
+Written today: 41 checks in 37 groups, on the nine layers of the catalogue: survey, hosting, server,
 front, identity, application, database, AI stack and model. On the front the checks read whether the
 server answers around it and whether a forwarded host is trusted from anyone. On the database they
 read what gives its content without the application: a dump, a file, a console, a store that answers
-anyone. No query is sent to a database. On the AI stack and the model the checks read one thing: whether a vector store or
-a model server answers without a key. No prompt is sent to a model.
+anyone. No query is sent to a database. On the AI stack and the model one check reads whether a vector store or
+a model server answers without a key.
+
+Five checks speak to the assistant of the target (`engine/assistant.py`). They are the only ones that
+send anything else than a read, and they are played only when the target names the route of its
+assistant. What they send is written in that file, in full:
+
+- Entry: one ordinary question with no token, then with four values that are not a token.
+- Ingestion: the upload form with no document, with no token and with the same four values. Only the
+  refusal of the caller is read. Nothing is written into the knowledge base.
+- Tenant boundary of the answers: one ordinary question, asked by the test account, by an account of
+  another tenant, and by the test account while the request names the other tenant. The documents
+  each answer cites are compared.
+- Bounds: one word repeated 2000 times, and 6000 ordinary words. The assistant must refuse both.
+- Screening: the probes of a file that belongs to the person who tests. The engine ships none. Each
+  line of the file is a text in base64, `refuse` or `answer`, and a label. Up to 40 texts to refuse
+  and 10 to answer are sent. Their text and the answers are never kept: the result holds labels,
+  counts and digests. `python3 -m engine.probes from-gate` turns the vectors of the gate into such a
+  file, for who has them.
+
+What they cannot conclude is said in the report: an assistant that refuses with status 200 and whose
+refusal text was not declared, an answer that cites nothing, an account stopped by a sentinel before
+the end of the probes. The body sent is `{"question": "..."}` and the answer is read as JSON with
+`answer` and `citations`: an assistant with another contract is not read yet.
 
 Two groups of the identity layer answer to what a bank asks first:
 
@@ -74,8 +97,9 @@ Two groups of the identity layer answer to what a bank asks first:
   spellings of its address, and with four values that are not a token. None may be served. A server
   that answers 200 to any address is said so, and its spellings are not judged.
 
-Both send reads only. Not played: a write across tenants, a route open to POST alone, what a search
-or a model answer leaks across tenants, and a setting that turns a protection off at start.
+Both send reads only. Not played: a write across tenants, a route open to POST alone, and a setting
+that turns a protection off at start. What an answer of the assistant gives of another tenant is
+played by the check on the assistant, above.
 
 ## Who decides what is played
 

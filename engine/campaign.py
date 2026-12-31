@@ -129,7 +129,10 @@ def wait_for_plan(run, results, say):
     run.decisions.append({"actor": "human", "action": "choose", "offered": len(plan["checks"]), "chosen": len(kept),
                           "added": len(added)})
     say(f"   the operator chose {len(kept)} of {len(plan['checks'])} checks" + (f", and added {len(added)}" if added else ""))
-    return chosen
+    # A check that was not shown could not be chosen: it waits for what another check finds (the login
+    # page, for one). It follows the rule of the engine, and is not written as left aside by the person.
+    shown = {row["check"] for row in plan["checks"]} | {row["check"] for row in more}
+    return chosen | {entry["id"] for entry in core.CHECKS if entry["id"] not in shown}
 
 
 def ask_the_model(run, say):

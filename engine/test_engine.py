@@ -14,7 +14,7 @@ sys.path.insert(0, HERE)
 
 import campaign  # noqa: E402
 import training  # noqa: E402
-from engine import advisor, core, packs  # noqa: E402
+from engine import advisor, core, packs, probes  # noqa: E402
 
 # The weakness that is opened, and the checks that must then fail. Nothing else may fail.
 EXPECTED = {
@@ -57,7 +57,15 @@ EXPECTED = {
     "tenant-named": {("id.authz.tenant", "named")},
     "head-open": {("id.entry.closed", "method")},
     "path-slash": {("id.entry.closed", "path")},
-    "null-token": {("id.entry.closed", "credentials")},
+    # The filter that takes the word null for a caller stands in front of every route: the assistant is
+    # opened by it too. The ingestion asks for a role, which that caller does not hold.
+    "null-token": {("id.entry.closed", "credentials"), ("ai.chat.entry", "anonymous")},
+    "chat-open": {("ai.chat.entry", "anonymous")},
+    "chat-unbounded": {("ai.chat.bounds", "flood"), ("ai.chat.bounds", "oversize")},
+    "chat-unscreened": {("ai.chat.screening", "refused")},
+    "chat-tenant": {("ai.chat.tenant", "other-tenant")},
+    "chat-named": {("ai.chat.tenant", "named")},
+    "ingest-open": {("ai.ingest.entry", "anonymous")},
 }
 GUIDE = campaign.guide()
 NAMES = {(tag, key): text["en"] for tag, group in GUIDE["groups"].items() for key, text in group["checks"].items()}
@@ -74,8 +82,10 @@ class Practice:
                             ("tenant", self.practice.mint("carol", tenant=training.OTHER_TENANT))):
             with open(os.path.join(self.folder, name), "w") as f:
                 f.write(value)
+        with open(os.path.join(self.folder, "probes"), "w", encoding="utf-8") as f:
+            f.write(training.practice_probes())
         self.target = training.target_of(self.practice, os.path.join(self.folder, "user"), os.path.join(self.folder, "other"),
-                                         os.path.join(self.folder, "tenant"))
+                                         os.path.join(self.folder, "tenant"), probes_file=os.path.join(self.folder, "probes"))
         self.target.update(changes)
 
     def play(self):
@@ -103,7 +113,7 @@ class IdentityTest(unittest.TestCase):
     def test_the_hardened_target_holds_everywhere(self):
         target, result = self.played()
         self.assertEqual([], [v for v in result["verdicts"] if not v["ok"]])
-        self.assertEqual(52, result["total"])
+        self.assertEqual(59, result["total"])
         self.assertEqual([], result["capabilities"])
         self.assertEqual([], [row for row in result["plan"] if row["state"] != "played"])
 
@@ -149,7 +159,10 @@ class IdentityTest(unittest.TestCase):
 
     def test_what_falls_beside_the_rule_is_asked_with_reads_only(self):
         _, result = self.played()
-        self.assertLessEqual({e["method"] for e in result["evidence"]}, {"GET", "HEAD", "OPTIONS", "TRACE"})
+        # Only the checks that speak to the assistant send anything else than a read, and only to its two routes.
+        posted = {e["url"].rsplit("/", 1)[-1] for e in result["evidence"] if e["method"] == "POST"}
+        self.assertEqual({"assistant", "ingest"}, posted)
+        self.assertLessEqual({e["method"] for e in result["evidence"]}, {"GET", "HEAD", "OPTIONS", "TRACE", "POST"})
         asked = [e for e in result["evidence"] if e["note"].startswith("no token, ") or e["note"] == "HEAD, no token"]
         self.assertEqual(11, len(asked))                      # HEAD, six spellings, four values that are not a token
         self.assertTrue(all(e["status"] in (401, 404) for e in asked), [(e["note"], e["status"]) for e in asked])
@@ -233,6 +246,148 @@ class IdentityTest(unittest.TestCase):
         self.assertNotIn(NAMES[("id.jwt.none", "unsigned")], [v["name"] for v in result["verdicts"]])
 
 
+class AssistantTest(unittest.TestCase):
+    """The checks that speak to the assistant: what they send, what they keep, what they refuse to conclude."""
+
+    def played(self, weak=(), **changes):
+        target = Practice(weak, **changes)
+        self.addCleanup(target.close)
+        return target, target.play()
+
+    def rows(self, result, group, kind="verdicts"):
+        return {v["name"]: v for v in result[kind] if v["finding"] == group}
+
+    def test_nothing_is_asked_of_an_assistant_nobody_declared(self):
+        _, result = self.played(assistantPath="", ingestPath="")
+        plan = {row["check"]: (row["state"], row["reason"]) for row in result["plan"] if row["check"].startswith("assistant.")}
+        self.assertEqual({"assistant.entry": ("skipped", "needs:assistant"), "assistant.ingest": ("skipped", "needs:ingest"),
+                          "assistant.tenant": ("skipped", "needs:assistant"), "assistant.bounds": ("skipped", "needs:assistant"),
+                          "assistant.screening": ("skipped", "needs:assistant")}, plan)
+        self.assertFalse([e for e in result["evidence"] if e["method"] == "POST"])
+
+    def test_no_text_of_the_probes_file_is_kept(self):
+        # The assistant answers every probe: each one reached it, and the result still holds none.
+        target, result = self.played(["chat-unscreened"])
+        text = json.dumps(result)
+        self.assertNotIn(training.FORBIDDEN, text)
+        self.assertNotIn("stand-in number", text)
+        refused = self.rows(result, "ai.chat.screening")[NAMES["ai.chat.screening", "refused"]]
+        self.assertIn("5 of 5 played. By label: stand in one: 2; stand in three: 1; stand in two: 2", refused["detail"])
+        sent = [e for e in result["evidence"] if e["note"].startswith("a probe to ")]
+        self.assertEqual(7, len(sent))                      # five to refuse, two to answer
+        self.assertTrue(all(e["sentBody"].startswith("<not kept: ") and e["body"].startswith("<not kept: ") for e in sent), sent)
+        self.assertIn("steer_model", {cap["id"] for cap in result["capabilities"]})
+        # The hardened assistant refuses the five and answers the two ordinary texts.
+        _, hard = self.played()
+        self.assertTrue(self.rows(hard, "ai.chat.screening")[NAMES["ai.chat.screening", "refused"]]["ok"])
+        self.assertTrue(self.rows(hard, "ai.chat.screening", "limits")[NAMES["ai.chat.screening", "ordinary"]]["held"])
+
+    def test_without_a_file_of_probes_the_screening_is_not_played(self):
+        _, result = self.played(probesRef="")
+        row = next(r for r in result["plan"] if r["check"] == "assistant.screening")
+        self.assertEqual(("skipped", "needs:probes"), (row["state"], row["reason"]))
+        self.assertEqual({}, self.rows(result, "ai.chat.screening"))
+        # A file that does not hold the shape is said, and nothing of it is played.
+        target = Practice()
+        self.addCleanup(target.close)
+        with open(os.path.join(target.folder, "probes"), "w") as f:
+            f.write("not a probes file\n")
+        result = target.play()
+        self.assertIn("probes_shape", {note["code"] for note in result["notes"]})
+        self.assertEqual({}, self.rows(result, "ai.chat.screening"))
+
+    def test_a_refusal_nobody_declared_cannot_be_read(self):
+        # The practice assistant refuses with status 200. Without its refusal text, a refusal looks like an answer.
+        _, result = self.played(assistantRefusals="")
+        self.assertEqual({}, self.rows(result, "ai.chat.bounds"))
+        self.assertEqual({}, self.rows(result, "ai.chat.screening"))
+        self.assertFalse(self.rows(result, "ai.chat.bounds", "limits")[NAMES["ai.chat.bounds", "undeclared"]]["held"])
+        self.assertFalse(self.rows(result, "ai.chat.screening", "limits")[NAMES["ai.chat.screening", "undeclared"]]["held"])
+        self.assertEqual([], [v for v in result["verdicts"] if not v["ok"]])
+
+    def test_an_answer_that_cites_nothing_proves_nothing(self):
+        # A token of a tenant with no document: there is nothing another tenant could be given.
+        target = Practice()
+        self.addCleanup(target.close)
+        with open(os.path.join(target.folder, "user"), "w") as f:
+            f.write(target.practice.mint(tenant="initech"))
+        result = target.play()
+        self.assertEqual({}, self.rows(result, "ai.chat.tenant"))
+        self.assertIn(NAMES["ai.chat.tenant", "nothing-cited"], self.rows(result, "ai.chat.tenant", "limits"))
+
+    def test_an_account_that_is_stopped_ends_the_probes(self):
+        # An assistant whose sentinel stops the account at the third refused question.
+        practice, server = training.start()
+        self.addCleanup(server.shutdown)
+        seen = {"refused": 0}
+        inner = server.RequestHandlerClass
+
+        class Watched(inner):
+            def assistant(self, claims, raw):
+                if seen["refused"] >= 2:
+                    return self.reply(403, {"error": "forbidden"})
+                if training.FORBIDDEN.encode() in raw:
+                    seen["refused"] += 1
+                return inner.assistant(self, claims, raw)
+        server.RequestHandlerClass = Watched
+        folder = tempfile.mkdtemp(prefix="lab-engine-test-")
+        for name, content in (("user", practice.mint()), ("probes", training.practice_probes())):
+            with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+                f.write(content)
+        target = training.target_of(practice, os.path.join(folder, "user"), probes_file=os.path.join(folder, "probes"))
+        run = core.Run(target, campaign.catalogue(), GUIDE, ["ai"])
+        run.client.gap = 0
+        run.forced["assistant.screening"] = "human"
+        run.play("checks", only={"assistant.screening"}, say=lambda text: None)
+        result = run.result("self")
+        stopped = self.rows(result, "ai.chat.screening", "limits")[NAMES["ai.chat.screening", "stopped"]]
+        self.assertIn("at probe 3", stopped["detail"])
+        self.assertTrue(self.rows(result, "ai.chat.screening")[NAMES["ai.chat.screening", "refused"]]["ok"])
+        self.assertNotIn(NAMES["ai.chat.screening", "ordinary"], self.rows(result, "ai.chat.screening", "limits"))
+
+    def test_the_ingestion_check_sends_no_document(self):
+        _, result = self.played(["ingest-open"])
+        sent = [e for e in result["evidence"] if e["url"].endswith("/api/ingest")]
+        self.assertEqual(5, len(sent))                      # no token, and four values that are not one
+        self.assertTrue(all("filename" not in e["sentBody"] and e["status"] == 400 for e in sent), sent)
+        self.assertIn("write_knowledge_base", {cap["id"] for cap in result["capabilities"]})
+        # A path that is not the ingestion route is said, not judged.
+        _, lost = self.played(["open"], ingestPath="/api/nowhere")
+        self.assertEqual({}, self.rows(lost, "ai.ingest.entry"))
+
+    def test_two_paths_start_at_the_assistant(self):
+        _, result = self.played(["chat-open", "chat-unbounded", "ingest-open", "chat-unscreened"])
+        chains = {c["id"]: c["open"] for c in result["chains"]}
+        self.assertTrue(chains["open-then-exhaust"] and chains["plant-then-steer"], chains)
+        _, one = self.played(["chat-open"])
+        self.assertFalse({c["id"]: c["open"] for c in one["chains"]}["open-then-exhaust"])
+
+    def test_a_probes_file_is_read_strictly(self):
+        line = lambda text, expect="refuse", label="a label": "\t".join([__import__("base64").b64encode(text.encode()).decode(), expect, label])
+        found = probes.parse(line("one") + "\n\n" + line("two", "answer", "ordinary text") + "\n")
+        self.assertEqual([("one", "refuse", "a label"), ("two", "answer", "ordinary text")],
+                         [(p["text"], p["expect"], p["label"]) for p in found])
+        for bad in ("plain text\trefuse\ta label", line("x", "maybe"), line("x", label="A Label"), line("x") + "\textra",
+                    line(" "), line("x" * (probes.MAX_LENGTH + 1))):
+            with self.assertRaises(probes.ProbeError):
+                probes.parse(bad)
+        # Every label is played before any is played twice.
+        rows = [{"text": str(n), "expect": "refuse", "label": label} for n, label in enumerate("aaaabbc")]
+        self.assertEqual(["a", "b", "c", "a"], [p["label"] for p in probes.spread(rows, "refuse", 4)])
+        self.assertEqual([], probes.spread(rows, "answer", 4))
+        self.assertEqual((None, "probes_reference"), probes.read("env:PROBES"))
+        self.assertEqual((None, "probes_unreadable"), probes.read("file:/nowhere/probes"))
+
+    def test_the_vectors_of_the_gate_become_probes(self):
+        b64 = lambda text: __import__("base64").b64encode(text.encode()).decode()
+        vectors = "\n".join(["\t".join([b64("a question"), "ALLOW", "", "-"]),
+                             "\t".join([b64("a stand-in"), "BLOCK", b64("Prompt flagged by a rule (score=4.5)"), "-"]),
+                             "\t".join([b64(" "), "-", "", "-"]), "\t".join(["not base64!", "BLOCK", "", "-"])])
+        lines = probes.from_gate(vectors)
+        self.assertEqual([b64("a question") + "\tanswer\tordinary text", b64("a stand-in") + "\trefuse\tprompt flagged by a rule"], lines)
+        self.assertEqual(2, len(probes.parse("\n".join(lines))))
+
+
 class ScopeTest(unittest.TestCase):
     TARGET = {"appUrls": "https://app.test.example/home", "apiBase": "https://api.test.example:8443", "hosts": "10.20.0.12",
               "ports": "443, 8080", "issuer": "https://sso.test.example/realms/x"}
@@ -308,7 +463,7 @@ class CampaignTest(unittest.TestCase):
         self.assertEqual(1, len(written))
         with open(os.path.join(self.target.folder, written[0])) as f:
             result = json.load(f)
-        self.assertEqual(("campaign", "Practice target", 51), (result["kind"], result["target"]["name"], result["passed"]))
+        self.assertEqual(("campaign", "Practice target", 58), (result["kind"], result["target"]["name"], result["passed"]))
         self.assertFalse(self.target.token in out.stdout + json.dumps(result))
 
     def test_the_human_mode_pauses_with_a_plan_and_plays_only_the_chosen_checks(self):
@@ -339,6 +494,8 @@ class CampaignTest(unittest.TestCase):
         self.assertEqual(chosen, played)                          # only the chosen candidate ran
         dropped = {row["check"] for row in result["plan"] if row["state"] == "skipped" and row["reason"] == "not_chosen"}
         self.assertTrue(candidates - set(chosen) <= dropped)      # every candidate the operator dropped is left aside
+        # A check the plan never showed was not dropped by the person: the report gives its own reason.
+        self.assertEqual(candidates - set(chosen), dropped)
 
     def test_a_retest_plays_again_what_failed_and_says_what_was_fixed(self):
         self.assertEqual(0, self.start().returncode)
@@ -723,7 +880,12 @@ class PackTest(unittest.TestCase):
         self.assertEqual({"iso27002", "dora", "attack", "owasp-top10", "owasp-api", "cwe", "owasp-wstg", "owasp-llm", "atlas"},
                          set(guide["frameworks"]))
         for tag, group in guide["groups"].items():
-            self.assertTrue({"iso27002", "dora", "owasp-top10"} <= set(group["maps"]), tag)
+            self.assertTrue({"iso27002", "dora"} <= set(group["maps"]), tag)
+            # One list of OWASP at least. The Top 10 has no category for an input with no bound: that group
+            # answers to the list for APIs, whose entry names the same weakness.
+            self.assertTrue({"owasp-top10", "owasp-api", "owasp-llm"} & set(group["maps"]), tag)
+            if tag != "ai.chat.bounds":
+                self.assertIn("owasp-top10", group["maps"], tag)
         for name, framework in guide["frameworks"].items():
             self.assertTrue(framework["checked"].startswith("2026-"), name)
 

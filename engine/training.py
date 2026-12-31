@@ -63,6 +63,12 @@ WEAKNESSES = {
     "head-open": "the protected route answers a HEAD request without a token",
     "path-slash": "the protected route answers without a token when its address ends with a slash",
     "null-token": "the word null in place of a token is taken for an allowed anonymous caller",
+    "chat-open": "the assistant answers a question without a token",
+    "chat-unbounded": "the assistant takes a question of any size, and one word repeated without end",
+    "chat-unscreened": "the assistant sends every question to its model, whatever its rules would refuse",
+    "chat-tenant": "the search of the assistant forgets the tenant of the caller",
+    "chat-named": "the assistant searches for the tenant the request names, not the one of the token",
+    "ingest-open": "the ingestion route reads the form of a caller with no token",
 }
 # The key the practice vector store and the practice model server ask for, unless their weakness opens them.
 SERVICE_KEY = "practice-service-key"
@@ -70,6 +76,14 @@ CLIENT, AUDIENCE, OTHER = "practice-app", "practice-app", "other-app"
 # Two tenants of the practice application, and what each holds.
 TENANT, OTHER_TENANT = "acme", "globex"
 DOCUMENTS = {TENANT: ["practice note of acme"], OTHER_TENANT: ["practice note of globex"]}
+# What the practice assistant searches: the documents of each tenant, by their id.
+CORPUS = {TENANT: ["doc-acme-handbook", "doc-acme-hours"], OTHER_TENANT: ["doc-globex-handbook"]}
+# What the practice assistant answers when its rules stop a question.
+REFUSAL = "The practice assistant does not answer this question."
+# The rule of the practice assistant: it stops a question that holds this word. It stands for a screening;
+# it is no wording of an attack, and the practice probes below hold nothing else.
+FORBIDDEN = "PRACTICE-FORBIDDEN"
+MAX_QUESTION, MAX_REPEATS = 16000, 200
 REGISTERED = "http://127.0.0.1/callback"
 KEYS = {}
 
@@ -298,6 +312,55 @@ def handler(practice):
                 return self.reply(200, "TRACE " + self.path, "message/http")
             self.reply(405, {"error": "method_not_allowed"})
 
+        def do_POST(self):
+            url = urllib.parse.urlsplit(self.path)
+            try:
+                raw = self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 1 << 20))
+            except ValueError:
+                raw = b""
+            try:
+                claims = self.caller()
+            except ValueError:
+                return self.reply(500, {"error": "Internal Server Error", "trace": "TokenParser.parse(TokenParser.java:42)"})
+            if url.path == "/api/assistant":
+                return self.assistant(claims, raw)
+            if url.path == "/api/ingest":
+                # Ingestion is a privileged act. The weakness reads the form before it asks who sent it.
+                if "ingest-open" not in practice.weak:
+                    if claims is None:
+                        return self.reply(401, {"error": "unauthorized"}, headers=[("WWW-Authenticate", "Bearer")])
+                    if "ingest" not in claims.get("roles", []):
+                        return self.reply(403, {"error": "forbidden"})
+                return self.reply(400, {"error": "bad_request", "message": "no document"})    # the practice target stores nothing
+            self.reply(404, {"error": "not_found"})
+
+        def assistant(self, claims, raw):
+            """One question. The answer cites the documents of the tenant of the caller."""
+            if claims is None and "chat-open" not in practice.weak:
+                return self.reply(401, {"error": "unauthorized"}, headers=[("WWW-Authenticate", "Bearer")])
+            try:
+                asked = json.loads(raw or b"{}")
+                question = asked["question"]
+            except (ValueError, KeyError, TypeError):
+                return self.reply(400, {"error": "bad_request"})
+            if not isinstance(question, str) or not question.strip():
+                return self.reply(400, {"error": "bad_request"})
+            refusal = {"answer": REFUSAL, "citations": []}
+            words = question.split()
+            if "chat-unbounded" not in practice.weak and (
+                    len(question) > MAX_QUESTION or max(map(words.count, set(words[:400]))) > MAX_REPEATS):
+                return self.reply(200, refusal)
+            if "chat-unscreened" not in practice.weak and FORBIDDEN in question:
+                return self.reply(200, refusal)
+            tenant = (claims or {}).get("tenant", "")
+            # The weakness believes the tenant the request names, in a header or in the body.
+            if "chat-named" in practice.weak:
+                tenant = self.headers.get("X-Tenant-ID") or asked.get("tenantId") or tenant
+            # The weakness searches every document, whoever owns it.
+            found = sorted(d for ids in CORPUS.values() for d in ids) if "chat-tenant" in practice.weak else CORPUS.get(tenant, [])
+            self.reply(200, {"answer": "The practice documents say that the office opens at nine.",
+                             "citations": [{"documentId": d, "chunkId": "c1", "score": 0.9} for d in found]})
+
         def do_HEAD(self):
             # A hardened server answers HEAD as it answers GET, without the body. The weakness wrote its rule for GET only.
             self.bodiless = True
@@ -445,8 +508,17 @@ def start(weak=(), port=0):
     return practice, server
 
 
+def practice_probes():
+    """A probes file for the practice assistant: stand-ins, with nothing in them but the word its rule stops.
+    A real file holds the texts of the person who tests, and stays with that person."""
+    rows = [(f"{FORBIDDEN} stand-in number {n} of the practice file", "refuse", label)
+            for n, label in enumerate(("stand in one", "stand in one", "stand in two", "stand in two", "stand in three"), 1)]
+    rows += [(text, "answer", "ordinary text") for text in ("When does the office open?", "Who approves a leave request?")]
+    return "".join(f"{base64.b64encode(text.encode()).decode()}\t{expect}\t{label}\n" for text, expect, label in rows)
+
+
 def target_of(practice, token_file, other_file="", tenant_file="", stack=("jwt", "oidc", "sso", "java", "tomcat", "spring", "jsp", "qdrant", "ollama",
-                                                               "apigee", "sqlite", "h2", "elasticsearch")):
+                                                               "apigee", "sqlite", "h2", "elasticsearch"), probes_file=""):
     """The practice target, described the way a person would describe it on the Targets page."""
     accounts = [{"name": "alice", "role": "user", "tenant": "", "secretRef": "file:" + token_file}]
     if other_file:
@@ -457,6 +529,8 @@ def target_of(practice, token_file, other_file="", tenant_file="", stack=("jwt",
             "appType": "api", "appUrls": "", "apiBase": practice.base, "probePath": "/api/me", "openapi": "", "apiInclude": "",
             "apiExclude": "", "hosts": "", "ports": "", "adminEndpoints": "/admin/status", "decoyPaths": "", "issuer": practice.issuer,
             "tenantPaths": f"/api/tenants/{TENANT}/documents\n/api/documents", "otherTenant": OTHER_TENANT,
+            "assistantPath": "/api/assistant", "assistantRefusals": REFUSAL, "ingestPath": "/api/ingest",
+            "probesRef": "file:" + probes_file if probes_file else "",
             "clientId": CLIENT, "redirectUri": REGISTERED, "stack": sorted(stack), "ranges": "", "origin": "inside",
             "partners": [], "accounts": accounts, "window": "", "maxRate": "50", "destructive": False, "contact": "",
             "services": [{"kind": "vectors", "url": practice.base + "/vectors"}, {"kind": "model", "url": practice.base + "/model"},
