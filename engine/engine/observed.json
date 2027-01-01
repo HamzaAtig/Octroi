@@ -103,7 +103,8 @@
   },
   "HEADER_SEEN": {
    "en": "Header as received",
-   "fr": "En-tête tel que reçu"
+   "fr": "En-tête tel que reçu",
+   "proof": "present"
   },
   "HOST_NOT_REFLECTED": {
    "en": "Forged host not reflected",
@@ -202,6 +203,11 @@
    "fr": "Chemins qui répondent",
    "proof": "proven"
   },
+  "LOGIN_REACHABLE": {
+   "en": "Management login reachable",
+   "fr": "Connexion d'administration joignable",
+   "proof": "present"
+  },
   "PKCE_METHODS": {
    "en": "PKCE methods published",
    "fr": "Méthodes PKCE publiées",
@@ -230,6 +236,10 @@
    "en": "TRACE echoed the request",
    "fr": "TRACE a renvoyé la requête",
    "proof": "proven"
+  },
+  "REQUEST_NOT_ECHOED": {
+   "en": "TRACE did not echo the request",
+   "fr": "TRACE n'a pas renvoyé la requête"
   },
   "RETURN_ADDRESSES_ACCEPTED": {
    "en": "Look-alike return addresses accepted",

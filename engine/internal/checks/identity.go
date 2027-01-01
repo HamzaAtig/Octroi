@@ -125,6 +125,12 @@ func letIn(run *campaign.Run, answer *campaign.Answer) bool {
 	return served(answer.Status) && !run.Declined(answer)
 }
 
+// keptOut: not served and answered as a client that may not come in: any 3xx or 4xx, or a refusal in
+// words. A target may refuse with a 404 or a 400 as well as with a 401.
+func keptOut(run *campaign.Run, answer *campaign.Answer) bool {
+	return (answer.Status >= 300 && answer.Status < 500) || run.Declined(answer)
+}
+
 // turnedAway: refused by its status, or in the words the target declares for a refusal it answers 200.
 func turnedAway(run *campaign.Run, answer *campaign.Answer) bool {
 	return refused(answer.Status) || run.Declined(answer)
@@ -190,8 +196,9 @@ func identityEntry(run *campaign.Run) error {
 		known["route"] = nil
 		return nil
 	}
-	away := turnedAway(run, bare)
-	run.Verdict("id.entry", "no-token", away,
+	away := keptOut(run, bare)
+	// Served is a 2xx. An error of the server serves nothing: it is no failure, and no refusal to build on.
+	run.Verdict("id.entry", "no-token", !letIn(run, bare),
 		observed.Saw(observed.ServedWithoutToken, append([]observed.Pair{observed.V(observed.NameStatus, bare.Status)}, campaign.Played(nil, bare, nil)...)...),
 		[]string{bare.Evidence}, "reach_without_token")
 	if away {
@@ -222,7 +229,7 @@ func identityEntry(run *campaign.Run) error {
 		return err
 	}
 	if away {
-		accepted := !turnedAway(run, real) && real.Status > 0 && real.Status < 500
+		accepted := letIn(run, real)
 		// A control, not a defense: a test token the target refuses is a limit of this run, not its failure.
 		run.Limit("id.entry", "control", accepted, observed.Saw(observed.TestTokenRefused, observed.V(observed.NameStatus, real.Status)), []string{real.Evidence})
 		known["token_refused"] = !accepted
@@ -230,7 +237,7 @@ func identityEntry(run *campaign.Run) error {
 			known["served"] = campaign.Shot(real) // the control of a token that must not pass: what the real one gets
 			known["baseline"], known["accepted"] = bare.Status, real.Status
 		}
-	} else {
+	} else if letIn(run, bare) {
 		// The route answers to everyone: a forged token would prove nothing.
 		run.Note("route_open", run.Text("route"))
 		if len(run.Refusals) == 0 && served(real.Status) && bare.Body == junk.Body && junk.Body != real.Body {

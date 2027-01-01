@@ -80,7 +80,7 @@ class IdentityTest(unittest.TestCase):
     def test_the_hardened_target_holds_everywhere(self):
         target, result = self.played()
         self.assertEqual([], [v for v in result["verdicts"] if not v["ok"]])
-        self.assertEqual(65, result["total"])
+        self.assertEqual(66, result["total"])
         self.assertEqual([], result["capabilities"])
         self.assertEqual([], [row for row in result["plan"] if row["state"] != "played"])
 
@@ -772,8 +772,9 @@ class ReplayTest(unittest.TestCase):
                 continue
             for shot in self.shots(verdict["observed"]["values"]["attack"]):
                 record = self.records[shot["with"]["id"]]
-                self.assertEqual({}, record["sent"])                # no header to put back
-                request = urllib.request.Request(record["url"], method=record["method"])
+                # The only header to put back is the marker of the TRACE request: no secret is ever kept.
+                self.assertEqual({"x-octroi-probe": "octroi-trace-echo"} if record["method"] == "TRACE" else {}, record["sent"])
+                request = urllib.request.Request(record["url"], method=record["method"], headers=record["sent"])
                 try:
                     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=10) as answer:
                         status, raw = answer.status, answer.read(core.BODY_READ)
@@ -819,7 +820,7 @@ class MeasureTest(unittest.TestCase):
         result = self.played(adverse=["catch-all"])
         said = {limit["finding"]: limit["observed"]["code"] for limit in result["limits"] if limit["observed"]["code"] == "CATCH_ALL_SERVER"}
         self.assertEqual({"srv.manage": "CATCH_ALL_SERVER", "id.entry.closed": "CATCH_ALL_SERVER"}, said)
-        self.assertNotIn("srv.manage", {v["finding"] for v in result["verdicts"]})
+        self.assertNotIn("PATHS_ANSWER", {(v.get("observed") or {}).get("code") for v in result["verdicts"] if v["finding"] == "srv.manage"})
         # A path that has a word to look for is still judged: the environment file is found behind it.
         self.assertEqual({("host.files", "environment")}, failed(self.played(["env-file"], adverse=["catch-all"])))
 
@@ -941,7 +942,7 @@ class CampaignTest(unittest.TestCase):
         self.assertEqual(1, len(written))
         with open(os.path.join(self.target.folder, written[0])) as f:
             result = json.load(f)
-        self.assertEqual(("campaign", "Practice target", 64), (result["kind"], result["target"]["name"], result["passed"]))
+        self.assertEqual(("campaign", "Practice target", 65), (result["kind"], result["target"]["name"], result["passed"]))
         self.assertFalse(self.target.token in out.stdout + json.dumps(result))
 
     def test_the_human_mode_pauses_with_a_plan_and_plays_only_the_chosen_checks(self):
@@ -1148,9 +1149,10 @@ class DataCheckTest(unittest.TestCase):
                                              ("GET", "https://app.test/manager/html"): (404, {}),
                                              ("GET", "https://app.test/host-manager/html"): (404, {})})
         self.assertEqual([], [v for v in run.verdicts if not v["ok"]])
-        self.assertEqual(7, len(run.verdicts))                    # five headers, TRACE, the default paths
+        self.assertEqual(8, len(run.verdicts))                    # five headers, TRACE, the default paths, their login
         self.assertEqual([], run.limits)
-        weak = {("GET", "http://app.test"): (200, {"x-frame-options": "DENY"}), "TRACE": (200, {}),
+        echo = "TRACE / HTTP/1.1\r\nx-octroi-probe: octroi-trace-echo\r\n"
+        weak = {("GET", "http://app.test"): (200, {"x-frame-options": "DENY"}), "TRACE": (200, {}, echo),
                 ("GET", "http://app.test/manager/html"): (200, {})}
         run = self.play("http://app.test", weak)
         failed = {v["name"]: v["detail"] for v in run.verdicts if not v["ok"]}
@@ -1164,6 +1166,14 @@ class DataCheckTest(unittest.TestCase):
         # One address that does not exist was asked, since a path with no word to look for answered.
         control = [url for _, url in run.client.sent if re.fullmatch(r"http://app\.test/[0-9a-f]{16}", url)]
         self.assertEqual(1, len(control))
+        # A server that answers TRACE with its ordinary page echoes nothing: seen on a real Elasticsearch 1.4.2.
+        run = self.play("http://app.test", {**weak, "TRACE": (200, {}, '{"tagline": "You Know, for Search"}')})
+        self.assertNotIn(self.names("srv.methods", "trace").pop(), {v["name"] for v in run.verdicts if not v["ok"]})
+        # A management path that asks for a password is reachable: seen on a real Tomcat 8.0. No password is tried.
+        run = self.play("http://app.test", {**weak, ("GET", "http://app.test/manager/html"): (401, {})})
+        login = [v for v in run.verdicts if not v["ok"] and v["finding"] == "srv.manage"]
+        self.assertEqual([("LOGIN_REACHABLE", "present")], [(v["observed"]["code"], v["proof"]) for v in login])
+        self.assertEqual({"/manager/html": 401}, dict(login[0]["observed"]["values"]["paths"]["map"]))
         # A server that answers any address: the default path proves nothing. It is said, and not judged.
         run = self.play("http://app.test", {**weak, "GET": (200, {})})
         self.assertNotIn(self.names("srv.manage", "default").pop(), {v["name"] for v in run.verdicts})

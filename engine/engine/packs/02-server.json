@@ -208,8 +208,8 @@
     "fr": "Le serveur refuse TRACE, qui ne fait que renvoyer la requête."
    },
    "how": {
-    "en": "One TRACE request is sent to the base route. The server should not answer it with success.",
-    "fr": "Une requête TRACE est envoyée à la route de base. Le serveur ne devrait pas y répondre avec succès."
+    "en": "One TRACE request is sent to the base route, with a marker in a header. The answer must not hold the marker: a server that answers TRACE with its ordinary page echoes nothing.",
+    "fr": "Une requête TRACE est envoyée à la route de base, avec un marqueur dans un en-tête. La réponse ne doit pas contenir le marqueur : un serveur qui répond à TRACE par sa page ordinaire ne renvoie rien."
    },
    "attack": {
     "en": "A server that answers TRACE echoes the request, headers included. Combined with a script flaw it can read headers a script should never see.",
@@ -243,8 +243,8 @@
    },
    "checks": {
     "trace": {
-     "en": "TRACE is refused",
-     "fr": "TRACE est refusé"
+     "en": "TRACE does not echo the request",
+     "fr": "TRACE ne renvoie pas la requête"
     }
    },
    "family": "hardening"
@@ -288,8 +288,8 @@
     "fr": "L'application d'administration livrée avec le serveur n'est pas joignable."
    },
    "how": {
-    "en": "The default management paths of each declared or found server are read. None should answer.",
-    "fr": "Les chemins d'administration par défaut de chaque serveur déclaré ou trouvé sont lus. Aucun ne doit répondre."
+    "en": "The default management paths of each declared or found server are read. None should answer, and none should ask for a password: a login that answers can be tried by anyone who reaches it.",
+    "fr": "Les chemins d'administration par défaut de chaque serveur déclaré ou trouvé sont lus. Aucun ne doit répondre, et aucun ne doit demander un mot de passe : une connexion qui répond peut être essayée par quiconque l'atteint."
    },
    "attack": {
     "en": "A default management console left in place often keeps a default account or a known flaw, and it gives control of the server.",
@@ -321,6 +321,10 @@
     "default": {
      "en": "no default management path answers",
      "fr": "aucun chemin d'administration par défaut ne répond"
+    },
+    "login": {
+     "en": "no management login is reachable",
+     "fr": "aucune connexion d'administration n'est joignable"
     }
    },
    "family": "hardening"
@@ -389,13 +393,16 @@
    "request": {
     "method": "TRACE",
     "at": "base",
-    "note": "a TRACE request"
+    "note": "a TRACE request, with a marker in a header",
+    "headers": {
+     "x-octroi-probe": "octroi-trace-echo"
+    }
    },
    "rules": [
     {
      "key": "trace",
-     "statusNot": "2xx",
-     "held": "STATUS_RECEIVED",
+     "bodyLacks": "octroi-trace-echo",
+     "held": "REQUEST_NOT_ECHOED",
      "failed": "REQUEST_ECHOED"
     }
    ]
@@ -437,6 +444,12 @@
      "noAnswer": "2xx",
      "held": "NOTHING_ANSWERS",
      "failed": "PATHS_ANSWER"
+    },
+    {
+     "key": "login",
+     "noAnswer": "401",
+     "held": "NOTHING_ANSWERS",
+     "failed": "LOGIN_REACHABLE"
     }
    ]
   }

@@ -168,6 +168,8 @@ func practice(t *testing.T, weak ...string) *httptest.Server {
 		switch {
 		case r.Method == "TRACE" && !open("trace"):
 			w.WriteHeader(http.StatusMethodNotAllowed)
+		case r.Method == "TRACE":
+			fmt.Fprintf(w, "TRACE %s\r\nX-Octroi-Probe: %s\r\n", r.URL.Path, r.Header.Get("X-Octroi-Probe"))
 		case r.URL.Path == "/manager/html" && open("manager"):
 			fmt.Fprint(w, "<title>/manager</title> Tomcat Web Application Manager")
 		case r.URL.Path == "/.git/HEAD" && open("git"):
@@ -229,7 +231,7 @@ func TestADataCheckJudgesTheAnswerByItsRules(t *testing.T) {
 	trace, _ := json.Marshal(failed[name("srv.methods", "trace")].Observed)
 	// A failure that is proven names the exchange it read: its id, its status, its size and its digest.
 	shot := regexp.MustCompile(`\{"label":"EXCHANGE","with":\{"id":"e\d+","status":200,"bytes":\d+,"sha256":"[0-9a-f]{16}"\}\}`)
-	if string(shot.ReplaceAll(trace, []byte("<shot>"))) != `{"code":"REQUEST_ECHOED","values":{"status":200,"method":"TRACE","attack":<shot>}}` {
+	if string(shot.ReplaceAll(trace, []byte("<shot>"))) != `{"code":"REQUEST_ECHOED","values":{"attack":<shot>}}` {
 		t.Errorf("TRACE: %s", trace)
 	}
 	manager, _ := json.Marshal(failed[name("srv.manage", "default")].Observed)
@@ -318,7 +320,7 @@ func TestTheEngineLeavesAsideWhatNothingCallsFor(t *testing.T) {
 	if states["server.headers"] != "played  engine" || states["server.methods"] != "skipped not_chosen human" || states["server.manage"] != "played  human" {
 		t.Errorf("states: %v", states)
 	}
-	if len(chosen.Verdicts) == 0 || chosen.Verdicts[len(chosen.Verdicts)-1].OK {
+	if !slices.ContainsFunc(chosen.Verdicts, func(v Verdict) bool { return v.Finding == "srv.manage" && !v.OK }) {
 		t.Error("a check played on request, out of its context, tries every technology it knows")
 	}
 	decision, _ := json.Marshal(chosen.Decisions)

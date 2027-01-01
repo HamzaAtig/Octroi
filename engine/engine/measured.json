@@ -15,42 +15,42 @@
    "hit": 61,
    "miss": 0,
    "false": 0,
-   "quiet": 3436,
+   "quiet": 3490,
    "unsettled": 13
   },
   "soft-refusal": {
    "hit": 60,
    "miss": 0,
    "false": 0,
-   "quiet": 3384,
+   "quiet": 3438,
    "unsettled": 66
   },
   "catch-all": {
    "hit": 60,
    "miss": 0,
    "false": 0,
-   "quiet": 3330,
+   "quiet": 3384,
    "unsettled": 120
   },
   "dynamic-body": {
    "hit": 58,
    "miss": 0,
    "false": 0,
-   "quiet": 3281,
+   "quiet": 3335,
    "unsettled": 171
   },
   "waf": {
    "hit": 17,
    "miss": 0,
    "false": 0,
-   "quiet": 925,
-   "unsettled": 2568
+   "quiet": 926,
+   "unsettled": 2621
   },
   "expired-tokens": {
    "hit": 41,
    "miss": 0,
    "false": 0,
-   "quiet": 2497,
+   "quiet": 2551,
    "unsettled": 972
   }
  },
@@ -2783,6 +2783,50 @@
     "unsettled": 0
    }
   },
+  "srv.manage/login": {
+   "none": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   }
+  },
   "srv.methods/trace": {
    "none": {
     "hit": 0,
@@ -3969,6 +4013,18 @@
     "false": 0,
     "quiet": 217,
     "unsettled": 107
+   },
+   "falseRate": 0.0,
+   "missRate": null,
+   "codes": []
+  },
+  "srv.manage/login": {
+   "total": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 271,
+    "unsettled": 53
    },
    "falseRate": 0.0,
    "missRate": null,

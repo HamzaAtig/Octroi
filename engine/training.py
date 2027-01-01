@@ -44,6 +44,7 @@ WEAKNESSES = {
     "headers": "the answers carry no X-Content-Type-Options, Referrer-Policy or Permissions-Policy",
     "trace": "the server answers a TRACE request",
     "manager": "a default management application answers at /manager/html",
+    "manager-login": "the login of a management application is reachable at /manager/html",
     "git": "the Git folder of the application is served",
     "env-file": "an environment file is served at /.env",
     "actuator": "the management endpoints answer without a token",
@@ -417,7 +418,9 @@ def handler(practice):
             """What the deployment in front does to an answer of the application. See ADVERSE."""
             conditions = practice.adverse
             practice.requests += 1
-            if "soft-refusal" in conditions and status in (401, 403):
+            # A Basic challenge is the server's own, not a refusal the application words: it stays a 401.
+            challenge = any(name == "WWW-Authenticate" and value.startswith("Basic") for name, value in headers)
+            if "soft-refusal" in conditions and status in (401, 403) and not challenge:
                 status, headers = 200, [pair for pair in headers if pair[0] != "WWW-Authenticate"]
             if "catch-all" in conditions and status == 404:
                 status, body, kind = 200, GENERIC_PAGE, "text/html; charset=utf-8"
@@ -449,7 +452,9 @@ def handler(practice):
         def do_TRACE(self):
             # A hardened server refuses TRACE. The weakness answers it, echoing the request.
             if "trace" in practice.weak:
-                return self.reply(200, "TRACE " + self.path, "message/http")
+                # The request line and the marker only: what a second caller sends again gets the same bytes.
+                echoed = f"TRACE {self.path} {self.request_version}\r\nX-Octroi-Probe: {self.headers.get('X-Octroi-Probe', '')}\r\n"
+                return self.reply(200, echoed, "message/http")
             self.reply(405, {"error": "method_not_allowed"})
 
         def do_POST(self):
@@ -564,6 +569,9 @@ def handler(practice):
             if url.path in ("/manager/html", "/host-manager/html"):
                 if "manager" in practice.weak:
                     return self.reply(200, "<html><title>Tomcat Manager</title></html>", "text/html; charset=utf-8")
+                if "manager-login" in practice.weak:
+                    return self.reply(401, "<html><title>401 Unauthorized</title></html>", "text/html; charset=utf-8",
+                                      [("WWW-Authenticate", 'Basic realm="Tomcat Manager Application"')])
                 return self.reply(404, {"error": "not_found"})
             served = self.left_behind(url.path)
             if served is not None:

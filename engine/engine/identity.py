@@ -127,8 +127,11 @@ def read_target(run):
     target, known = run.target, run.known
     bases = lines(target.get("apiBase")) + lines(target.get("appUrls"))
     if bases:
+        # The protected route is the one the person declares. The base of an application is often a public
+        # page: read as a protected route, it would be a failure that is none.
         paths = lines(target.get("probePath"))
-        known["route"] = join(bases[0], paths[0]) if paths else bases[0]
+        if paths:
+            known["route"] = join(bases[0], paths[0])
         # A decoy answers on purpose and tells its owner who opened it: it is neither opened nor judged.
         decoys = {join(bases[0], path) for path in lines(target.get("decoyPaths"))}
         routes = [join(bases[0], path) for path in lines(target.get("adminEndpoints"))]
@@ -182,6 +185,12 @@ def turned_away(run, answer):
     return refused(answer.status) or run.declined(answer)
 
 
+def kept_out(run, answer):
+    """Not served and answered as a client that may not come in: any 3xx or 4xx, or a refusal in words.
+    A target may refuse with a 404 or a 400 as well as with a 401."""
+    return 300 <= answer.status < 500 or run.declined(answer)
+
+
 def bearer(run, value, name, note=""):
     return run.client.send("GET", run.known["route"], {"Authorization": "Bearer " + value},
                            shown={"Authorization": f"Bearer <{name}>"}, note=note or name)
@@ -197,8 +206,9 @@ def entry(run):
         run.limit("id.entry", "reachable", False, seen("UNREACHABLE", error=bare.body), [bare.evidence])
         known["route"] = None
         return
-    away = turned_away(run, bare)
-    run.verdict("id.entry", "no-token", away, seen("SERVED_WITHOUT_TOKEN", status=bare.status, **pair(attack=bare)),
+    away = kept_out(run, bare)
+    # Served is a 2xx. An error of the server serves nothing: it is no failure, and no refusal to build on.
+    run.verdict("id.entry", "no-token", not let_in(run, bare), seen("SERVED_WITHOUT_TOKEN", status=bare.status, **pair(attack=bare)),
                 [bare.evidence], grants="reach_without_token")
     if away:
         known["guarded"] = known["route"]       # the route asks for a token: what falls beside its rule can be judged
@@ -217,7 +227,7 @@ def entry(run):
         return
     real = bearer(run, known["token"], "token of the test account", "the test account (control)")
     if away:
-        accepted = not turned_away(run, real) and 0 < real.status < 500
+        accepted = let_in(run, real)
         # A control, not a defense: a test token the target refuses is a limit of this run, not its failure.
         run.limit("id.entry", "control", accepted,
                   seen("TEST_TOKEN_REFUSED", status=real.status), [real.evidence])
@@ -226,7 +236,7 @@ def entry(run):
             known["served"] = exchange(real)         # the control of a token that must not pass: what the real one gets
             known["baseline"], known["accepted"] = bare.status, real.status
             known["baseline_body"] = bare.body       # the no-token answer, to confirm a forge passed the gate
-    else:
+    elif let_in(run, bare):
         # The route answers to everyone: a forged token would prove nothing.
         run.note("route_open", known["route"])
         if not run.refusals and 200 <= real.status < 300 and bare.body == junk.body != real.body:

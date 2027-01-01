@@ -1,0 +1,178 @@
+{
+ "about": "Third-party targets for the bench. Each is a real product with a known weakness, run one at a time, bound to this machine only, removed after. third.py plays a full campaign on each and checks that the engine sees the weaknesses the product is documented to have. The documented weaknesses are described by what is observable, not by a framework identifier: an identifier is written only after it is read on its source. caught lists what the catalogue covers and the check that should fail; outOfCatalogue lists what the product is also known for and that the engine does not test, so the gap is stated and not hidden.",
+ "targets": [
+  {
+   "name": "Apache httpd, weak configuration",
+   "product": "apache",
+   "image": "httpd:2.4",
+   "port": 80,
+   "env": {},
+   "mounts": [
+    {
+     "from": "lab/third/apache/httpd.conf",
+     "to": "/usr/local/apache2/conf/httpd.conf"
+    },
+    {
+     "from": "lab/third/apache/dotenv.fixture",
+     "to": "/usr/local/apache2/htdocs/.env"
+    }
+   ],
+   "ready": "/",
+   "stack": [
+    "apache",
+    "httpd"
+   ],
+   "caught": [
+    {
+     "key": "quiet",
+     "weakness": "ServerTokens Full names the server and its version in every answer",
+     "group": "survey.banner"
+    },
+    {
+     "key": "trace",
+     "weakness": "TraceEnable On, so the server echoes the request it receives",
+     "group": "srv.methods"
+    },
+    {
+     "key": "nosniff",
+     "weakness": "no X-Content-Type-Options, Referrer-Policy or Permissions-Policy is sent",
+     "group": "srv.headers"
+    },
+    {
+     "key": "environment",
+     "weakness": "a .env file placed in the document root is served",
+     "group": "host.files"
+    }
+   ],
+   "outOfCatalogue": [
+    {
+     "weakness": "the server-status page is open to anyone",
+     "why": "the engine has no check for an open status page"
+    },
+    {
+     "weakness": "directory listing is on where no index file is present",
+     "why": "the engine does not test directory listing"
+    }
+   ]
+  },
+  {
+   "name": "Apache Tomcat 8.0",
+   "product": "tomcat",
+   "image": "vulhub/tomcat:8.0",
+   "port": 8080,
+   "env": {},
+   "mounts": [],
+   "ready": "/",
+   "stack": [
+    "tomcat",
+    "java",
+    "jsp"
+   ],
+   "caught": [
+    {
+     "key": "quiet",
+     "weakness": "the Coyote connector names itself in the Server header",
+     "group": "survey.banner"
+    },
+    {
+     "key": "login",
+     "weakness": "the manager application answers at /manager/html and asks for a password, so its login is reachable",
+     "group": "srv.manage"
+    }
+   ],
+   "outOfCatalogue": [
+    {
+     "weakness": "the manager application keeps a weak or default account in some deployments",
+     "why": "the engine tries no password: it reports that the login is reachable, not whether an account is weak"
+    },
+    {
+     "weakness": "a writable manager allows a web application to be deployed and run",
+     "why": "the engine does not deploy or run code on a target"
+    }
+   ]
+  },
+  {
+   "name": "Elasticsearch 1.4.2",
+   "product": "elasticsearch",
+   "image": "vulhub/elasticsearch:1.4.2",
+   "port": 9200,
+   "env": {
+    "ES_JAVA_OPTS": "-Xms256m -Xmx256m"
+   },
+   "mounts": [],
+   "ready": "/",
+   "stack": [
+    "elasticsearch"
+   ],
+   "services": [
+    {
+     "kind": "datastore"
+    }
+   ],
+   "caught": [
+    {
+     "key": "anonymous",
+     "weakness": "the datastore answers a read with no credential: this version ships no authentication",
+     "group": "db.store"
+    }
+   ],
+   "outOfCatalogue": [
+    {
+     "weakness": "the scripting engine of this version runs code sent in a search query",
+     "why": "the engine does not send code to a target or test for code execution"
+    }
+   ],
+   "notes": [
+    "this version answers TRACE with its ordinary page but does not echo the request, so it is not the XST weakness: the engine reads the body, sees no echo, and does not flag it"
+   ]
+  },
+  {
+   "name": "CouchDB 2.1.0",
+   "product": "couchdb",
+   "image": "vulhub/couchdb:2.1.0",
+   "port": 5984,
+   "env": {
+    "COUCHDB_USER": "admin",
+    "COUCHDB_PASSWORD": "lab-only-password"
+   },
+   "mounts": [],
+   "ready": "/",
+   "stack": [
+    "couchdb"
+   ],
+   "services": [
+    {
+     "kind": "datastore"
+    }
+   ],
+   "caught": [
+    {
+     "key": "anonymous",
+     "weakness": "the database list at /_all_dbs answers with no credential",
+     "group": "db.store"
+    }
+   ],
+   "outOfCatalogue": [
+    {
+     "weakness": "a flaw in this version lets a role be raised through a crafted user document",
+     "why": "the engine does not write documents or test privilege changes on a target"
+    }
+   ]
+  }
+ ],
+ "manual": [
+  {
+   "name": "OWASP crAPI",
+   "why": "crAPI is several containers started from its own compose file, and a vehicle must be registered through a mail the identity service sends. It is run by hand, not by third.py. What the engine found on it, verified by hand the same day, is written in engine/README.md.",
+   "caught": [
+    "a forged token is accepted: the dashboard reads the email from the token and does not check the signature, so a token with alg none, a cut or random signature, or a guessable HMAC secret passes (id.jwt.none, id.jwt.tamper, id.jwt.weak, id.jwt.keysource)",
+    "the data of one account is returned to another account (id.authz.tenant)",
+    "a .env file with database and mail credentials is served at the front (hosting.files.env)",
+    "the token lives seven days and names no audience (identity.jwt.hygiene)"
+   ],
+   "outOfCatalogue": [
+    "mass assignment, server-side request forgery and NoSQL injection, which the engine does not test"
+   ]
+  }
+ ]
+}

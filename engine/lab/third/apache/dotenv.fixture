@@ -1,0 +1,7 @@
+# A stand-in environment file placed in the document root, with invented lab values, so the scanner
+# can see that a secret file is served. None of these is a real credential.
+APP_ENV=lab
+DB_HOST=db.lab.invalid
+DB_USER=lab-user
+DB_PASSWORD=lab-not-a-real-secret
+API_KEY=lab-0000000000000000

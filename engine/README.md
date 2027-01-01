@@ -12,6 +12,7 @@ engine/packs/    the catalogue: one JSON pack a layer
 training.py      a practice target with weaknesses that open one by one, behind conditions of a real deployment
 measure.py       counts what each check got right and wrong on it, and on real instances of the products
 real.py          starts those instances one at a time (lab/real.json), with Docker
+third.py         plays a whole campaign on real weak products (lab/third.json), with Docker
 battery/         the texts of an earlier fixed battery, kept so that its results stay readable
 web/             the pages (React, TypeScript)
 ```
@@ -235,6 +236,47 @@ the product itself: one container at a time, bound to this machine, removed afte
 Nine of nine as expected. Not played: vLLM and llama.cpp (they need model weights, and vLLM a GPU),
 OpenSearch, a keyed Ollama, a keyed Chroma, an open CouchDB. So one thing is still not measured: what
 the heartbeat of Chroma and the model list of Ollama answer once a key is asked in front of them.
+
+### On third-party vulnerable products
+
+The signatures above read one product at a time. The bench below plays a whole campaign on real
+products that are known to be weak, and checks that the engine sees each weakness the product is
+documented to have. One container at a time, bound to this machine, removed after (`lab/third.json`,
+`third.py`, needs Docker and the images already pulled). What each target is known for is described by
+what is observable, not by a framework identifier. `third.py --write` keeps the run in
+`lab/third-results.json`. Played on 2027-01-01:
+
+| Target | What the engine should see | Proof | Seen |
+|---|---|---|---|
+| Apache httpd, weak config | version named in the Server header | present | found |
+| Apache httpd, weak config | TRACE echoes the request | proven | found |
+| Apache httpd, weak config | no security headers | present | found |
+| Apache httpd, weak config | a `.env` file is served | proven | found |
+| Apache Tomcat 8.0 | the connector names itself | present | found |
+| Apache Tomcat 8.0 | the manager login is reachable | present | found |
+| Elasticsearch 1.4.2 | the datastore answers a read with no credential | proven | found |
+| CouchDB 2.1.0 | the database list answers with no credential | proven | found |
+
+Eight of eight found. What the engine does not test is stated next to each target in `lab/third.json`,
+not hidden: an open status page and directory listing on Apache; a weak manager account or a deployed
+web application on Tomcat (the engine tries no password and runs no code); code sent in a search query
+on Elasticsearch; a crafted user document on CouchDB (the engine writes nothing). Elasticsearch 1.4.2
+answers TRACE with its ordinary page but does not echo the request, so it is not the XST weakness: the
+engine reads the body, sees no echo, and does not flag it.
+
+crAPI (OWASP) is several containers with a vehicle registered through a mail, so it is run by hand, not
+by `third.py`. Played on 2027-01-01, with two test accounts of the lab, the engine found, each verified
+by hand the same day:
+
+- a forged token is accepted. The dashboard reads the email from the token and does not check the
+  signature, so a token with `alg: none`, a cut or random signature, or a guessable HMAC secret passes
+  while no token is refused (`id.jwt.none`, `id.jwt.tamper`, `id.jwt.weak`, `id.jwt.keysource`, proven).
+- the data of one account is returned to another account (`id.authz.tenant`, proven).
+- a `.env` file with database and mail credentials is served at the front (`host.files`, proven).
+- the token lives seven days and names no audience (`id.jwt.hygiene`, declared).
+
+Out of the catalogue on crAPI: mass assignment, server-side request forgery, NoSQL injection. The
+engine does not test them.
 
 ## Who decides what is played
 

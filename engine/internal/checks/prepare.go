@@ -33,7 +33,8 @@ func readBaseOnce(run *campaign.Run) {
 func readIdentity(run *campaign.Run) {
 	target, known := run.Target, run.Known
 	if declared := bases(run); len(declared) > 0 {
-		known["route"] = declared[0]
+		// The protected route is the one the person declares. The base of an application is often a public
+		// page: read as a protected route, it would be a failure that is none.
 		if paths := target.Lines("probePath"); len(paths) > 0 {
 			known["route"] = campaign.Join(declared[0], paths[0])
 		}

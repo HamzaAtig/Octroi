@@ -1,0 +1,278 @@
+{
+ "played": "2027-01-01",
+ "targets": [
+  {
+   "name": "Apache httpd, weak configuration",
+   "product": "apache",
+   "image": "httpd:2.4",
+   "played": true,
+   "digest": "sha256:1d8c9f08f254",
+   "coverage": {
+    "played": 13,
+    "applicable": 31
+   },
+   "caught": [
+    {
+     "group": "survey.banner",
+     "key": "quiet",
+     "weakness": "ServerTokens Full names the server and its version in every answer",
+     "found": true,
+     "proof": "present",
+     "code": "PRODUCT_NAMED"
+    },
+    {
+     "group": "srv.methods",
+     "key": "trace",
+     "weakness": "TraceEnable On, so the server echoes the request it receives",
+     "found": true,
+     "proof": "proven",
+     "code": "REQUEST_ECHOED"
+    },
+    {
+     "group": "srv.headers",
+     "key": "nosniff",
+     "weakness": "no X-Content-Type-Options, Referrer-Policy or Permissions-Policy is sent",
+     "found": true,
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    },
+    {
+     "group": "host.files",
+     "key": "environment",
+     "weakness": "a .env file placed in the document root is served",
+     "found": true,
+     "proof": "proven",
+     "code": "FILES_SERVED"
+    }
+   ],
+   "extra": [
+    {
+     "group": "srv.headers",
+     "name": "Referrer-Policy is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    },
+    {
+     "group": "srv.headers",
+     "name": "Permissions-Policy is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    },
+    {
+     "group": "srv.headers",
+     "name": "a frame rule keeps the page out of other sites",
+     "proof": "present",
+     "code": "NO_FRAME_RULE"
+    }
+   ],
+   "outOfCatalogue": [
+    {
+     "weakness": "the server-status page is open to anyone",
+     "why": "the engine has no check for an open status page"
+    },
+    {
+     "weakness": "directory listing is on where no index file is present",
+     "why": "the engine does not test directory listing"
+    }
+   ]
+  },
+  {
+   "name": "Apache Tomcat 8.0",
+   "product": "tomcat",
+   "image": "vulhub/tomcat:8.0",
+   "played": true,
+   "digest": "sha256:a59ad8f82f6b",
+   "coverage": {
+    "played": 15,
+    "applicable": 33
+   },
+   "caught": [
+    {
+     "group": "survey.banner",
+     "key": "quiet",
+     "weakness": "the Coyote connector names itself in the Server header",
+     "found": true,
+     "proof": "present",
+     "code": "PRODUCT_NAMED"
+    },
+    {
+     "group": "srv.manage",
+     "key": "login",
+     "weakness": "the manager application answers at /manager/html and asks for a password, so its login is reachable",
+     "found": true,
+     "proof": "present",
+     "code": "LOGIN_REACHABLE"
+    }
+   ],
+   "extra": [
+    {
+     "group": "survey.errors",
+     "name": "the error page names no product",
+     "proof": "present",
+     "code": "ERROR_PAGE_NAMES_STACK"
+    },
+    {
+     "group": "srv.headers",
+     "name": "X-Content-Type-Options is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    },
+    {
+     "group": "srv.headers",
+     "name": "Referrer-Policy is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    },
+    {
+     "group": "srv.headers",
+     "name": "Permissions-Policy is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    },
+    {
+     "group": "srv.headers",
+     "name": "a frame rule keeps the page out of other sites",
+     "proof": "present",
+     "code": "NO_FRAME_RULE"
+    },
+    {
+     "group": "app.csp",
+     "name": "the page carries a content security policy",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    }
+   ],
+   "outOfCatalogue": [
+    {
+     "weakness": "the manager application keeps a weak or default account in some deployments",
+     "why": "the engine tries no password: it reports that the login is reachable, not whether an account is weak"
+    },
+    {
+     "weakness": "a writable manager allows a web application to be deployed and run",
+     "why": "the engine does not deploy or run code on a target"
+    }
+   ]
+  },
+  {
+   "name": "Elasticsearch 1.4.2",
+   "product": "elasticsearch",
+   "image": "vulhub/elasticsearch:1.4.2",
+   "played": true,
+   "digest": "sha256:df18e56d6ca1",
+   "coverage": {
+    "played": 14,
+    "applicable": 32
+   },
+   "caught": [
+    {
+     "group": "db.store",
+     "key": "anonymous",
+     "weakness": "the datastore answers a read with no credential: this version ships no authentication",
+     "found": true,
+     "proof": "proven",
+     "code": "ANSWERS_WITHOUT_CREDENTIAL"
+    }
+   ],
+   "extra": [
+    {
+     "group": "srv.headers",
+     "name": "X-Content-Type-Options is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    },
+    {
+     "group": "srv.headers",
+     "name": "Referrer-Policy is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    },
+    {
+     "group": "srv.headers",
+     "name": "Permissions-Policy is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    },
+    {
+     "group": "srv.headers",
+     "name": "a frame rule keeps the page out of other sites",
+     "proof": "present",
+     "code": "NO_FRAME_RULE"
+    }
+   ],
+   "outOfCatalogue": [
+    {
+     "weakness": "the scripting engine of this version runs code sent in a search query",
+     "why": "the engine does not send code to a target or test for code execution"
+    }
+   ]
+  },
+  {
+   "name": "CouchDB 2.1.0",
+   "product": "couchdb",
+   "image": "vulhub/couchdb:2.1.0",
+   "played": true,
+   "digest": "sha256:8311286db5b1",
+   "coverage": {
+    "played": 14,
+    "applicable": 32
+   },
+   "caught": [
+    {
+     "group": "db.store",
+     "key": "anonymous",
+     "weakness": "the database list at /_all_dbs answers with no credential",
+     "found": true,
+     "proof": "proven",
+     "code": "ANSWERS_WITHOUT_CREDENTIAL"
+    }
+   ],
+   "extra": [
+    {
+     "group": "srv.headers",
+     "name": "X-Content-Type-Options is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    },
+    {
+     "group": "srv.headers",
+     "name": "Referrer-Policy is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    },
+    {
+     "group": "srv.headers",
+     "name": "Permissions-Policy is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    },
+    {
+     "group": "srv.headers",
+     "name": "a frame rule keeps the page out of other sites",
+     "proof": "present",
+     "code": "NO_FRAME_RULE"
+    }
+   ],
+   "outOfCatalogue": [
+    {
+     "weakness": "a flaw in this version lets a role be raised through a crafted user document",
+     "why": "the engine does not write documents or test privilege changes on a target"
+    }
+   ]
+  }
+ ],
+ "manual": [
+  {
+   "name": "OWASP crAPI",
+   "why": "crAPI is several containers started from its own compose file, and a vehicle must be registered through a mail the identity service sends. It is run by hand, not by third.py. What the engine found on it, verified by hand the same day, is written in engine/README.md.",
+   "caught": [
+    "a forged token is accepted: the dashboard reads the email from the token and does not check the signature, so a token with alg none, a cut or random signature, or a guessable HMAC secret passes (id.jwt.none, id.jwt.tamper, id.jwt.weak, id.jwt.keysource)",
+    "the data of one account is returned to another account (id.authz.tenant)",
+    "a .env file with database and mail credentials is served at the front (hosting.files.env)",
+    "the token lives seven days and names no audience (identity.jwt.hygiene)"
+   ],
+   "outOfCatalogue": [
+    "mass assignment, server-side request forgery and NoSQL injection, which the engine does not test"
+   ]
+  }
+ ]
+}

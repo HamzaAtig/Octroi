@@ -124,7 +124,7 @@ func TestABrokenPackStopsTheLoad(t *testing.T) {
 			rule(p, "server.headers", 0)["key"] = "unnamed"
 		}},
 		{"a status that is not one", "02-server.json", "a status is a class", func(p map[string]any) {
-			rule(p, "server.methods", 0)["statusNot"] = "6xx"
+			rule(p, "server.manage", 0)["noAnswer"] = "6xx"
 		}},
 		{"a path that does not start at the root", "01-hosting.json", "a path starts with /", func(p map[string]any) {
 			check(p, "hosting.files.env")["request"].(map[string]any)["paths"] = []any{".env"}
