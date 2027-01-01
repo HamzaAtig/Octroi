@@ -29,6 +29,8 @@ const (
 	FilesServed                  Code = "FILES_SERVED"
 	ForgedHostInAnswer           Code = "FORGED_HOST_IN_ANSWER"
 	ForgedTokensAccepted         Code = "FORGED_TOKENS_ACCEPTED"
+	ForgedTokensStatusOnly       Code = "FORGED_TOKENS_STATUS_ONLY"
+	StoppedByTarget              Code = "STOPPED_BY_TARGET"
 	FormReadUnknownCaller        Code = "FORM_READ_UNKNOWN_CALLER"
 	FrameRuleSet                 Code = "FRAME_RULE_SET"
 	GrantTypes                   Code = "GRANT_TYPES"

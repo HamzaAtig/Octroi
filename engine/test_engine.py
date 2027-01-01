@@ -15,7 +15,7 @@ sys.path.insert(0, HERE)
 
 import campaign  # noqa: E402
 import training  # noqa: E402
-from engine import advisor, core, injection, packs, probes  # noqa: E402
+from engine import advisor, core, identity, injection, packs, probes  # noqa: E402
 
 # The weakness that is opened, and the checks that must then fail. Nothing else may fail.
 EXPECTED = {
@@ -596,6 +596,19 @@ class InjectionTest(unittest.TestCase):
         self.assertFalse(limit["held"])
         self.assertEqual("INJECTION_CONTROL_FAILED", limit["observed"]["code"])
 
+    def test_a_target_that_blocks_the_probing_is_stopped_not_held(self):
+        # A 403 or a 429 is the target stopping us, not the field holding. It is a limit, not a held verdict.
+        target = {"id": "tfake", "name": "Fake", "environment": "test", "authorized": True,
+                  "apiBase": "https://app.test", "stack": []}
+        run = core.Run(target, campaign.catalogue(), GUIDE, ["application"], client=Fake({"GET": (403, {})}))
+        run.known["injection_points"] = [{"method": "GET", "path": "/s", "url": "https://app.test/s", "field": "q", "where": "query"}]
+        run.known["injection_payloads"] = [{"kind": "error", "grade": "g", "payload": "X'", "signature": "sig"}]
+        injection.injection(run)
+        self.assertEqual([], [v for v in run.verdicts if v["finding"] == "app.injection"])
+        stopped = next(l for l in run.limits if l["finding"] == "app.injection")
+        self.assertEqual("STOPPED_BY_TARGET", stopped["observed"]["code"])
+        self.assertEqual(403, stopped["observed"]["values"]["status"])
+
     def test_without_the_fields_the_check_is_not_played(self):
         _, result = self.played(injectionPaths="")
         row = next(r for r in result["plan"] if r["check"] == "application.injection")
@@ -670,6 +683,30 @@ class ProofTest(unittest.TestCase):
         run.capabilities = forge("id.jwt.none")
         link0 = next(c for c in run.chains() if c["id"] == "forge-then-admin")["links"][0]
         self.assertEqual("reached", link0["state"])                            # a real id.jwt.* group grants it
+
+    def forge_run(self, answers):
+        run = self.a_run(["jwt"])
+        run.client = Fake(answers)
+        run.known.update(route="https://app.test/api/me", accepted=200, baseline_body='{"error":"unauthorized"}')
+        return run
+
+    def test_a_forge_is_proven_by_the_body_and_a_status_match_alone_is_a_signal(self):
+        route = ("GET", "https://app.test/api/me")
+        run = self.forge_run({route: (200, {}, '{"sub": "admin"}')})           # past the gate: protected content
+        identity.judge(run, "id.jwt.none", "unsigned", {"t": "forged"})
+        v = next(v for v in run.verdicts if v["finding"] == "id.jwt.none")
+        self.assertEqual(("FORGED_TOKENS_ACCEPTED", "proven"), (v["observed"]["code"], v["proof"]))
+        run = self.forge_run({route: (200, {}, '{"error":"unauthorized"}')})   # the status matched, the body did not
+        identity.judge(run, "id.jwt.none", "unsigned", {"t": "forged"})
+        v = next(v for v in run.verdicts if v["finding"] == "id.jwt.none")
+        self.assertEqual(("FORGED_TOKENS_STATUS_ONLY", "signal"), (v["observed"]["code"], v["proof"]))
+
+    def test_a_forge_the_target_blocks_is_stopped_not_held(self):
+        run = self.forge_run({("GET", "https://app.test/api/me"): (429, {}, "")})
+        identity.judge(run, "id.jwt.none", "unsigned", {"t": "forged"})
+        self.assertEqual([], [v for v in run.verdicts if v["finding"] == "id.jwt.none"])    # no held verdict
+        stopped = next(l for l in run.limits if l["finding"] == "id.jwt.none")
+        self.assertEqual(("STOPPED_BY_TARGET", 429), (stopped["observed"]["code"], stopped["observed"]["values"]["status"]))
 
 
 class ScopeTest(unittest.TestCase):
@@ -909,7 +946,7 @@ class Fake:
     def clean(self, text):
         return str(text)
 
-    def send(self, method, url, headers=None, body=None, shown=None, note=""):
+    def send(self, method, url, headers=None, body=None, shown=None, note="", private=False):
         self.sent.append((method, url))
         self.carried.append(headers or {})
         status, seen, *text = self.answers.get((method, url), self.answers.get(method, (404, {})))

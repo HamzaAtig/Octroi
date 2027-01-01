@@ -493,6 +493,10 @@
     "control": {
      "en": "each declared field answers a neutral value",
      "fr": "chaque champ déclaré répond à une valeur neutre"
+    },
+    "stopped": {
+     "en": "the target stopped the probing",
+     "fr": "la cible a arrêté le sondage"
     }
    }
   }

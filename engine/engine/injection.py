@@ -34,6 +34,7 @@ and the false answer, or a delay. A signal means a value changed the query.
 import base64
 import binascii
 import re
+import statistics
 
 from .core import check, lines, prepare, seen
 
@@ -181,45 +182,77 @@ def inject(run, point, value, note, private):
     return client.send(method, url, {"Content-Type": "application/x-www-form-urlencoded"}, body=body, note=note, private=private)
 
 
+REPEATS = 3                              # boolean and time are read by the median of this many tries
+
+
+def blocked(status):
+    return status in (403, 429)          # the target stopped the probing: a rate limit or a block
+
+
 def fired(run, point, payload, control):
-    """Whether a payload changed the query, read from outside. control: the neutral answer and its time."""
+    """Whether a payload changed the query, read from outside. Boolean and time are repeated and read by
+    the median, so one noisy answer does not decide. Returns (fired, the answer that blocked us or None).
+    control: the neutral answer and its time."""
     kind = payload["kind"]
     if kind == "boolean":
-        yes = inject(run, point, payload["payload"], f"injection: {payload['grade']}, the true payload", True)
-        no = inject(run, point, payload["false"], f"injection: {payload['grade']}, the false payload", True)
-        # The field changed the query when the true and the false answers differ and the true one is the ordinary one.
-        return yes.status and no.status and yes.body != no.body and yes.body == control["body"]
+        hits = 0
+        for _ in range(REPEATS):
+            yes = inject(run, point, payload["payload"], f"injection: {payload['grade']}, the true payload", True)
+            no = inject(run, point, payload["false"], f"injection: {payload['grade']}, the false payload", True)
+            if blocked(yes.status) or blocked(no.status):
+                return False, yes if blocked(yes.status) else no
+            # The field changed the query when the true and false answers differ and the true one is ordinary.
+            if yes.status and no.status and yes.body != no.body and yes.body == control["body"]:
+                hits += 1
+        return hits * 2 > REPEATS, None                       # the majority of the tries agreed
     if kind == "time":
-        before = len(run.client.evidence)
-        inject(run, point, payload["payload"], f"injection: {payload['grade']}, a delay", True)
-        took = run.client.evidence[before]["ms"] if len(run.client.evidence) > before else 0
-        return took - control["ms"] >= payload["seconds"] * 1000
+        delays = []
+        for _ in range(REPEATS):
+            before = len(run.client.evidence)
+            answer = inject(run, point, payload["payload"], f"injection: {payload['grade']}, a delay", True)
+            if blocked(answer.status):
+                return False, answer
+            delays.append(run.client.evidence[before]["ms"] if len(run.client.evidence) > before else 0)
+        return statistics.median(delays) - control["ms"] >= payload["seconds"] * 1000, None
     answer = inject(run, point, payload["payload"], f"injection: {payload['grade']}", True)
+    if blocked(answer.status):
+        return False, answer
     if kind == "status":
-        return answer.status == payload["status"]
-    return payload["signature"].lower() in answer.body.lower()        # error
+        return answer.status == payload["status"], None
+    return payload["signature"].lower() in answer.body.lower(), None        # error
 
 
 @check("application.injection")
 def injection(run):
     points, payloads = run.known["injection_points"], run.known["injection_payloads"]
-    reached, failed_control = {}, {}
+    reached, failed_control, stopped = {}, {}, None
     proof = []
     for point in points:
         base = inject(run, point, NEUTRAL, f"a neutral value in {point['field']}", False)
+        if blocked(base.status):
+            stopped = stopped or base                   # the control itself was blocked: nothing to conclude here
+            continue
         if base.status == 0 or base.status >= 500:
             failed_control[f"{point['method']} {point['path']} {point['field']}"] = base.status
             proof.append(base.evidence)
             continue
         control = {"body": base.body, "ms": run.client.evidence[-1]["ms"]}
         for payload in payloads:
-            if fired(run, point, payload, control):
+            hit, block = fired(run, point, payload, control)
+            if block is not None:
+                stopped = stopped or block
+            if hit:
                 reached[describe(point, payload["grade"])] = payload["kind"]
                 if len(proof) < 4:
                     proof.insert(0, run.client.evidence[-1]["id"])
     if failed_control:
         run.limit("app.injection", "control", False,
                   seen("INJECTION_CONTROL_FAILED", points=failed_control), proof[:4])
+    if stopped is not None and not reached:
+        # A block is not a clean check. The field is not held; it is stopped, and said so, to replay it slower.
+        run.limit("app.injection", "stopped", True,
+                  seen("STOPPED_BY_TARGET", status=stopped.status, probe=len(points)), [stopped.evidence])
+        return
     run.verdict("app.injection", "reachable", not reached,
                 seen("INJECTION_REACHABLE", points=reached, tried=len(points) * len(payloads)), proof[:4],
                 grants="change_a_query")

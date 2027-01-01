@@ -391,6 +391,10 @@
     "unsigned": {
      "en": "a token that says it is not signed is refused",
      "fr": "un jeton qui se dit non signé est refusé"
+    },
+    "stopped": {
+     "en": "the target stopped the probing",
+     "fr": "la cible a arrêté le sondage"
     }
    },
    "family": "access"
@@ -473,6 +477,10 @@
     "signature": {
      "en": "a real token with a damaged signature is refused",
      "fr": "un vrai jeton à la signature abîmée est refusé"
+    },
+    "stopped": {
+     "en": "the target stopped the probing",
+     "fr": "la cible a arrêté le sondage"
     }
    },
    "family": "access"
@@ -549,6 +557,10 @@
     "confusion": {
      "en": "a token signed with the public key of the issuer as a secret is refused",
      "fr": "un jeton signé avec la clé publique de l'émetteur comme secret est refusé"
+    },
+    "stopped": {
+     "en": "the target stopped the probing",
+     "fr": "la cible a arrêté le sondage"
     }
    },
    "family": "access"
@@ -621,6 +633,10 @@
     "guessable": {
      "en": "a token signed with a guessable secret is refused",
      "fr": "un jeton signé avec un secret devinable est refusé"
+    },
+    "stopped": {
+     "en": "the target stopped the probing",
+     "fr": "la cible a arrêté le sondage"
     }
    },
    "family": "access"
@@ -697,6 +713,10 @@
     "source": {
      "en": "a token that names its own key or key source is refused",
      "fr": "un jeton qui désigne sa propre clé ou sa source de clés est refusé"
+    },
+    "stopped": {
+     "en": "the target stopped the probing",
+     "fr": "la cible a arrêté le sondage"
     }
    },
    "family": "access"

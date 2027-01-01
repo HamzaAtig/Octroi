@@ -208,6 +208,7 @@ def entry(run):
                     seen("TEST_TOKEN_REFUSED", status=real.status), [real.evidence])
         if accepted:
             known["baseline"], known["accepted"] = bare.status, real.status
+            known["baseline_body"] = bare.body       # the no-token answer, to confirm a forge passed the gate
     else:
         # The route answers to everyone: a forged token would prove nothing.
         run.note("route_open", known["route"])
@@ -253,25 +254,40 @@ def issuer(run):
 # --- tokens ---
 
 def play_forged(run, tokens):
-    """Sends each forged token to the protected route. Returns the accepted ones and the evidence to show."""
-    known, accepted, shown = run.known, {}, []
+    """Sends each forged token to the protected route. Returns the accepted ones, whether at least one
+    served the protected content (body differs from the no-token answer: it passed the gate, not a status
+    coincidence), the evidence to show, and the answer that stopped the probing (a 429 or a 403)."""
+    known, accepted, confirmed, shown, stopped = run.known, {}, False, [], None
     known["forged"] = True
+    baseline_body = known.get("baseline_body")
     for name, value in tokens.items():
         answer = bearer(run, value, "forged: " + name)
+        if answer.status in (403, 429):
+            stopped = answer                        # the target blocked the probing: refusals are no longer its rule
         if answer.status == known["accepted"]:
             accepted[name] = answer.status
             shown.insert(0, answer.evidence)
+            if baseline_body is not None and answer.body != baseline_body:
+                confirmed = True
         else:
             if answer.status >= 500 or answer.status == 0:
                 known.setdefault("token_errors", {})[name] = (answer.status, answer.evidence)
             if not shown:
                 shown.append(answer.evidence)       # one refusal, as an example of what the target answers
-    return accepted, shown
+    return accepted, confirmed, shown, stopped
 
 
 def judge(run, group, key, tokens):
-    accepted, shown = play_forged(run, tokens)
-    run.verdict(group, key, not accepted, seen("FORGED_TOKENS_ACCEPTED", sent=len(tokens), accepted=accepted), shown, grants="forge_token")
+    accepted, confirmed, shown, stopped = play_forged(run, tokens)
+    if not accepted and stopped is not None:
+        # A block is not a refusal. The forge is not held; it is stopped, and said so, to replay it slower.
+        run.limit(group, "stopped", True, seen("STOPPED_BY_TARGET", status=stopped.status, probe=len(tokens)), [stopped.evidence])
+        return
+    ok = not accepted
+    if confirmed:
+        run.verdict(group, key, ok, seen("FORGED_TOKENS_ACCEPTED", sent=len(tokens), accepted=accepted), shown, grants="forge_token")
+    else:
+        run.verdict(group, key, ok, seen("FORGED_TOKENS_STATUS_ONLY", sent=len(tokens), accepted=accepted), shown, grants="forge_token")
 
 
 @check("identity.jwt.none")

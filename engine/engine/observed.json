@@ -72,6 +72,15 @@
    "fr": "Jetons forgés acceptés",
    "proof": "proven"
   },
+  "FORGED_TOKENS_STATUS_ONLY": {
+   "en": "Forged tokens matched the status, body not confirmed",
+   "fr": "Jetons forgés au statut accepté, corps non confirmé",
+   "proof": "signal"
+  },
+  "STOPPED_BY_TARGET": {
+   "en": "Target stopped the probing, a rate limit or a block",
+   "fr": "La cible a arrêté le sondage, une limite de débit ou un blocage"
+  },
   "FORM_READ_UNKNOWN_CALLER": {
    "en": "Form of an unknown caller read",
    "fr": "Formulaire d'un appelant inconnu lu"
