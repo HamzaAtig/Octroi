@@ -26,13 +26,14 @@ type Engine struct {
 	Catalogue *catalogue.Catalogue
 	Entries   []Entry
 	Prepare   map[string]func(*Run)
+	Recover   map[string]func(*Run) // a need the target blocked -> a function that asks again for it
 }
 
 // NewEngine hands the checks to the engine. A check of kind code is played by the function that
 // carries its id; a check of kind http by the runner of its description.
-func NewEngine(cat *catalogue.Catalogue, functions map[string]Play, prepare map[string]func(*Run)) (*Engine, error) {
+func NewEngine(cat *catalogue.Catalogue, functions map[string]Play, prepare, recover map[string]func(*Run)) (*Engine, error) {
 	described := map[string]bool{}
-	engine := &Engine{Catalogue: cat, Prepare: prepare}
+	engine := &Engine{Catalogue: cat, Prepare: prepare, Recover: recover}
 	for _, check := range cat.Ordered() {
 		entry := Entry{Check: check}
 		if check.Kind == "http" {
@@ -149,6 +150,8 @@ type Run struct {
 	Declared   map[string]bool
 	Discovered map[string][]string // technology id -> evidence ids
 	Known      map[string]any      // what the checks need: route, token, issuer metadata...
+	Blocked    map[string]string   // a need the target blocked (need -> the evidence of the block)
+	Recovered  map[string]bool     // the blocked needs already asked again, so each is asked at most once more
 
 	Facts        []Fact
 	Verdicts     []Verdict
@@ -250,7 +253,8 @@ func NewRun(engine *Engine, target Target, layers []string) *Run {
 	run := &Run{Target: target, Engine: engine, Layers: layers, Scope: scope, Client: client, ProfileName: profileName, BrakeOn: brakeOn,
 		Declared: map[string]bool{}, Discovered: map[string][]string{}, Known: map[string]any{},
 		Facts: []Fact{}, Verdicts: []Verdict{}, Limits: []Limit{}, Plan: []*Step{}, Capabilities: []Granted{}, Notes: []Note{},
-		Forced: map[string]string{}, Decisions: []map[string]any{}, AccountsRead: map[string]bool{}, Refusals: []string{}, started: time.Now()}
+		Forced: map[string]string{}, Decisions: []map[string]any{}, AccountsRead: map[string]bool{}, Refusals: []string{},
+		Blocked: map[string]string{}, Recovered: map[string]bool{}, started: time.Now()}
 	for _, text := range strings.Split(target.Text("assistantRefusals"), "\n") {
 		if text = strings.ToLower(strings.TrimSpace(text)); text != "" {
 			run.Refusals = append(run.Refusals, text)
@@ -393,6 +397,27 @@ func (r *Run) calledBy(check *catalogue.Check) []string {
 }
 
 // Missing lists what a check needs that is not known.
+// recover asks the target once more for a missing need it blocked. A brake that has since let go then
+// restores it; a target still blocking leaves it blocked, and the check will say the target stopped.
+func (r *Run) recover(missing []string) {
+	for _, need := range missing {
+		if r.Blocked[need] == "" || r.Recovered[need] || r.Engine.Recover[need] == nil {
+			continue
+		}
+		r.Recovered[need] = true
+		r.Engine.Recover[need](r) // sends through the client: a block or a stop leaves the need as it was
+	}
+}
+
+func (r *Run) anyBlocked(needs []string) bool {
+	for _, need := range needs {
+		if r.Blocked[need] != "" {
+			return true
+		}
+	}
+	return false
+}
+
 func (r *Run) Missing(check *catalogue.Check) []string {
 	missing := []string{}
 	for _, need := range check.Needs {
@@ -425,8 +450,18 @@ func (r *Run) PlayStage(stage string, only map[string]bool, say func(string), ch
 		case only != nil && !only[entry.ID]:
 			step.State, step.Reason, step.By = StateSkipped, ReasonNotChosen, chosenBy
 		default:
-			if missing := r.Missing(entry.Check); len(missing) > 0 {
-				step.State, step.Reason = StateSkipped, reasonNeeds+strings.Join(missing, ",")
+			missing := r.Missing(entry.Check)
+			if len(missing) > 0 {
+				r.recover(missing) // a need lost to a block may be read again now
+				missing = r.Missing(entry.Check)
+			}
+			if len(missing) > 0 {
+				// A need the target blocked is a stop to state, not a silent skip: resume replays it.
+				if r.anyBlocked(missing) {
+					step.State, step.Reason = StateSkipped, ReasonStoppedByTarget
+				} else {
+					step.State, step.Reason = StateSkipped, reasonNeeds+strings.Join(missing, ",")
+				}
 			} else if entry.Play == nil {
 				step.State, step.Reason = StateSkipped, ReasonNotPorted
 			}

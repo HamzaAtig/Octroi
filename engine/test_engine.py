@@ -84,6 +84,46 @@ class IdentityTest(unittest.TestCase):
         self.assertEqual([], result["capabilities"])
         self.assertEqual([], [row for row in result["plan"] if row["state"] != "played"])
 
+    def test_the_issuer_metadata_blocked_is_asked_again_then_said_as_a_stop(self):
+        # Found by the cadence note: the issuer metadata is read once, early. A target that blocks the
+        # caller (403) loses it, and every check that rests on it was skipped in silence, even after the
+        # brake let go. Now the engine asks again when a dependent check is reached.
+        issuer = "https://sso.test/realms/x"
+        config = issuer + "/.well-known/openid-configuration"
+        meta = json.dumps({"issuer": issuer, "jwks_uri": issuer + "/keys", "token_endpoint": issuer + "/token",
+                           "authorization_endpoint": issuer + "/auth"})
+
+        def run_with(answer_for_config):
+            hits = {"n": 0}
+
+            def answer(url, count):
+                if url == config:
+                    hits["n"] += 1
+                    return answer_for_config(hits["n"])
+                return (404, "", 1)
+            target = {"id": "t", "name": "T", "environment": "test", "authorized": True, "apiBase": "https://app.test",
+                      "issuer": issuer, "stack": ["oidc"]}
+            run = core.Run(target, campaign.catalogue(), GUIDE, ["identity"], client=Scripted(answer))
+            run.known.update(base="https://app.test", root="https://app.test")
+            run.play("discover", say=lambda text: None)
+            run.play("checks", say=lambda text: None)
+            row = next(r for r in run.plan if r["check"] == "identity.oidc.metadata")
+            return run, row, hits["n"]
+
+        # Blocked the first time, answered the second: the recoverer asks again and the check is played.
+        run, row, n = run_with(lambda k: (403, "", 1) if k == 1 else (200, meta, 1))
+        self.assertEqual("played", row["state"])
+        self.assertEqual(2, n)                              # read once early, once by the recoverer
+        self.assertIn("metadata", run.known)
+
+        # Blocked and staying blocked: the check says the target stopped, which a resume replays. Not a
+        # silent "needs", and the read is asked again at most once.
+        run, row, n = run_with(lambda k: (403, "", 1))
+        self.assertEqual(("skipped", "stopped_by_target"), (row["state"], row["reason"]))
+        self.assertEqual(2, n)
+        self.assertNotIn("metadata", run.known)
+        self.assertIn("metadata", run.blocked)
+
     def test_the_survey_reads_what_the_target_reveals_about_itself(self):
         # Headers and an error page that name the stack: discovery fills the stack, and the leak is a finding.
         _, hushed = self.played(stack=[])

@@ -16,7 +16,7 @@ import secrets
 import time
 import urllib.parse
 
-from .core import check, exchange, label, lines, pair, prepare, secret_of, seen
+from .core import check, exchange, label, lines, pair, prepare, recovers, secret_of, seen
 
 LAYER = "identity"
 TOKENS = ("jwt", "oidc", "sso", "keycloak")
@@ -263,7 +263,20 @@ def issuer(run):
     if not run.scope.allows(address):
         run.note("issuer_out_of_scope", address)
         return
+    load_issuer(run, address)
+
+
+def load_issuer(run, address):
+    """Reads what the issuer publishes and its keys. A 403 or 429 is the target blocking the caller, not
+    an absence: it is recorded so the checks that rest on the metadata can ask again, or say the target
+    stopped the read, instead of skipping in silence. Played once by the issuer check, and again by the
+    recoverer when the metadata is still missing and was blocked."""
+    known = run.known
     found = run.client.send("GET", address.rstrip("/") + "/.well-known/openid-configuration", note="what the issuer publishes")
+    if found.status in (403, 429):
+        run.blocked["metadata"] = found.evidence
+        return
+    run.blocked.pop("metadata", None)
     metadata = found.json() if found.status == 200 else None
     if not isinstance(metadata, dict) or "issuer" not in metadata:
         run.note("issuer_metadata_missing", f"status {found.status}")
@@ -280,6 +293,15 @@ def issuer(run):
             known["jwks"], known["jwks_evidence"] = listed, keys.evidence
     elif keys_at:
         run.note("keys_out_of_scope", keys_at)
+
+
+@recovers("metadata")
+def recover_metadata(run):
+    """The issuer metadata was blocked when it was first read. Ask again, at the address the issuer check
+    kept. Called at most once, when a check that needs the metadata is reached."""
+    address = run.known.get("issuer")
+    if address and run.scope.allows(address):
+        load_issuer(run, address)
 
 
 # --- tokens ---

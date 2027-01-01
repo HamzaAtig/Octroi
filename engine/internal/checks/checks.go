@@ -34,3 +34,10 @@ func Prepare() map[string]func(*campaign.Run) {
 		"ai":       readAssistant,
 	}
 }
+
+// Recover asks the target again for a need it blocked when the need was first read.
+func Recover() map[string]func(*campaign.Run) {
+	return map[string]func(*campaign.Run){
+		"metadata": recoverMetadata,
+	}
+}

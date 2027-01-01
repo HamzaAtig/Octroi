@@ -332,6 +332,7 @@ class PackError(ValueError):
 CHECKS = []                 # what is played, in order: filled from the packs (packs.install)
 IMPLEMENTATIONS = {}        # check id -> the function that plays it, for the checks of kind code
 PREPARE = {}
+RECOVER = {}                # need -> a function that asks the target again for an input it blocked
 CATALOGUE = None            # the packs as one, once installed
 
 
@@ -348,6 +349,17 @@ def check(check_id):
     what selects it) is written in its pack, not here."""
     def register(function):
         IMPLEMENTATIONS[check_id] = function
+        return function
+    return register
+
+
+def recovers(need):
+    """Names the function that asks the target again for a need it blocked. A need read once, early (the
+    issuer metadata), can be lost to a 403 or 429 while the target is braking the caller. When a check
+    that rests on it is reached, the engine asks again: a rate brake that has since let go then costs
+    nothing, and a target still blocking turns a silent skip into a stated stop."""
+    def register(function):
+        RECOVER[need] = function
         return function
     return register
 
@@ -503,6 +515,8 @@ class Run:
         self.declared = set(target.get("stack", []))
         self.discovered = {}            # technology id -> evidence ids
         self.known = {}                 # what the checks need: route, token, issuer metadata...
+        self.blocked = {}               # a need the target blocked (need -> the evidence of the block), to ask again
+        self.recovered = set()          # the blocked needs already asked again, so each is asked at most once more
         self.facts, self.verdicts, self.limits, self.plan, self.capabilities = [], [], [], [], []
         self.notes = []                 # what was missing or left aside, as codes the pages put into words
         self.forced = {}                # check id -> who asked for it (human, llm) though the engine would leave it aside
@@ -563,6 +577,17 @@ class Run:
 
     def note(self, code, about=""):
         self.notes.append({"code": code, "about": self.client.clean(about)[:200]})
+
+    def recover(self, missing):
+        """For a missing need the target blocked, ask once more, now. A brake that has since let go then
+        restores it; a target still blocking leaves it blocked, and the check will say the target stopped."""
+        for need in missing:
+            if need in self.blocked and need not in self.recovered and need in RECOVER:
+                self.recovered.add(need)
+                try:
+                    RECOVER[need](self)
+                except (OutOfScope, Braked):
+                    pass                            # still out of reach: the need stays blocked
 
     # --- what is known ---
 
@@ -636,7 +661,12 @@ class Run:
             else:
                 missing = [need for need in entry["needs"] if not self.known.get(need)]
                 if missing:
-                    row.update(state="skipped", reason="needs:" + ",".join(missing))
+                    self.recover(missing)           # a need lost to a block may be read again now
+                    missing = [need for need in entry["needs"] if not self.known.get(need)]
+                if missing:
+                    # A need the target blocked is a stop to state, not a silent skip: resume replays it.
+                    stopped = any(need in self.blocked for need in missing)
+                    row.update(state="skipped", reason="stopped_by_target" if stopped else "needs:" + ",".join(missing))
             if row["state"] == "skipped":
                 continue
             say(f"   {entry['id']}")

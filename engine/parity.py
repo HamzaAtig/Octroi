@@ -175,8 +175,16 @@ def compare(python, go):
 
 def main():
     verbose = "-v" in sys.argv[1:]
+    # One line per scenario, as it finishes, even when the output is redirected to a file or a pipe: a
+    # third party watches the run advance instead of waiting minutes for a silent buffer to flush.
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except (AttributeError, ValueError):
+        pass
     work = tempfile.mkdtemp(prefix="octroi-parity-")
     binary = os.path.join(work, "octroi-engine")
+    print("Parity plays every scenario with both engines and compares them. It takes a few minutes, and "
+          "writes one line per scenario as each finishes.", flush=True)
     subprocess.run(["go", "build", "-o", binary, "./cmd/octroi-engine"], cwd=HERE, check=True)
     engines = {"python": [sys.executable, "-I", os.path.join(HERE, "campaign.py")], "go": [binary]}
 
@@ -226,6 +234,7 @@ def main():
         ("a front that stops the caller", PORTED_WEAK, {"adverse": ["waf"]}, ["--layers", "survey,hosting,server,front,database,model"], None),
     ]
     failures, compared, late = 0, 0, 0
+    print(f"{len(scenarios)} scenarios to play.", flush=True)
     for index, (name, weak, changes, options, choose) in enumerate(scenarios):
         folder = os.path.join(work, f"s{index}")
         os.makedirs(folder)
@@ -246,7 +255,8 @@ def main():
             practice.close()
         compared += checks
         failures += bool(lines)
-        print(f"{'FAIL' if lines else 'OK  '}  {name}" + (f"  ({checks} checks compared)" if checks else "  (refused by both)"))
+        print(f"[{index + 1}/{len(scenarios)}] {'FAIL' if lines else 'OK  '}  {name}"
+              + (f"  ({checks} checks compared)" if checks else "  (refused by both)"))
         for line in lines[:None if verbose else 12]:
             print(f"        {line}")
     print(f"\n{len(scenarios) - failures} of {len(scenarios)} scenarios the same, {compared} checks compared. "

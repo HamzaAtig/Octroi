@@ -274,19 +274,34 @@ func identityIssuer(run *campaign.Run) error {
 		run.Note("issuer_out_of_scope", address)
 		return nil
 	}
+	loadIssuer(run, address)
+	return nil
+}
+
+// loadIssuer reads what the issuer publishes and its keys. A 403 or 429 is the target blocking the
+// caller, not an absence: it is recorded (Blocked) so the checks that rest on the metadata can ask
+// again, or say the target stopped the read, instead of skipping in silence. Played once by the issuer
+// check, and again by the recoverer when the metadata is still missing and was blocked.
+func loadIssuer(run *campaign.Run, address string) {
+	known := run.Known
 	found, err := run.Client.Send(campaign.Request{Method: "GET", URL: strings.TrimRight(address, "/") + "/.well-known/openid-configuration",
 		Note: "what the issuer publishes"})
 	if err != nil {
-		return err
+		return
 	}
+	if found.Status == 403 || found.Status == 429 {
+		run.Blocked["metadata"] = found.Evidence
+		return
+	}
+	delete(run.Blocked, "metadata")
 	var meta map[string]any
 	if found.Status != 200 || json.Unmarshal([]byte(found.Body), &meta) != nil || meta == nil {
 		run.Note("issuer_metadata_missing", fmt.Sprintf("status %d", found.Status))
-		return nil
+		return
 	}
 	if _, named := meta["issuer"]; !named {
 		run.Note("issuer_metadata_missing", fmt.Sprintf("status %d", found.Status))
-		return nil
+		return
 	}
 	known["metadata"], known["metadata_evidence"] = meta, found.Evidence
 	run.Fact("issuer_oidc", address, []string{found.Evidence}, "oidc")
@@ -297,7 +312,7 @@ func identityIssuer(run *campaign.Run) error {
 	if keysAt != "" && run.Scope.Allows(keysAt) {
 		keys, err := run.Client.Send(campaign.Request{Method: "GET", URL: keysAt, Note: "the public keys of the issuer"})
 		if err != nil {
-			return err
+			return
 		}
 		var listed map[string]any
 		if keys.Status == 200 && json.Unmarshal([]byte(keys.Body), &listed) == nil {
@@ -308,7 +323,15 @@ func identityIssuer(run *campaign.Run) error {
 	} else if keysAt != "" {
 		run.Note("keys_out_of_scope", keysAt)
 	}
-	return nil
+}
+
+// recoverMetadata asks the issuer again, at the address the issuer check kept in Known. Called at most
+// once, when a check that needs the metadata is reached and the metadata was blocked.
+func recoverMetadata(run *campaign.Run) {
+	address := asText(run.Known["issuer"], "")
+	if address != "" && run.Scope.Allows(address) {
+		loadIssuer(run, address)
+	}
 }
 
 // --- OpenID Connect: what the issuer publishes ---

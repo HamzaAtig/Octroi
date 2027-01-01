@@ -26,7 +26,7 @@ func engine(t *testing.T, functions map[string]Play) *Engine {
 		if bases := run.Target.Lines("apiBase"); len(bases) > 0 {
 			run.Known["base"], run.Known["root"] = bases[0], bases[0]
 		}
-	}})
+	}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -463,7 +463,7 @@ func TestTheEngineLeavesAsideWhatNothingCallsFor(t *testing.T) {
 	if step := late.Plan[0]; step.Check != "identity.entry" || step.Reason != ReasonNotPorted || len(late.Verdicts) != 0 {
 		t.Errorf("not ported: %+v", step)
 	}
-	if _, err := NewEngine(built.Catalogue, map[string]Play{"no.such.check": nil}, nil); err == nil {
+	if _, err := NewEngine(built.Catalogue, map[string]Play{"no.such.check": nil}, nil, nil); err == nil {
 		t.Error("a function with no check in any pack stops the start")
 	}
 }

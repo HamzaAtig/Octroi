@@ -57,7 +57,7 @@ func load() (*campaign.Engine, error) {
 	if err != nil {
 		return nil, err
 	}
-	return campaign.NewEngine(cat, checks.Functions(), checks.Prepare())
+	return campaign.NewEngine(cat, checks.Functions(), checks.Prepare(), checks.Recover())
 }
 
 func run(args []string) error {

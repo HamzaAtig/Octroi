@@ -26,7 +26,7 @@ func engine(t *testing.T) *campaign.Engine {
 	if err != nil {
 		t.Fatal(err)
 	}
-	built, err := campaign.NewEngine(cat, Functions(), Prepare())
+	built, err := campaign.NewEngine(cat, Functions(), Prepare(), Recover())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,5 +238,68 @@ func TestAProbesFileIsReadStrictly(t *testing.T) {
 		if _, problem := ReadProbes(reference); problem != want {
 			t.Errorf("%q: %s", reference, problem)
 		}
+	}
+}
+
+// The issuer metadata is read once, early. A target that blocks the caller (403) loses it, and every
+// check that rests on it was skipped in silence. Found by the cadence note: the engine now asks again
+// when a dependent check is reached, and a target still blocking turns the silent skip into a stated stop.
+func TestTheIssuerMetadataBlockedIsAskedAgainThenSaidAsAStop(t *testing.T) {
+	var serverURL string
+	hits := 0
+	firstBlocked := true
+	mux := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/issuer/.well-known/openid-configuration" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		hits++
+		if firstBlocked && hits == 1 {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		if !firstBlocked {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		iss := serverURL + "/issuer"
+		fmt.Fprintf(w, `{"issuer":%q,"jwks_uri":%q,"authorization_endpoint":%q,"token_endpoint":%q}`,
+			iss, iss+"/keys", iss+"/auth", iss+"/token")
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	serverURL = server.URL
+
+	metadataStep := func(blockedOnce bool) *campaign.Step {
+		hits, firstBlocked = 0, blockedOnce
+		one := campaign.NewRun(engine(t), target(server.URL, map[string]any{
+			"issuer": server.URL + "/issuer", "stack": []any{"oidc"}}), []string{"identity"})
+		one.Known["base"], one.Known["root"] = server.URL, server.URL
+		one.PlayStage("discover", nil, quiet, "human")
+		one.PlayStage("checks", nil, quiet, "human")
+		for _, step := range one.Plan {
+			if step.Check == "identity.oidc.metadata" {
+				return step
+			}
+		}
+		t.Fatal("no step for identity.oidc.metadata")
+		return nil
+	}
+
+	// Blocked the first time, answered the second: the recoverer asks again and the check is played.
+	if step := metadataStep(true); step.State != campaign.StatePlayed {
+		t.Errorf("read once early, once by the recoverer: %+v (hits %d)", step, hits)
+	}
+	if hits != 2 {
+		t.Errorf("the metadata is read once early and once by the recoverer, not %d times", hits)
+	}
+	// Blocked and staying blocked: the check says the target stopped, which a resume replays. Not a
+	// silent "needs", and the read is asked again at most once.
+	step := metadataStep(false)
+	if step.State != campaign.StateSkipped || step.Reason != campaign.ReasonStoppedByTarget {
+		t.Errorf("a target still blocking is a stated stop, not a silent skip: %+v", step)
+	}
+	if hits != 2 {
+		t.Errorf("the read is asked again at most once, not %d times in all", hits)
 	}
 }
