@@ -365,13 +365,22 @@ func TestAChainGoesAsFarAsTheFailuresLetIt(t *testing.T) {
 	if got := chain(first.ID); got.Reached != 0 || got.Links[0].State != LinkUntested || *got.StoppedAt != 0 || got.Links[1].State != LinkLater || got.Open {
 		t.Errorf("nothing played: %+v", got)
 	}
-	one.Capabilities = append(one.Capabilities, Granted{ID: first.Links[0].Cap})
+	// A capability reaches a link only when the group that granted it is the link's group (a dot-prefix).
+	one.Capabilities = append(one.Capabilities, Granted{ID: first.Links[0].Cap, By: first.Links[0].By + ".some"})
 	one.Verdicts = append(one.Verdicts, Verdict{Finding: first.Links[1].By + ".some"})
 	if got := chain(first.ID); got.Reached != 1 || got.Links[0].State != LinkReached || got.Links[1].State != LinkHeld || *got.StoppedAt != 1 {
 		t.Errorf("one link reached, the next held: %+v", got)
 	}
+	// The same capability name granted by another group does not reach the link: the origin must match.
+	wrong := NewRun(built, target("http://127.0.0.1:1", "jwt", "spring"), nil)
+	wrong.Capabilities = append(wrong.Capabilities, Granted{ID: first.Links[0].Cap, By: "id.elsewhere"})
+	for _, path := range wrong.Chains() {
+		if path.ID == first.ID && path.Links[0].State == LinkReached {
+			t.Errorf("a capability from another group reached the link: %+v", path)
+		}
+	}
 	for _, link := range first.Links[1:] {
-		one.Capabilities = append(one.Capabilities, Granted{ID: link.Cap})
+		one.Capabilities = append(one.Capabilities, Granted{ID: link.Cap, By: link.By})
 	}
 	if got := chain(first.ID); !got.Open || got.StoppedAt != nil || got.Of != len(first.Links) {
 		t.Errorf("every link reached: %+v", got)

@@ -324,6 +324,7 @@
      "key": "redirect",
      "header": "location",
      "lacks": "octroi-check.invalid",
+     "grants": "choose_the_links",
      "held": "HOST_NOT_REFLECTED",
      "failed": "REDIRECTS_TO_FORGED_HOST"
     },

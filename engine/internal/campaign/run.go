@@ -258,14 +258,16 @@ func (r *Run) record(seen observed.Seen) (string, observed.Object) {
 	return observed.Cut(r.Client.Clean(seen.String()), 900), seen.Record(r.Client.Clean)
 }
 
-// Verdict keeps one check. ok: the defense held. grants: what an attacker gains when it did not.
+// Verdict keeps one check. ok: the defense held. grants: what an attacker gains when it did not. A
+// capability is attached only when the failure is proven or a signal: a posture or a declared setting
+// proves no foothold, so it grants nothing an attacker can use in a chain.
 func (r *Run) Verdict(group, key string, ok bool, seen observed.Seen, evidence []string, grants string) {
 	name := r.Engine.Catalogue.Name(group, key)
 	verdict := Verdict{Finding: group, Name: name, OK: ok, Evidence: append([]string{}, first(evidence, 4)...)}
 	if !ok {
 		verdict.Detail, verdict.Observed = r.record(seen)
 		verdict.Proof = observed.ProofOf(string(seen.Code))
-		if grants != "" {
+		if grants != "" && (verdict.Proof == "proven" || verdict.Proof == "signal") {
 			r.Capabilities = append(r.Capabilities, Granted{grants, group, name, append([]string{}, first(evidence, 4)...)})
 		}
 	}

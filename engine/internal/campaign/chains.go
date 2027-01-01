@@ -39,10 +39,27 @@ type Path struct {
 }
 
 // Chains reads the paths from the ledger of the run. Each says how far it went and which link held.
+// under is true when the group is the link's group or one of its checks: a dot-prefix, as elsewhere.
+func under(group, prefix string) bool {
+	return group == prefix || strings.HasPrefix(group, prefix+".")
+}
+
+// reaches is true when the ledger holds the link's capability, granted by the link's own group.
+func reaches(granted map[[2]string]bool, cap, by string) bool {
+	for pair := range granted {
+		if pair[1] == cap && under(pair[0], by) {
+			return true
+		}
+	}
+	return false
+}
+
 func (r *Run) Chains() []Path {
-	granted, judged := map[string]bool{}, []string{}
+	// A link is reached only by a capability its own group granted: the same name from another group is
+	// not this step. So the ledger is read as group+capability pairs, not capability names alone.
+	granted, judged := map[[2]string]bool{}, []string{}
 	for _, capability := range r.Capabilities {
-		granted[capability.ID] = true
+		granted[[2]string{capability.By, capability.ID}] = true
 	}
 	// A capability's check "ran" when its group produced any verdict in this campaign.
 	for _, verdict := range r.Verdicts {
@@ -59,10 +76,10 @@ func (r *Run) Chains() []Path {
 			state := LinkLater
 			switch {
 			case !advancing:
-			case granted[link.Cap]:
+			case reaches(granted, link.Cap, link.By):
 				state = LinkReached
 				path.Reached++
-			case slices.ContainsFunc(judged, func(group string) bool { return strings.HasPrefix(group, link.By) }):
+			case slices.ContainsFunc(judged, func(group string) bool { return under(group, link.By) }):
 				state, advancing, path.StoppedAt = LinkHeld, false, &index
 			default:
 				state, advancing, path.StoppedAt = LinkUntested, false, &index

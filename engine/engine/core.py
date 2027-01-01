@@ -326,11 +326,14 @@ class Run:
         return OBSERVED["observations"].get(code, {}).get("proof", "signal") if code else "signal"
 
     def verdict(self, group, key, ok, detail="", evidence=(), grants=None):
-        """One check. ok: the defense held. grants: what an attacker gains when it did not."""
+        """One check. ok: the defense held. grants: what an attacker gains when it did not. A capability is
+        attached only when the failure is proven or a signal: a posture or a declared setting proves no
+        foothold, so it grants nothing an attacker can use in a chain."""
+        level = None if ok else self.proof_of(detail)
         self.verdicts.append({"finding": group, "name": self.name(group, key), "ok": bool(ok),
                               "detail": "" if ok else self.client.clean(detail)[:900], "evidence": list(evidence)[:4],
-                              **({} if ok else {"proof": self.proof_of(detail), **self.observed(detail)})})
-        if not ok and grants:
+                              **({} if ok else {"proof": level, **self.observed(detail)})})
+        if not ok and grants and level in ("proven", "signal"):
             self.capabilities.append({"id": grants, "by": group, "check": self.name(group, key), "evidence": list(evidence)[:4]})
 
     def limit(self, group, key, held, detail="", evidence=()):

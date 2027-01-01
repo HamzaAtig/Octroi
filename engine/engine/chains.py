@@ -18,9 +18,16 @@ that is not written yet stops there, and says so: the path is not closed, it is 
 # order. Each link names the capability it needs and the group of checks that would grant it.
 
 
+def under(group, prefix):
+    """The group is the link's group, or one of its checks: a dot-prefix, as the packs match elsewhere."""
+    return group == prefix or group.startswith(prefix + ".")
+
+
 def build(run):
     """The chains, read from the ledger of one run. Each says how far it went and which link held."""
-    granted = {cap["id"] for cap in run.capabilities}
+    # A link is reached only by a capability its own group granted: the same name from another group is
+    # not this step. So the ledger is read as (group, capability) pairs, not capability names alone.
+    granted = {(cap["by"], cap["id"]) for cap in run.capabilities}
     # A capability's check "ran" when its group produced any verdict in this campaign.
     judged = {v["finding"] for v in run.verdicts}
     stack = run.stack()
@@ -34,10 +41,10 @@ def build(run):
         for index, link in enumerate(chain["links"]):
             if not advancing:
                 state = "later"                            # beyond the stop: not looked at
-            elif link["cap"] in granted:
+            elif any(cap == link["cap"] and under(by, link["by"]) for by, cap in granted):
                 state = "reached"
                 reached += 1
-            elif any(group == link["by"] or group.startswith(link["by"]) for group in judged):
+            elif any(under(group, link["by"]) for group in judged):
                 state, advancing, stopped = "held", False, index
             else:
                 state, advancing, stopped = "untested", False, index

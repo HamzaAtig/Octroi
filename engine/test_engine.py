@@ -649,6 +649,28 @@ class ProofTest(unittest.TestCase):
         # The inside stays: passed and total still count every verdict the same.
         self.assertEqual(loud["total"] - loud["passed"], sum(loud["proof"].values()))
 
+    def a_run(self, stack=()):
+        target = {"id": "tfake", "name": "Fake", "environment": "test", "authorized": True,
+                  "apiBase": "https://app.test", "stack": list(stack)}
+        return core.Run(target, campaign.catalogue(), GUIDE, ["hosting"], client=Fake({}))
+
+    def test_a_grant_attaches_only_when_the_failure_is_proven_or_a_signal(self):
+        run = self.a_run()
+        run.verdict("survey.banner", "version", False, core.seen("VERSION_VISIBLE"), grants="x")
+        self.assertEqual([], run.capabilities)                                  # a posture is no foothold
+        run.verdict("host.files", "environment", False, core.seen("FILES_SERVED"), grants="read_settings")
+        self.assertEqual(["read_settings"], [c["id"] for c in run.capabilities])  # a proven read does grant
+
+    def test_a_chain_link_is_reached_only_by_the_group_that_should_grant_it(self):
+        run = self.a_run(["jwt", "spring"])
+        forge = lambda by: [{"id": "forge_token", "by": by, "check": "x", "evidence": []}]
+        run.capabilities = forge("id.elsewhere")
+        link0 = next(c for c in run.chains() if c["id"] == "forge-then-admin")["links"][0]
+        self.assertNotEqual("reached", link0["state"])                          # the name alone is not enough
+        run.capabilities = forge("id.jwt.none")
+        link0 = next(c for c in run.chains() if c["id"] == "forge-then-admin")["links"][0]
+        self.assertEqual("reached", link0["state"])                            # a real id.jwt.* group grants it
+
 
 class ScopeTest(unittest.TestCase):
     TARGET = {"appUrls": "https://app.test.example/home", "apiBase": "https://api.test.example:8443", "hosts": "10.20.0.12",
@@ -1005,7 +1027,7 @@ class WiderCheckTest(unittest.TestCase):
         listed = {("GET", "https://model.test:11434/api/tags"): (200, {}, '{"models": [{"name": "m"}]}')}
         run = self.play("model", listed, stack=["ollama"], **service)
         self.assertEqual({self.name("model.open", "anonymous")}, self.failed(run))
-        self.assertEqual(["use_model_freely"], [cap["id"] for cap in run.capabilities])
+        self.assertEqual(["list_models_without_key"], [cap["id"] for cap in run.capabilities])
         self.assertEqual([("GET", "https://model.test:11434/api/tags")], run.client.sent)
         # A key is asked for: the list is not given, the server holds.
         run = self.play("model", {"GET": (401, {}, '{"error": "unauthorized"}')}, stack=["ollama"], **service)
@@ -1038,6 +1060,8 @@ class WiderCheckTest(unittest.TestCase):
         self.assertIn({"x-forwarded-host": forged}, run.client.carried)
         run = self.play("front", {"GET": (302, {"location": f"https://{forged}/login"}, "")})
         self.assertEqual({self.name("front.host", "redirect")}, self.failed(run))
+        # A redirect to the forged host is a foothold too: it grants the same capability as the body case.
+        self.assertEqual(["choose_the_links"], [cap["id"] for cap in run.capabilities])
         run = self.play("front", {"GET": (200, {}, f'<a href="https://{forged.upper()}/reset">reset</a>')})
         self.assertEqual({self.name("front.host", "page")}, self.failed(run))
         self.assertEqual(["choose_the_links"], [cap["id"] for cap in run.capabilities])

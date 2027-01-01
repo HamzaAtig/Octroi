@@ -264,7 +264,7 @@
     {
      "key": "anonymous",
      "noAnswer": "2xx",
-     "grants": "use_model_freely",
+     "grants": "list_models_without_key",
      "held": "NOTHING_WITHOUT_CREDENTIAL",
      "failed": "ANSWERS_WITHOUT_CREDENTIAL"
     }
@@ -272,9 +272,9 @@
   }
  ],
  "capabilities": {
-  "use_model_freely": {
-   "en": "Use the model at the owner's cost, around the application and its rules.",
-   "fr": "Utiliser le modèle aux frais du propriétaire, en contournant l'application et ses règles."
+  "list_models_without_key": {
+   "en": "List the models the server offers, with no key: the server answers unauthenticated. A foothold, not inference yet.",
+   "fr": "Lister les modèles offerts par le serveur, sans clé : le serveur répond sans authentification. Un pied dans la porte, pas encore de l'inférence."
   }
  },
  "chains": [
@@ -300,7 +300,7 @@
      "by": "ai.vectors"
     },
     {
-     "cap": "use_model_freely",
+     "cap": "list_models_without_key",
      "by": "model.open"
     }
    ]

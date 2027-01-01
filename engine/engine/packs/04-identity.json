@@ -1647,7 +1647,7 @@
    "links": [
     {
      "cap": "forge_token",
-     "by": "id.jwt.weak"
+     "by": "id.jwt"
     },
     {
      "cap": "act_as_admin",
@@ -1689,7 +1689,7 @@
    "links": [
     {
      "cap": "forge_token",
-     "by": "id.jwt.weak"
+     "by": "id.jwt"
     },
     {
      "cap": "replay_token",
@@ -1715,7 +1715,7 @@
     },
     {
      "cap": "forge_token",
-     "by": "id.jwt.weak"
+     "by": "id.jwt"
     }
    ],
    "title": {
