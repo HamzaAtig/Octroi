@@ -19,7 +19,7 @@ sys.path.insert(0, HERE)
 
 import campaign  # noqa: E402
 import training  # noqa: E402
-from engine import advisor, assistant, core, identity, injection, packs, probes  # noqa: E402
+from engine import advisor, assistant, core, identity, injection, packs, probes, secrets  # noqa: E402
 
 EXPECTED = training.EXPECTED
 GUIDE = campaign.guide()
@@ -80,7 +80,7 @@ class IdentityTest(unittest.TestCase):
     def test_the_hardened_target_holds_everywhere(self):
         target, result = self.played()
         self.assertEqual([], [v for v in result["verdicts"] if not v["ok"]])
-        self.assertEqual(72, result["total"])
+        self.assertEqual(73, result["total"])
         self.assertEqual([], result["capabilities"])
         self.assertEqual([], [row for row in result["plan"] if row["state"] != "played"])
 
@@ -541,9 +541,10 @@ class AssistantTest(unittest.TestCase):
                                          f"{name}:{node.lineno}: what was seen is a code of observed.json, not a text")
         for check in core.CATALOGUE.checks:
             for rule in check.get("rules", []):
-                codes |= {rule[k] for k in ("held", "failed") if k in rule}
+                codes |= {rule[k] for k in ("held", "failed", "secret") if k in rule}
         codes |= {"HEADER_SEEN", "STATUS_RECEIVED", "WORD_FOUND", "PATHS_ANSWER"}       # what a data rule says by default
         labels |= {"REFUSED", "SILENT", "EXCHANGE"}                                     # how a question ended, and how an exchange is named
+        labels |= {"SECRET_" + kind.upper().replace("-", "_") for kind in secrets.KINDS}   # the kind of secret a served file holds
         self.assertEqual(codes, set(core.OBSERVED["observations"]))                     # none unknown, none left behind
         self.assertEqual(labels, set(core.OBSERVED["labels"]))
         for part in ("observations", "values", "labels"):
@@ -901,6 +902,34 @@ class MeasureTest(unittest.TestCase):
         # A path that has a word to look for is still judged: the environment file is found behind it.
         self.assertEqual({("host.files", "environment")}, failed(self.played(["env-file"], adverse=["catch-all"])))
 
+    def test_a_served_file_that_holds_a_secret_names_its_kind_and_never_its_value(self):
+        def seen_in(result, name):
+            return next(v["observed"] for v in result["verdicts"] if v["finding"] == "host.files" and v["name"] == name)
+
+        result = self.played(["key-file"])
+        self.assertEqual({("host.files", "no private key file is served")}, self.keys(v for v in result["verdicts"] if not v["ok"]))
+        observed = seen_in(result, "no private key file is served")
+        self.assertEqual("SECRET_SERVED_CLEAR", observed["code"])
+        self.assertEqual(["SECRET_PRIVATE_KEY"], [tag["label"] for tag in observed["values"]["secrets"]])
+        # The value is read, and kept nowhere: not in the verdict, not in the exchange kept as evidence.
+        self.assertNotIn("cHJhY3RpY2Utb25seS1ub3QtYS1rZXk", json.dumps(result))
+        kept = [e["body"] for e in result["evidence"] if e["url"].endswith("/id_rsa") and e["status"] == 200]
+        self.assertEqual(["<masked>"], kept)
+        # An environment file with a value of a known shape is named the same way.
+        self.assertEqual("SECRET_SERVED_CLEAR", seen_in(self.played(["env-file"]), "no environment file is served")["code"])
+        # A served file the screen finds nothing in stays what it was: a file served.
+        repository = seen_in(self.played(["git"]), "no Git repository is served")
+        self.assertEqual(("FILES_SERVED", False), (repository["code"], "secrets" in repository["values"]))
+
+    def test_the_screen_names_a_kind_and_leaves_a_placeholder_alone(self):
+        self.assertEqual(["private-key"], secrets.kinds_in(training.KEY_STAND_IN))
+        self.assertEqual("<masked>", secrets.mask(" ".join(training.KEY_STAND_IN.split())))
+        for plain in ("", "<html><body>token key password</body></html>", "[core]\n\trepositoryformatversion = 0\n",
+                      "api_key = xxxxxxxxxxxxxxxxxxxxxxxx"):
+            self.assertEqual([], secrets.kinds_in(plain), plain)
+            self.assertEqual(plain, secrets.mask(plain))
+        self.assertEqual((0.0, 2.0), (secrets.entropy("aaaaaaaa"), secrets.entropy("abcd")))
+
     def test_a_test_token_the_target_refuses_is_a_limit_not_a_failure(self):
         result = self.played(["admin-user"], adverse=["expired-tokens"])
         self.assertEqual(set(), failed(result))
@@ -954,7 +983,7 @@ class MeasureTest(unittest.TestCase):
         self.assertEqual(set(measure.CONDITIONS), set(kept["conditions"]))
         for condition, counts in kept["summary"].items():
             self.assertEqual((0, 0), (counts["false"], counts["miss"]), condition)
-        self.assertEqual(67, kept["summary"]["none"]["hit"])                # every weakness of the practice target
+        self.assertEqual(68, kept["summary"]["none"]["hit"])                # every weakness of the practice target
         # The product signatures, on the real instances: each said what its setting calls for.
         real = kept["real"]["instances"]
         self.assertGreaterEqual(len(real), 9)
@@ -1037,7 +1066,7 @@ class CampaignTest(unittest.TestCase):
         self.assertEqual(1, len(written))
         with open(os.path.join(self.target.folder, written[0])) as f:
             result = json.load(f)
-        self.assertEqual(("campaign", "Practice target", 71), (result["kind"], result["target"]["name"], result["passed"]))
+        self.assertEqual(("campaign", "Practice target", 72), (result["kind"], result["target"]["name"], result["passed"]))
         self.assertFalse(self.target.token in out.stdout + json.dumps(result))
 
     def test_the_human_mode_pauses_with_a_plan_and_plays_only_the_chosen_checks(self):
@@ -1379,7 +1408,7 @@ class WiderCheckTest(unittest.TestCase):
         page = (200, {}, "<html><body class=app>Welcome</body></html>")
         run = self.play("hosting", {"GET": page})
         self.assertEqual(set(), self.failed(run))
-        self.assertEqual(2, len(run.verdicts))
+        self.assertEqual(3, len(run.verdicts))                    # the repository, the environment file, the key file
         self.assertEqual([], run.capabilities)
         run = self.play("hosting", {"GET": page, ("GET", "https://app.test/.git/HEAD"): (200, {}, "ref: refs/heads/main\n"),
                                     ("GET", "https://app.test/.env"): (200, {}, "DATABASE_PASSWORD=x\n")})

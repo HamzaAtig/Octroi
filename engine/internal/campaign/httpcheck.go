@@ -9,6 +9,7 @@ import (
 
 	"github.com/HamzaAtig/Octroi/engine/internal/catalogue"
 	"github.com/HamzaAtig/Octroi/engine/internal/observed"
+	"github.com/HamzaAtig/Octroi/engine/internal/secrets"
 )
 
 type pathAnswer struct {
@@ -136,6 +137,7 @@ func httpPlay(check *catalogue.Check) Play {
 				values   []observed.Pair
 				fallback observed.Code
 				hits     []any // the answers that made a rule on several paths fail
+				kinds    []any // the kinds of secret the files that answered hold, when the rule screens them
 			)
 			switch {
 			case rule.Header != nil:
@@ -219,6 +221,20 @@ func httpPlay(check *catalogue.Check) Play {
 					values = []observed.Pair{observed.V(observed.NamePaths, answered)}
 				}
 				fallback = observed.PathsAnswer
+				if !ok && rule.Secret != "" {
+					// What a served file holds, by kind. The value is read here and kept nowhere.
+					held := map[string]bool{}
+					for _, one := range found {
+						for _, kind := range secrets.KindsIn(one.answer.Body) {
+							held[kind] = true
+						}
+					}
+					for _, kind := range secrets.Kinds() {
+						if held[kind] {
+							kinds = append(kinds, observed.L(observed.Label("SECRET_"+strings.ToUpper(strings.ReplaceAll(kind, "-", "_")))))
+						}
+					}
+				}
 			}
 			code := observed.Code(rule.Held)
 			if !ok {
@@ -226,6 +242,10 @@ func httpPlay(check *catalogue.Check) Play {
 			}
 			if code == "" {
 				code = fallback
+			}
+			if len(kinds) > 0 {
+				code = observed.Code(rule.Secret)
+				values = append(values, observed.V(observed.NameSecrets, kinds))
 			}
 			if !ok && observed.Replayable(string(code)) {
 				// What was read, so it can be read again: each answer that made the rule fail.

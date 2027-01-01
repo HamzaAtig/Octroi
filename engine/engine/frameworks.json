@@ -161,6 +161,10 @@
     "T1083": {
      "title": "File and Directory Discovery",
      "url": "https://attack.mitre.org/techniques/T1083/"
+    },
+    "T1552.004": {
+     "title": "Unsecured Credentials: Private Keys",
+     "url": "https://attack.mitre.org/techniques/T1552/004/"
     }
    }
   },
@@ -349,6 +353,14 @@
     "CWE-327": {
      "title": "Use of a Broken or Risky Cryptographic Algorithm",
      "url": "https://cwe.mitre.org/data/definitions/327.html"
+    },
+    "CWE-312": {
+     "title": "Cleartext Storage of Sensitive Information",
+     "url": "https://cwe.mitre.org/data/definitions/312.html"
+    },
+    "CWE-798": {
+     "title": "Use of Hard-coded Credentials",
+     "url": "https://cwe.mitre.org/data/definitions/798.html"
     }
    }
   },

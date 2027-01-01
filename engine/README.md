@@ -101,7 +101,7 @@ the file says how each framework was read. The words of the schema follow ISO/IE
 (layers, technologies), threat (attack), vulnerability (a failed check), control, treatment (fix),
 consequence (capability), risk scenario (chain).
 
-Written today: 46 checks in 41 groups, on the nine layers of the catalogue: survey, hosting, server,
+Written today: 47 checks in 41 groups, on the nine layers of the catalogue: survey, hosting, server,
 front, identity, application, database, AI stack and model. On the server one check reads the
 transport of the first declared https address (below). On the front the checks read whether the
 server answers around it and whether a forwarded host is trusted from anyone. On the application one
@@ -209,23 +209,52 @@ first 200000 bytes, the most the engine reads of one answer:
 A request that carries a token of the test account needs that token put back. A forged token is not in
 the result: the variant says how to build it, and a retest builds it again.
 
+## A secret served in clear
+
+A file that should never be served says more when it holds a secret. The checks of `host.files` read a
+few paths at the root: the Git repository, the environment file, and private key files under their usual
+names. When one answers, its body goes through a screen of secrets. The verdict then fails with
+`SECRET_SERVED_CLEAR` and names the kind of secret: a private key, a cloud credential, a password, an
+access token, an API key or secret. The fix changes with it: revoke and replace that secret first, then
+remove the file.
+
+The screen is data, `engine/secrets.json`, and nobody writes it by hand. `secrets_screen.py` extracts it
+from the gitleaks rule set, vendored in `references/gitleaks.toml` (MIT, see `references/NOTICE.md`):
+
+    python3.13 -I secrets_screen.py
+
+It keeps the rules that name a pattern and at least one keyword, with the least entropy the reference
+asks of a value, and sorts each into a kind. It leaves out the rules Python cannot run, so both engines
+run the same screen, and the allowlists of the reference: a file served in clear is named even when its
+value looks like an example. `test_codes.py` refuses a `secrets.json` that is not what the script writes.
+
+The engine never keeps the value. A rule is tried only when one of its keywords is in the text, on the
+first 16384 characters. The same screen masks every answer kept as evidence, so a key a target serves
+is not copied into a result file. A rule written as data asks for the screen with `secret`, next to
+`noAnswer`. The practice target serves a stand-in under `key-file`: the frame of a private key around a
+line that is no key.
+
+What it does not do: it tries no secret, it does not say whether a key is still valid, and it knows only
+the shapes of its reference. A secret of another shape is served without being named, and the file is
+still reported as served.
+
 ## What was measured
 
 The practice target shares the assumptions of the engine: a refusal is a 401, an address that does not
 exist is a 404, the same request gets the same body. A real deployment breaks each of them. So
-`measure.py` plays the hardened target and each of its 59 weaknesses again behind five conditions, and
-counts every verdict against what was expected. 360 campaigns, 72 checks, played on 2027-01-01:
+`measure.py` plays the hardened target and each of its 60 weaknesses again behind five conditions, and
+counts every verdict against what was expected. 366 campaigns, 73 checks, played on 2027-01-01:
 
 ![The measure: the practice target behind each condition, the real instances, and what the counts feed](../docs/img/measure.svg)
 
 | Condition | Found | Missed | Failed with nothing open | No verdict |
 |---|---|---|---|---|
-| The practice target as it is | 67 | 0 | 0 | 16 |
-| `soft-refusal`: a refusal is answered 200, with its error in the body | 66 | 0 | 0 | 75 |
-| `catch-all`: an address that does not exist is answered 200 | 66 | 0 | 0 | 135 |
-| `dynamic-body`: every answer carries a value that changes | 64 | 0 | 0 | 192 |
-| `expired-tokens`: the tokens of the test accounts are expired | 47 | 0 | 0 | 1083 |
-| `waf`: a front answers 403 to everything after 60 requests | 23 | 0 | 0 | 2917 |
+| The practice target as it is | 68 | 0 | 0 | 16 |
+| `soft-refusal`: a refusal is answered 200, with its error in the body | 67 | 0 | 0 | 76 |
+| `catch-all`: an address that does not exist is answered 200 | 67 | 0 | 0 | 137 |
+| `dynamic-body`: every answer carries a value that changes | 65 | 0 | 0 | 195 |
+| `expired-tokens`: the tokens of the test accounts are expired | 48 | 0 | 0 | 1101 |
+| `waf`: a front answers 403 to everything after 60 requests | 23 | 0 | 0 | 3027 |
 
 Missed is a false negative: the weakness was open and its check held. Failed with nothing open is a
 false positive. No verdict means the check said a limit, or was not played. The first run of this
@@ -450,7 +479,7 @@ same `observed.json` (`engine/`): a pack is written once.
 |---|---|---|
 | Catalogue | The packs, their checks of shape, the frameworks, the closed list of observations | The French guide of the battery (`build_fr.py`) |
 | Rules of a request | Scope, rate, no redirect followed, the record without secrets | |
-| Checks | The 17 checks written as data, the 2 of the survey, 10 of identity (entry, issuer, OpenID metadata and flows, token hygiene, audience, admin and tenant rights, the closed door, clean refusal), the protected route asked at the direct address, and the transport of an https address: 31 of 46 | The 5 that forge a token, the 2 of the single-sign-on return address, the 7 that speak to an assistant, and the one that sends injection payloads over declared fields |
+| Checks | The 18 checks written as data, the 2 of the survey, 10 of identity (entry, issuer, OpenID metadata and flows, token hygiene, audience, admin and tenant rights, the closed door, clean refusal), the protected route asked at the direct address, and the transport of an https address: 32 of 47 | The 5 that forge a token, the 2 of the single-sign-on return address, the 7 that speak to an assistant, and the one that sends injection payloads over declared fields |
 | Steering | The engine alone, a person who chooses, retest | A model that may add checks |
 | Around a campaign | Attack paths | The console server, the ledger, the tickets, the practice target |
 

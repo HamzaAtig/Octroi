@@ -20,6 +20,9 @@ rules     each writes one verdict (key) or one observation (limit) of the group.
             statusNot    the status is not
             bodyLacks    the body of the answer does not hold the word
             noAnswer     none of the paths or pathsBy requests got a status of the class
+                         with `secret`: a file that answered is screened for secrets of a known shape
+                         (secrets.json). When it holds one, the rule fails with that code instead, and
+                         names the kinds of secret, never a value.
           when: "https" or "http" keeps a rule for one transport. grants: what failing it gives.
           held, failed: a code of the closed list of observations (observed.json). Its values come from
           the condition: header and value, status and method, or the paths that answered.
@@ -28,12 +31,13 @@ unreachable  the observation written, alone, when the target did not answer.
 Only the methods below are allowed: a check written as data reads, it never changes the target."""
 import secrets
 
-from .core import OBSERVED, OutOfScope, PackError, exchange, lines, replayable, seen
+from . import secrets as screen
+from .core import OBSERVED, OutOfScope, PackError, exchange, label, lines, replayable, seen
 
 METHODS = ("GET", "HEAD", "OPTIONS", "TRACE")
 REQUEST_KEYS = {"method", "at", "path", "note", "paths", "pathsBy", "headers"}
 RULE_KEYS = {"key", "limit", "when", "header", "contains", "lacks", "any", "statusIs", "statusNot", "bodyLacks", "noAnswer",
-             "grants", "held", "failed"}
+             "grants", "held", "failed", "secret"}
 # A check written as data carries no credential: it sees what anybody sees.
 NO_HEADER = ("authorization", "proxy-authorization", "cookie")
 CONDITIONS = ("header", "any", "statusIs", "statusNot", "bodyLacks", "noAnswer")
@@ -110,9 +114,11 @@ def validate(entry, group_keys, technologies, where):
         for spec in (rule.get(c) for c in ("statusIs", "statusNot", "noAnswer")):
             if spec is not None and not valid_class(spec):
                 raise PackError(f"{where}.{name}: a status is a class (2xx) or a number")
-        for code in (rule[k] for k in ("held", "failed") if k in rule):
+        for code in (rule[k] for k in ("held", "failed", "secret") if k in rule):
             if code not in OBSERVED["observations"]:
-                raise PackError(f"{where}.{name}: held and failed name a code of the closed list of observations")
+                raise PackError(f"{where}.{name}: held, failed and secret name a code of the closed list of observations")
+        if "secret" in rule and "noAnswer" not in rule:
+            raise PackError(f"{where}.{name}: secret goes with noAnswer: it screens the files that answered")
         if "bodyLacks" in rule and not (isinstance(rule["bodyLacks"], str) and rule["bodyLacks"]):
             raise PackError(f"{where}.{name}: bodyLacks names a word")
         if several != ("noAnswer" in rule) and ("key" in rule or "noAnswer" in rule):
@@ -178,7 +184,7 @@ def runner(entry):
             if rule.get("when") and (rule["when"] == "https") != secure:
                 continue
             shown = [a.evidence for _, a in answers][:4]
-            values = {}
+            values, kinds = {}, []
             if "header" in rule:
                 ok = header_holds(answer.headers, rule)
                 values = {"header": rule["header"], "value": answer.headers.get(rule["header"]) or "absent"}
@@ -218,9 +224,16 @@ def runner(entry):
                 hits = [a for path, a in answers if path in answered][:4]
                 values = {"paths": answered} if answered else {}
                 default = "PATHS_ANSWER"
+                if answered and "secret" in rule:
+                    # What a served file holds, by kind. The value is read here and kept nowhere.
+                    held = {kind for path, a in answers if path in answered for kind in screen.kinds_in(a.body)}
+                    kinds = [kind for kind in screen.KINDS if kind in held]
             else:
                 ok, default = False, ""          # an observation with no condition: said whenever its transport matches
             code = rule.get("held" if ok else "failed") or default
+            if kinds:
+                code = rule["secret"]
+                values["secrets"] = [label("SECRET_" + kind.upper().replace("-", "_")) for kind in kinds]
             if not ok and replayable(code):
                 # What was read, so it can be read again: each answer that made the rule fail.
                 values["attack"] = [exchange(a) for a in hits] if "noAnswer" in rule else exchange(answer)

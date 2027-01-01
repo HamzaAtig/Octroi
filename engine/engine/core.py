@@ -20,6 +20,8 @@ import urllib.parse
 import urllib.request
 import warnings
 
+from . import secrets
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEPT_HEADERS = ("server", "x-powered-by", "www-authenticate", "location", "content-type", "set-cookie", "x-frame-options",
                 "content-security-policy", "strict-transport-security", "cache-control", "access-control-allow-origin",
@@ -177,7 +179,8 @@ class Client:
     def kept_body(self, text):
         """The start of an answer, as it is kept: one line, known secrets named, anything that looks like one masked."""
         text = TOKEN_SHAPE.sub("<token>", self.clean(" ".join(text.split())))
-        return SECRET_VALUE.sub(lambda m: m.group(1) + "<masked>", text)[:BODY_KEPT]
+        # Then what the screen of secrets recognises, on the start of the text: a key a target serves is not copied.
+        return secrets.mask(SECRET_VALUE.sub(lambda m: m.group(1) + "<masked>", text))[:BODY_KEPT]
 
     def turn(self, url, control=False):
         """What every contact with the target goes through first: the scope, the limit, the brake, the

@@ -43,7 +43,9 @@ JUDGE_CODES = {"FORGED_TOKENS_ACCEPTED", "FORGED_TOKENS_STATUS_ONLY"}
 # Where a call may name its code by a variable, by file. Everywhere else the code is written out.
 DYNAMIC = {
     "seen": {"httpcheck.py"},          # the code of a rule, or the default of its condition
-    "label": {"assistant.py"},          # label(how.upper()), held to DYNAMIC_LABELS above
+    # label(how.upper()), held to DYNAMIC_LABELS above; and the label of a kind of secret in the runner of a
+    # described check, held to the kinds of the screen by the test of the screen below.
+    "label": {"assistant.py", "httpcheck.py"},
     "verdict_group": {"identity.py", "httpcheck.py"},   # judge(), and the runner of a described check
     "verdict_key": {"identity.py", "assistant.py", "httpcheck.py"},
     "limit_group": {"assistant.py", "httpcheck.py", "identity.py"},   # control(), the runner, judge()
@@ -194,6 +196,16 @@ class Codes(unittest.TestCase):
         for group, caps in cls.code["by_group"].items():
             cls.by_group.setdefault(group, set()).update(caps)
         cls.keys = console_keys()
+
+    def test_the_screen_of_secrets_is_what_its_script_writes_and_every_kind_has_its_words(self):
+        import json
+        import secrets_screen
+        from engine import secrets
+        built, _ = secrets_screen.build(secrets_screen.REFERENCE)
+        self.assertEqual(json.loads(json.dumps(built)), secrets.SCREEN, "run secrets_screen.py")
+        self.assertEqual(set(secrets.KINDS), {rule["kind"] for rule in secrets.SCREEN["rules"]})
+        for kind in secrets.KINDS:
+            self.assertIn("SECRET_" + kind.upper().replace("-", "_"), core.OBSERVED["labels"])
 
     def test_no_unlisted_dynamic_code(self):
         stray = {row for row in self.code["dynamic"] if row[0].endswith("!")}

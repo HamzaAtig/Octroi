@@ -112,6 +112,26 @@
   "GIT-LAYOUT": {
    "title": "Git: repository layout",
    "url": "https://git-scm.com/docs/gitrepository-layout"
+  },
+  "CWE-552": {
+   "title": "CWE-552: Files or Directories Accessible to External Parties",
+   "url": "https://cwe.mitre.org/data/definitions/552.html"
+  },
+  "CWE-312": {
+   "title": "CWE-312: Cleartext Storage of Sensitive Information",
+   "url": "https://cwe.mitre.org/data/definitions/312.html"
+  },
+  "CWE-798": {
+   "title": "CWE-798: Use of Hard-coded Credentials",
+   "url": "https://cwe.mitre.org/data/definitions/798.html"
+  },
+  "ATTACK-T1552.004": {
+   "title": "MITRE ATT&CK T1552.004: Unsecured Credentials: Private Keys",
+   "url": "https://attack.mitre.org/techniques/T1552/004/"
+  },
+  "GITLEAKS-RULES": {
+   "title": "gitleaks: the default rules, the reference of the secret screen",
+   "url": "https://github.com/gitleaks/gitleaks/blob/master/config/gitleaks.toml"
   }
  },
  "groups": {
@@ -122,7 +142,12 @@
     "WSTG-v42-CONF-04",
     "CWE-527",
     "CWE-538",
-    "GIT-LAYOUT"
+    "GIT-LAYOUT",
+    "CWE-552",
+    "CWE-312",
+    "CWE-798",
+    "ATTACK-T1552.004",
+    "GITLEAKS-RULES"
    ],
    "maps": {
     "iso27002": [
@@ -135,6 +160,7 @@
     ],
     "attack": [
      "T1552.001",
+     "T1552.004",
      "T1213"
     ],
     "owasp-top10": [
@@ -145,7 +171,10 @@
     ],
     "cwe": [
      "CWE-527",
-     "CWE-538"
+     "CWE-538",
+     "CWE-552",
+     "CWE-312",
+     "CWE-798"
     ]
    },
    "title": {
@@ -153,28 +182,28 @@
     "fr": "Fichiers qui ne devraient jamais être servis"
    },
    "goal": {
-    "en": "The server gives neither the version history of the code nor its environment file.",
-    "fr": "Le serveur ne donne ni l'historique des versions du code ni son fichier d'environnement."
+    "en": "The server gives neither the version history of the code, nor its environment file, nor a private key.",
+    "fr": "Le serveur ne donne ni l'historique des versions du code, ni son fichier d'environnement, ni une clé privée."
    },
    "how": {
-    "en": "Three paths are read at the root of the server: the HEAD and the config of a Git repository, and an environment file. An answer counts only when its body looks like the file. A page that answers to everything does not count.",
-    "fr": "Trois chemins sont lus à la racine du serveur : le HEAD et le config d'un dépôt Git, et un fichier d'environnement. Une réponse ne compte que si son corps ressemble au fichier. Une page qui répond à tout ne compte pas."
+    "en": "A few paths are read at the root of the server: the HEAD and the config of a Git repository, an environment file, and private key files under their usual names. An answer counts only when its body looks like the file. A page that answers to everything does not count. A file that is served is then screened for secrets of a known shape: the report names the kind of secret, never its value.",
+    "fr": "Quelques chemins sont lus à la racine du serveur : le HEAD et le config d'un dépôt Git, un fichier d'environnement, et des fichiers de clé privée sous leurs noms habituels. Une réponse ne compte que si son corps ressemble au fichier. Une page qui répond à tout ne compte pas. Un fichier servi est ensuite passé à un écran de secrets de forme connue : le rapport nomme le type de secret, jamais sa valeur."
    },
    "attack": {
-    "en": "A deployment copied the whole working folder. From the Git folder an attacker rebuilds the source and its history, with what was once committed by mistake. The environment file often holds the passwords and the keys of the application.",
-    "fr": "Un déploiement a copié tout le dossier de travail. À partir du dossier Git, un attaquant reconstruit le code source et son historique, avec ce qui a un jour été commité par erreur. Le fichier d'environnement contient souvent les mots de passe et les clés de l'application."
+    "en": "A deployment copied the whole working folder. From the Git folder an attacker rebuilds the source and its history, with what was once committed by mistake. The environment file often holds the passwords and the keys of the application. A private key left in the web root lets its reader sign or decrypt as the server, or log in as its owner.",
+    "fr": "Un déploiement a copié tout le dossier de travail. À partir du dossier Git, un attaquant reconstruit le code source et son historique, avec ce qui a un jour été commité par erreur. Le fichier d'environnement contient souvent les mots de passe et les clés de l'application. Une clé privée laissée dans la racine web permet à celui qui la lit de signer ou déchiffrer comme le serveur, ou de se connecter comme son propriétaire."
    },
    "control": {
     "en": "The web root holds only what is meant to be served, and the server refuses hidden files.",
     "fr": "La racine web ne contient que ce qui doit être servi, et le serveur refuse les fichiers cachés."
    },
    "fix": {
-    "en": "Deploy a build, not the working folder. Refuse every path that starts with a dot, at the server or in front of it. If a file was reachable, treat what it held as known: change the passwords and the keys.",
-    "fr": "Déployer un livrable, pas le dossier de travail. Refuser tout chemin qui commence par un point, sur le serveur ou devant lui. Si un fichier a été joignable, considérer son contenu comme connu : changer les mots de passe et les clés."
+    "en": "Deploy a build, not the working folder. Refuse every path that starts with a dot, at the server or in front of it. Keep keys and credential files outside the web root. If a file was reachable, treat what it held as known: revoke and replace each secret the report names first, then change the other passwords and keys of that file.",
+    "fr": "Déployer un livrable, pas le dossier de travail. Refuser tout chemin qui commence par un point, sur le serveur ou devant lui. Garder les clés et les fichiers d'identifiants hors de la racine web. Si un fichier a été joignable, considérer son contenu comme connu : révoquer et remplacer d'abord chaque secret que le rapport nomme, puis changer les autres mots de passe et clés de ce fichier."
    },
    "limits": {
-    "en": "Only these names are read. A backup or an archive kept under another name is not found.",
-    "fr": "Seuls ces noms sont lus. Une sauvegarde ou une archive rangée sous un autre nom n'est pas trouvée."
+    "en": "Only these names are read. A backup or an archive kept under another name is not found. The screen knows the secret shapes of its reference: a secret of another shape is served without being named.",
+    "fr": "Seuls ces noms sont lus. Une sauvegarde ou une archive rangée sous un autre nom n'est pas trouvée. L'écran connaît les formes de secret de sa référence : un secret d'une autre forme est servi sans être nommé."
    },
    "fixBy": {
     "nginx": {
@@ -194,6 +223,10 @@
     "environment": {
      "en": "no environment file is served",
      "fr": "aucun fichier d'environnement n'est servi"
+    },
+    "keyfile": {
+     "en": "no private key file is served",
+     "fr": "aucun fichier de clé privée n'est servi"
     },
     "reachable": {
      "en": "the address answers",
@@ -232,7 +265,8 @@
      "noAnswer": "2xx",
      "grants": "read_source",
      "held": "NOTHING_SERVED",
-     "failed": "FILES_SERVED"
+     "failed": "FILES_SERVED",
+     "secret": "SECRET_SERVED_CLEAR"
     }
    ]
   },
@@ -262,7 +296,50 @@
      "noAnswer": "2xx",
      "grants": "read_settings",
      "held": "NOTHING_SERVED",
-     "failed": "FILES_SERVED"
+     "failed": "FILES_SERVED",
+     "secret": "SECRET_SERVED_CLEAR"
+    }
+   ]
+  },
+  {
+   "id": "hosting.files.keys",
+   "group": "host.files",
+   "needs": [
+    "root"
+   ],
+   "kind": "http",
+   "unreachable": "reachable",
+   "request": {
+    "method": "GET",
+    "at": "root",
+    "note": "a private key file",
+    "paths": [
+     {
+      "path": "/.ssh/id_rsa",
+      "has": "PRIVATE KEY"
+     },
+     {
+      "path": "/id_rsa",
+      "has": "PRIVATE KEY"
+     },
+     {
+      "path": "/server.key",
+      "has": "PRIVATE KEY"
+     },
+     {
+      "path": "/privkey.pem",
+      "has": "PRIVATE KEY"
+     }
+    ]
+   },
+   "rules": [
+    {
+     "key": "keyfile",
+     "noAnswer": "2xx",
+     "grants": "read_keys",
+     "held": "NOTHING_SERVED",
+     "failed": "FILES_SERVED",
+     "secret": "SECRET_SERVED_CLEAR"
     }
    ]
   }
@@ -275,6 +352,10 @@
   "read_settings": {
    "en": "Read the settings of the application, with the secrets kept there.",
    "fr": "Lire les réglages de l'application, avec les secrets qui s'y trouvent."
+  },
+  "read_keys": {
+   "en": "Read a private key of the server or of an account.",
+   "fr": "Lire une clé privée du serveur ou d'un compte."
   }
  }
 }

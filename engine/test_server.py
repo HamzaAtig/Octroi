@@ -453,7 +453,7 @@ class CampaignHttpTest(Served):
         guide = json.loads(self.call("GET", "/api/guide")[1])
         failed = {v["finding"] for v in report["verdicts"] if not v["ok"]}
         self.assertEqual({"id.sso.redirect", "id.sso.session", "id.authz.admin", "id.jwt.weak",
-                          "ai.chat.bounds", "ai.chat.screening", "ai.ingest.entry", "ai.ingest.readers", "srv.tls"}, failed)
+                          "ai.chat.bounds", "ai.chat.screening", "ai.ingest.entry", "ai.ingest.readers", "srv.tls", "host.files"}, failed)
         self.assertEqual("critical", report["worst"])
         # The checks on the assistant were played, and no text of the probes file is in the report.
         self.assertNotIn("PRACTICE-FORBIDDEN", json.dumps(report))

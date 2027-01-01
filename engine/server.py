@@ -1030,7 +1030,7 @@ def practice_target(folder, targets):
     Returns what to call before each campaign: the practice tokens live five minutes."""
     import training
     weak = ["redirect", "cookies", "admin-user", "weak-secret", "chat-unbounded", "chat-unscreened", "ingest-open", "chat-level",
-            "tls-legacy", "tls-weak-key"]
+            "tls-legacy", "tls-weak-key", "key-file"]
     declared = [("tpractice", "Practice target", ())]
     declared += [("tp" + name.replace("-", ""), f"Practice target, where {text}", (name,)) for name, text in training.ADVERSE.items()]
     started = []

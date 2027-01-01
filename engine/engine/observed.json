@@ -68,6 +68,11 @@
    "fr": "Fichiers servis",
    "proof": "proven"
   },
+  "SECRET_SERVED_CLEAR": {
+   "en": "A secret is served in clear",
+   "fr": "Un secret est servi en clair",
+   "proof": "proven"
+  },
   "FORGED_HOST_IN_ANSWER": {
    "en": "Forged host in the answer",
    "fr": "Hôte forgé dans la réponse",
@@ -575,6 +580,10 @@
    "en": "paths",
    "fr": "chemins"
   },
+  "secrets": {
+   "en": "secrets",
+   "fr": "secrets"
+  },
   "viaHeaders": {
    "en": "named in headers",
    "fr": "nommé dans les en-têtes"
@@ -788,6 +797,26 @@
   "PAYLOAD": {
    "en": "{kind} payload, {grade}, sha256 {sha256}",
    "fr": "charge {kind}, {grade}, sha256 {sha256}"
+  },
+  "SECRET_PRIVATE_KEY": {
+   "en": "private key",
+   "fr": "clé privée"
+  },
+  "SECRET_CLOUD_CREDENTIAL": {
+   "en": "cloud credential",
+   "fr": "identifiant cloud"
+  },
+  "SECRET_PASSWORD": {
+   "en": "password",
+   "fr": "mot de passe"
+  },
+  "SECRET_ACCESS_TOKEN": {
+   "en": "access token",
+   "fr": "jeton d'accès"
+  },
+  "SECRET_API_KEY": {
+   "en": "API key or secret",
+   "fr": "clé d'API ou secret"
   }
  }
 }

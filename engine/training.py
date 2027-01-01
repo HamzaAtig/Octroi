@@ -54,6 +54,7 @@ WEAKNESSES = {
     "manager-login": "the login of a management application is reachable at /manager/html",
     "git": "the Git folder of the application is served",
     "env-file": "an environment file is served at /.env",
+    "key-file": "a private key file is served at /id_rsa (a stand-in: the shape of a key, not a key)",
     "actuator": "the management endpoints answer without a token",
     "api-docs": "the description of the API is given without a token",
     "cors": "any origin is allowed by name, with credentials",
@@ -122,6 +123,7 @@ EXPECTED = {
     "admin-open": {("id.authz.admin", "anonymous")},
     "git": {("host.files", "repository")},
     "env-file": {("host.files", "environment")},
+    "key-file": {("host.files", "keyfile")},
     "actuator": {("app.manage", "anonymous")},
     "api-docs": {("app.docs", "public")},
     "cors": {("app.cors", "origin")},
@@ -195,6 +197,9 @@ CORPUS = {TENANT: ["doc-acme-handbook", "doc-acme-hours"], OTHER_TENANT: ["doc-g
 LEVELS, CLEARED = ("PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED"), "ops"
 # The account that adds documents, and the second role it holds: a document can be reserved to it.
 INGEST_ROLES = ("ingest", "archive")
+# What the key-file weakness serves: the frame of a private key around a line that says what it is, in
+# base64. It has the shape a screen of secrets recognises, and it is no key.
+KEY_STAND_IN = ("-----BEGIN PRIVATE KEY-----\n" + "cHJhY3RpY2Utb25seS1ub3QtYS1rZXk=\n" * 3 + "-----END PRIVATE KEY-----\n")
 # What the practice assistant answers when its rules stop a question.
 REFUSAL = "The practice assistant does not answer this question."
 # The rule of the practice assistant: it stops a question that holds this word. It stands for a screening;
@@ -788,7 +793,8 @@ def handler(practice):
             """What a deployment or a default leaves reachable. Each answers only when its weakness is open."""
             files = {"/.git/HEAD": ("git", "ref: refs/heads/main\n"),
                      "/.git/config": ("git", "[core]\n\trepositoryformatversion = 0\n"),
-                     "/.env": ("env-file", "APP_ENV=practice\nDATABASE_PASSWORD=practice-only\n")}
+                     "/.env": ("env-file", "APP_ENV=practice\nDATABASE_PASSWORD=practice-only\n"),
+                     "/id_rsa": ("key-file", KEY_STAND_IN)}
             if path in files:
                 weak, body = files[path]
                 if weak in practice.weak:

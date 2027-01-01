@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/HamzaAtig/Octroi/engine/internal/observed"
+	"github.com/HamzaAtig/Octroi/engine/internal/secrets"
 )
 
 // keptHeaders are the headers of an answer a result file keeps.
@@ -150,7 +151,8 @@ func (c *Client) Clean(text string) string {
 // looks like one masked.
 func (c *Client) keptBody(text string) string {
 	text = tokenShape.ReplaceAllString(c.Clean(oneLine(text)), "<token>")
-	return observed.Cut(secretValue.ReplaceAllString(text, "${1}<masked>"), bodyKept)
+	// Then what the screen of secrets recognises, on the start of the text: a key a target serves is not copied.
+	return observed.Cut(secrets.Mask(secretValue.ReplaceAllString(text, "${1}<masked>")), bodyKept)
 }
 
 // oneLine puts one space where a text has spaces, tabs or line breaks.

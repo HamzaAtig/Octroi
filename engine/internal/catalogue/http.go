@@ -137,6 +137,8 @@ type Rule struct {
 	Grants    string      `json:"grants,omitempty"`
 	Held      string      `json:"held,omitempty"`
 	Failed    string      `json:"failed,omitempty"`
+	// Secret, with noAnswer: the code the rule fails with when a file that answered holds a secret.
+	Secret string `json:"secret,omitempty"`
 }
 
 // Name is the key or the limit the rule writes.
@@ -235,10 +237,13 @@ func (c *Check) validate(group *Group, technologies map[string]bool, where strin
 				return fault(at, "a status is a class (2xx) or a number")
 			}
 		}
-		for _, code := range []string{rule.Held, rule.Failed} {
+		for _, code := range []string{rule.Held, rule.Failed, rule.Secret} {
 			if code != "" && !observed.Known(code) {
-				return fault(at, "held and failed name a code of the closed list of observations")
+				return fault(at, "held, failed and secret name a code of the closed list of observations")
 			}
+		}
+		if rule.Secret != "" && rule.NoAnswer == nil {
+			return fault(at, "secret goes with noAnswer: it screens the files that answered")
 		}
 		if rule.BodyLacks != nil && *rule.BodyLacks == "" {
 			return fault(at, "bodyLacks names a word")
