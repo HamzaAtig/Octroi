@@ -432,6 +432,83 @@
    ],
    "falsePositives": [],
    "outOfCatalogue": []
+  },
+  {
+   "name": "Keycloak, admin API (strict RS256)",
+   "product": "keycloak",
+   "image": "quay.io/keycloak/keycloak:latest",
+   "played": true,
+   "expect": "clean",
+   "coverage": {
+    "played": 24,
+    "applicable": 39
+   },
+   "caught": [],
+   "extra": [
+    {
+     "group": "srv.headers",
+     "name": "Permissions-Policy is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    }
+   ],
+   "falsePositives": [],
+   "outOfCatalogue": [
+    {
+     "weakness": "a weak realm policy, a permissive client, or a default account kept",
+     "why": "the engine reads how the token is validated, not the realm's own settings"
+    }
+   ]
+  },
+  {
+   "name": "Apache behind a ModSecurity CRS WAF",
+   "product": "waf",
+   "image": "compose: lab/third/waf",
+   "played": true,
+   "expect": null,
+   "coverage": {
+    "played": 13,
+    "applicable": 31
+   },
+   "caught": [
+    {
+     "group": "survey.banner",
+     "key": "quiet",
+     "weakness": "the backend Server header passes through the WAF and names the product and version",
+     "found": true,
+     "proof": "present",
+     "code": "PRODUCT_NAMED"
+    },
+    {
+     "group": "srv.headers",
+     "key": "nosniff",
+     "weakness": "neither the backend nor the WAF sets the hardening headers",
+     "found": true,
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    }
+   ],
+   "extra": [
+    {
+     "group": "srv.headers",
+     "name": "Referrer-Policy is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    },
+    {
+     "group": "srv.headers",
+     "name": "Permissions-Policy is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    }
+   ],
+   "falsePositives": [],
+   "outOfCatalogue": [
+    {
+     "weakness": "whether the WAF itself can be bypassed or its rules evaded",
+     "why": "the engine sends no attack payload and does not try to evade a WAF"
+    }
+   ]
   }
  ],
  "manual": [

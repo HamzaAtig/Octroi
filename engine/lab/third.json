@@ -274,6 +274,84 @@
    ],
    "expect": "clean",
    "note": "require_valid_user is on, so the database list no longer answers anonymously"
+  },
+  {
+   "name": "Keycloak, admin API (strict RS256)",
+   "product": "keycloak",
+   "image": "quay.io/keycloak/keycloak:latest",
+   "port": 8080,
+   "cmd": [
+    "start-dev"
+   ],
+   "env": {
+    "KEYCLOAK_ADMIN": "admin",
+    "KEYCLOAK_ADMIN_PASSWORD": "lab-only-password",
+    "KC_BOOTSTRAP_ADMIN_USERNAME": "admin",
+    "KC_BOOTSTRAP_ADMIN_PASSWORD": "lab-only-password"
+   },
+   "ready": "/realms/master",
+   "stack": [
+    "keycloak",
+    "oidc",
+    "jwt",
+    "java"
+   ],
+   "tokenRequest": {
+    "path": "/realms/master/protocol/openid-connect/token",
+    "form": {
+     "grant_type": "password",
+     "client_id": "admin-cli",
+     "username": "admin",
+     "password": "lab-only-password"
+    },
+    "field": "access_token"
+   },
+   "declare": {
+    "probePath": "/admin/realms/master",
+    "issuer": "http://127.0.0.1:18790/realms/master"
+   },
+   "expect": "clean",
+   "note": "a real identity provider with strict RS256. The admin API validates the bearer token. Every forged token the engine tries must be refused. This is the counter-test of crAPI.",
+   "outOfCatalogue": [
+    {
+     "weakness": "a weak realm policy, a permissive client, or a default account kept",
+     "why": "the engine reads how the token is validated, not the realm's own settings"
+    }
+   ]
+  },
+  {
+   "name": "Apache behind a ModSecurity CRS WAF",
+   "product": "waf",
+   "compose": "lab/third/waf",
+   "base": "http://127.0.0.1:18840",
+   "ready": "/",
+   "stack": [
+    "apache",
+    "httpd",
+    "modsecurity"
+   ],
+   "caught": [
+    {
+     "group": "survey.banner",
+     "key": "quiet",
+     "weakness": "the backend Server header passes through the WAF and names the product and version"
+    },
+    {
+     "group": "srv.headers",
+     "key": "nosniff",
+     "weakness": "neither the backend nor the WAF sets the hardening headers"
+    }
+   ],
+   "notes": [
+    "the backend is the weak Apache: it serves a .env and answers TRACE. The WAF returns 403 to those probes, so the engine reports them as not reachable (host.files and srv.methods hold). This is correct: from a caller, those paths are blocked.",
+    "a WAF masks the attack-like weaknesses of the backend from the engine, because the engine sends no payload. It does not mask a benign config leak like the banner. The engine stays reliable: no false positive, no wrong posture."
+   ],
+   "outOfCatalogue": [
+    {
+     "weakness": "whether the WAF itself can be bypassed or its rules evaded",
+     "why": "the engine sends no attack payload and does not try to evade a WAF"
+    }
+   ]
   }
  ],
  "manual": [

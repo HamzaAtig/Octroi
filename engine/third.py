@@ -18,6 +18,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -59,7 +60,7 @@ def started(target):
         args += ["-e", f"{name}={value}"]
     for mount in target.get("mounts", []):
         args += ["-v", f"{os.path.join(HERE, mount['from'])}:{mount['to']}:ro"]
-    run = docker(*args, target["image"])
+    run = docker(*args, target["image"], *target.get("cmd", []))
     if run.returncode != 0:
         return None, run.stderr.strip().splitlines()[-1][:160] if run.stderr.strip() else "not started"
     return run.stdout.strip(), ""
@@ -75,15 +76,29 @@ def answers(url):
     return False
 
 
+def token_from(base, request):
+    """Asks the target for a bearer token with a form POST, the way a client would. Returns it, or ""."""
+    import urllib.parse
+    data = urllib.parse.urlencode(request["form"]).encode()
+    req = urllib.request.Request(base + request["path"], data=data, method="POST")
+    req.add_header("Content-Type", "application/x-www-form-urlencoded")
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(req, timeout=15) as answer:
+            return json.loads(answer.read()).get(request["field"], "")
+    except (OSError, ValueError):
+        return ""
+
+
 def composed(path, *args):
     return subprocess.run(["docker", "compose", "-f", os.path.join(HERE, path, "docker-compose.yml"), *args],
                           capture_output=True, text=True)
 
 
-def judge(base, services, stack, name, catalogue, guide):
+def judge(base, services, stack, name, catalogue, guide, extra=None):
     """Plays every layer at base, with the services declared. Returns the failures, by (group, check text)."""
     declared = {"id": "tthird", "name": name, "environment": "test", "authorized": True, "authorizationRef": "lab",
-                "apiBase": base, "stack": stack, "maxRate": "20"}
+                "apiBase": base, "stack": stack, "maxRate": "20", **(extra or {})}
     if services:
         declared["services"] = services
     run = core.Run(declared, catalogue, guide, LAYERS)
@@ -128,7 +143,7 @@ def play(only):
             if composed(compose, "up", "-d").returncode != 0:
                 rows.append({**row, "played": False, "why": "compose did not start"})
                 continue
-            base, services = target["base"], target["services"]
+            base, services = target["base"], target.get("services", [])
         else:
             container, problem = started(target)
             if container is None:
@@ -136,12 +151,23 @@ def play(only):
                 continue
             base = host
             services = [{**service, "url": base} for service in target.get("services", [])]
+        keep = None
         try:
             waits = [base + target["ready"]] + [service["url"] for service in services]
             if not all(answers(url) for url in waits):        # the front, and every backend, before judging
                 rows.append({**row, "played": False, "why": "did not answer in time"})
                 continue
-            failed, coverage = judge(base, services, target["stack"], target["name"], catalogue, guide)
+            declare = dict(target.get("declare", {}))
+            if target.get("tokenRequest"):
+                token = token_from(base, target["tokenRequest"])
+                if not token:
+                    rows.append({**row, "played": False, "why": "could not get a token"})
+                    continue
+                handle, keep = tempfile.mkstemp(suffix=".token")       # a test token, on disk only while the run lasts
+                with os.fdopen(handle, "w", encoding="utf-8") as f:
+                    f.write(token)
+                declare["accounts"] = [{"name": "lab admin", "role": "user", "tenant": "", "secretRef": f"file:{keep}"}]
+            failed, coverage = judge(base, services, target["stack"], target["name"], catalogue, guide, declare)
             caught, extra = check(target, failed, guide)
             clean = target.get("expect") == "clean"
             falsePositives = [v for v in extra if v["proof"] in CONFIDENT] if clean else []
@@ -149,6 +175,8 @@ def play(only):
                          "caught": caught, "extra": extra, "falsePositives": falsePositives,
                          "outOfCatalogue": target.get("outOfCatalogue", [])})
         finally:
+            if keep and os.path.exists(keep):
+                os.remove(keep)                            # the test token never outlives the run
             if compose:
                 composed(compose, "down", "-t", "2")       # the containers this script started, and no others
             else:

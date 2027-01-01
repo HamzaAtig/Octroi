@@ -1,0 +1,24 @@
+# A real WAF in front of a weak backend. The front is ModSecurity with the OWASP Core Rule Set. The
+# backend is the same weak Apache as the bench (version shown, TRACE on, a .env served). The question:
+# does a WAF hide the backend's configuration weaknesses from the engine? The engine sends no attack
+# payload, so its benign reads pass the WAF, and the weaknesses stay visible. Bound to 127.0.0.1 only.
+services:
+  backend:
+    image: httpd:2.4
+    volumes:
+      - ../apache/httpd.conf:/usr/local/apache2/conf/httpd.conf:ro
+      - ../apache/dotenv.fixture:/usr/local/apache2/htdocs/.env:ro
+    networks: [waf]
+  waf:
+    image: owasp/modsecurity-crs:apache
+    environment:
+      BACKEND: "http://backend:80"
+      PORT: "8080"
+      PARANOIA: "1"
+      ANOMALY_INBOUND: "5"
+      BLOCKING_PARANOIA: "1"
+    ports: ["127.0.0.1:18840:8080"]
+    networks: [waf]
+    depends_on: [backend]
+networks:
+  waf: {}

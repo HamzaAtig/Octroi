@@ -285,12 +285,34 @@ is true, such as a server naming itself, is not a false positive. Played on 2027
 | Apache httpd | version hidden, TRACE off, dot files denied, headers set | 0 |
 | Apache Tomcat 8.0 | manager and host-manager removed | 0 |
 | CouchDB 2.1.0 | `require_valid_user` on | 0 |
+| Keycloak 26 (admin API) | a real identity provider, strict RS256 | 0 |
 
-Zero on all three, and they are the checks the bench changed: the management login holds once the
-manager is gone, the data store holds once a credential is asked, TRACE and the headers hold once the
-server is fixed. An Elasticsearch with security on was already measured this way (`measure.py --real`:
-`/` 401, held). What stays is present-level only: a product still names itself, a datastore still sends
-no browser headers. The engine observes it and does not cry wolf.
+Zero on all four. The first three cover the checks the bench changed: the management login holds once
+the manager is gone, the data store holds once a credential is asked, TRACE and the headers hold once
+the server is fixed. An Elasticsearch with security on was already measured this way (`measure.py
+--real`: `/` 401, held). What stays is present-level only: a product still names itself, a datastore
+still sends no browser headers. The engine observes it and does not cry wolf.
+
+Keycloak is the counter-test of crAPI. crAPI accepts a forged token; Keycloak, a real identity provider
+that validates RS256 strictly, refuses every forged token the engine tries. The engine is given the
+admin API as the guarded route and a real admin token as the control, then it sends a token with `alg:
+none`, a cut or random signature, a guessable HMAC secret, and a rewritten key id. Each is refused with
+401, checked by hand the same day, so every `id.jwt.*` check holds and nothing is flagged. Where crAPI
+gave seven proven findings, Keycloak gives none: the same checks, the true answer on both sides.
+
+#### Behind a WAF
+
+A real ModSecurity with the OWASP Core Rule Set, in front of the weak Apache (`lab/third/waf`, a compose
+file `third.py` starts and stops). The question a bank asks: does a WAF make the engine unreliable? It
+does not, but it changes what the engine sees. The engine sends no attack payload, so its benign reads
+pass the WAF and the benign leaks stay visible: the backend Server header passes through and is flagged,
+the missing headers are flagged. The probes that look like an attack are blocked by the WAF with 403:
+the `.env` and the TRACE that the bare backend serves are returned 403 here, so `host.files` and
+`srv.methods` hold. That is correct, not a miss: from a caller, those paths are not reachable through the
+WAF. No false positive, no wrong posture, no crash. The honest limit: a WAF masks the attack-like
+weaknesses of a backend from the engine, because the engine does not try to evade it. A WAF in front of
+a real target is why a declared campaign needs a window, an allowlisted address and a stated rate, or
+the run comes back largely inconclusive rather than wrong.
 
 crAPI (OWASP) is several containers with a vehicle registered through a mail, so it is run by hand, not
 by `third.py`. Played on 2027-01-01, with two test accounts of the lab, the engine found, each verified
