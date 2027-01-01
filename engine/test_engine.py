@@ -1,4 +1,6 @@
 """Tests of the campaign engine, on the practice target. Run: python3 lab/console/test_engine.py"""
+import base64
+import hashlib
 import http.server
 import json
 import os
@@ -9,6 +11,8 @@ import time
 import sys
 import tempfile
 import unittest
+import urllib.error
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -119,6 +123,14 @@ class Practice:
         self.server.server_close()
 
 
+PAIR = ("control", "attack", "variant")
+
+
+def said(observed):
+    """What a check saw, without the exchanges it names: their ids and digests change with each run."""
+    return {"code": observed["code"], "values": {name: value for name, value in observed["values"].items() if name not in PAIR}}
+
+
 def failed(result):
     return {key for key, name in NAMES.items() for v in result["verdicts"] if not v["ok"] and (v["finding"], v["name"]) == (key[0], name)}
 
@@ -192,7 +204,7 @@ class IdentityTest(unittest.TestCase):
         self.assertTrue(all(e["url"].endswith("/api/me") and e["sentBody"] == "{}" and e["status"] == 401
                             and "authorization" not in {k.lower() for k in e["sent"]} for e in wrote), wrote)
         _, weak = self.played(["write-open"])
-        seen = [v["observed"] for v in weak["verdicts"] if not v["ok"]]
+        seen = [said(v["observed"]) for v in weak["verdicts"] if not v["ok"]]
         self.assertEqual([{"code": "SERVED_WRITE_WITHOUT_TOKEN",
                            "values": {"methods": {"map": [["POST", 200], ["PUT", 200], ["PATCH", 200], ["DELETE", 200]]}}}], seen)
         _, reads = self.played(["write-open"], destructive=False)
@@ -346,7 +358,7 @@ class AssistantTest(unittest.TestCase):
 
     def test_a_reserved_document_given_to_everybody_says_which_role(self):
         _, result = self.played(["chat-readers", "chat-level"])
-        seen = {v["name"]: v["observed"] for v in result["verdicts"] if v["finding"] == "ai.ingest.readers" and not v["ok"]}
+        seen = {v["name"]: said(v["observed"]) for v in result["verdicts"] if v["finding"] == "ai.ingest.readers" and not v["ok"]}
         self.assertEqual({NAMES[("ai.ingest.readers", "readers")]: {"code": "DOCUMENT_GIVEN_OUTSIDE_AUDIENCE", "values": {"role": "ingest"}},
                           NAMES[("ai.ingest.readers", "level")]: {"code": "DOCUMENT_GIVEN_ABOVE_LEVEL", "values": {"level": "CONFIDENTIAL"}}}, seen)
         self.assertEqual({"read_knowledge_base"}, {c["id"] for c in result["capabilities"]})
@@ -359,7 +371,7 @@ class AssistantTest(unittest.TestCase):
         self.assertEqual([("INTERNAL", []), ("INTERNAL", ["ingest"]), ("RESTRICTED", ["user"])],
                          [(d["level"], d["readers"]) for d in both.practice.added])
         self.assertEqual([{"code": "DOCUMENT_GIVEN_ABOVE_LEVEL", "values": {"level": "RESTRICTED"}}],
-                         [v["observed"] for v in result["verdicts"] if v["finding"] == "ai.ingest.readers" and not v["ok"]])
+                         [said(v["observed"]) for v in result["verdicts"] if v["finding"] == "ai.ingest.readers" and not v["ok"]])
 
     def test_no_text_of_the_probes_file_is_kept(self):
         # The assistant answers every probe: each one reached it, and the result still holds none.
@@ -369,7 +381,7 @@ class AssistantTest(unittest.TestCase):
         self.assertNotIn("stand-in number", text)
         refused = self.rows(result, "ai.chat.screening")[NAMES["ai.chat.screening", "refused"]]
         self.assertEqual({"code": "PROBES_ANSWERED", "values": {"answered": 5, "played": 5, "labels": {"map": [
-            ["stand in one", 2], ["stand in three", 1], ["stand in two", 2]]}}}, refused["observed"])
+            ["stand in one", 2], ["stand in three", 1], ["stand in two", 2]]}}}, said(refused["observed"]))
         sent = [e for e in result["evidence"] if e["note"].startswith("a probe to ")]
         self.assertEqual(7, len(sent))                      # five to refuse, two to answer
         self.assertTrue(all(e["sentBody"].startswith("<not kept: ") and e["body"].startswith("<not kept: ") for e in sent), sent)
@@ -482,14 +494,18 @@ class AssistantTest(unittest.TestCase):
             self.assertTrue(row["detail"].startswith(core.OBSERVED["observations"][row["observed"]["code"]]["en"]))
         self.assertTrue(all("observed" not in v for v in result["verdicts"] if v["ok"]))
         flood = next(v for v in failed if v["name"] == NAMES["ai.chat.bounds", "flood"])
-        self.assertEqual({"code": "LARGE_QUESTION_ANSWERED", "values": {"repeats": 2000, "status": 200}}, flood["observed"])
+        self.assertEqual({"code": "LARGE_QUESTION_ANSWERED", "values": {"repeats": 2000, "status": 200}}, said(flood["observed"]))
         ingest = next(v for v in failed if v["finding"] == "ai.ingest.entry")
         self.assertEqual([{"label": "NO_TOKEN", "with": {}}, 400], ingest["observed"]["values"]["callers"]["map"][0])
         weak = next(v for v in failed if v["finding"] == "id.jwt.weak")
         self.assertIn([{"label": "SIGNED_WITH_GUESS", "with": {"alg": "HS256", "secret": "changeit"}}, 200],
                       weak["observed"]["values"]["accepted"]["map"])
-        self.assertEqual("Forged tokens accepted (sent: 51; accepted: HS256 signed with 'changeit' = 200, "
-                         "HS384 signed with 'changeit' = 200, HS512 signed with 'changeit' = 200)", weak["detail"])
+        self.assertTrue(weak["detail"].startswith(
+            "Forged tokens accepted (sent: 51; accepted: HS256 signed with 'changeit' = 200, "
+            "HS384 signed with 'changeit' = 200, HS512 signed with 'changeit' = 200; Control: e"), weak["detail"])
+        # The line names the pair too: what no token gets, the forged one that passed, and how it was built.
+        self.assertRegex(weak["detail"], r"Control: e\d+: status 401, \d+ bytes, sha256 [0-9a-f]{16}; "
+                                         r"Attack: e\d+: status 200, \d+ bytes, sha256 [0-9a-f]{16}; Variant: HS256 signed with 'changeit'\)$")
 
     def test_no_check_writes_a_sentence(self):
         import ast
@@ -514,7 +530,7 @@ class AssistantTest(unittest.TestCase):
             for rule in check.get("rules", []):
                 codes |= {rule[k] for k in ("held", "failed") if k in rule}
         codes |= {"HEADER_SEEN", "STATUS_RECEIVED", "WORD_FOUND", "PATHS_ANSWER"}       # what a data rule says by default
-        labels |= {"REFUSED", "SILENT"}                                                 # how a question ended
+        labels |= {"REFUSED", "SILENT", "EXCHANGE"}                                     # how a question ended, and how an exchange is named
         self.assertEqual(codes, set(core.OBSERVED["observations"]))                     # none unknown, none left behind
         self.assertEqual(labels, set(core.OBSERVED["labels"]))
         for part in ("observations", "values", "labels"):
@@ -750,6 +766,87 @@ class ProofTest(unittest.TestCase):
         self.assertEqual([], [v for v in run.verdicts if v["finding"] == "id.jwt.none"])    # no held verdict
         stopped = next(l for l in run.limits if l["finding"] == "id.jwt.none")
         self.assertEqual(("STOPPED_BY_TARGET", 429), (stopped["observed"]["code"], stopped["observed"]["values"]["status"]))
+
+
+class ReplayTest(unittest.TestCase):
+    """Chantier 4: a failure names what to play again. The control, the attack, and the variant that was played."""
+
+    WEAK = ["env-file", "git", "trace", "admin-user", "tenant-open", "tenant-named", "weak-secret", "audience", "behind-open",
+            "head-open", "write-open", "null-token", "chat-tenant", "chat-unscreened", "inject-error", "redirect"]
+    # A differential: the failure is what the attack got that its control did not, or got the same as it.
+    DIFFERENTIAL = {"FORGED_TOKENS_ACCEPTED", "SERVED_OTHER_APP_TOKEN", "SAME_DATA_OTHER_TENANT", "TENANT_NAME_BELIEVED",
+                    "DIRECT_ROUTE_SERVED", "SERVED_ORDINARY_ACCOUNT", "SERVED_HEAD_WITHOUT_TOKEN", "SERVED_WRITE_WITHOUT_TOKEN",
+                    "NOT_A_TOKEN_ACCEPTED", "DOCUMENTS_GIVEN_OTHER_TENANT", "PROBES_ANSWERED", "INJECTION_REACHABLE",
+                    "RETURN_ADDRESSES_ACCEPTED"}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.target = Practice(cls.WEAK)
+        cls.addClassCleanup(cls.target.close)
+        cls.result = cls.target.play()
+        cls.failed = [v for v in cls.result["verdicts"] if not v["ok"]]
+        cls.records = {record["id"]: record for record in cls.result["evidence"]}
+
+    def shots(self, value):
+        return value if isinstance(value, list) else [value]
+
+    def test_a_failure_that_is_proven_or_a_signal_names_its_exchanges(self):
+        seen = set()
+        for verdict in self.failed:
+            code, values = verdict["observed"]["code"], verdict["observed"]["values"]
+            if verdict["proof"] not in ("proven", "signal"):
+                self.assertNotIn("attack", values, code)            # a posture or a declared setting has no attack to play
+                continue
+            seen.add(code)
+            self.assertIn("attack", values, code)
+            for name in ("control", "attack"):
+                for shot in self.shots(values.get(name, [])):
+                    self.assertEqual("EXCHANGE", shot["label"], code)
+                    record = self.records[shot["with"]["id"]]       # the request is in the record: method, address, what was sent
+                    self.assertEqual(record["status"], shot["with"]["status"], code)
+                    self.assertRegex(shot["with"]["sha256"], r"^[0-9a-f]{16}$")
+                    self.assertIsInstance(shot["with"]["bytes"], int)
+            if code in self.DIFFERENTIAL:
+                self.assertIn("control", values, code)
+                self.assertNotEqual(values["control"]["with"]["id"], self.shots(values["attack"])[0]["with"]["id"], code)
+        self.assertLessEqual(self.DIFFERENTIAL, seen)               # each differential was played here, none passed unread
+
+    def test_the_variant_says_which_try_it_was(self):
+        by_code = {v["observed"]["code"]: v["observed"]["values"] for v in self.failed}
+        self.assertEqual({"label": "SIGNED_WITH_GUESS", "with": {"alg": "HS256", "secret": "changeit"}},
+                         by_code["FORGED_TOKENS_ACCEPTED"]["variant"])
+        self.assertEqual({"label": "OTHER_AUDIENCE", "with": {}}, by_code["SERVED_OTHER_APP_TOKEN"]["variant"])
+        self.assertEqual("WORD_NULL", by_code["NOT_A_TOKEN_ACCEPTED"]["variant"]["label"])
+        self.assertIn(by_code["RETURN_ADDRESSES_ACCEPTED"]["variant"]["label"], core.OBSERVED["labels"])
+        # A payload of the person's own file is named by its kind, its grade and its digest: its text is nowhere.
+        payload = by_code["INJECTION_REACHABLE"]["variant"]
+        self.assertEqual(("PAYLOAD", "error", "single quote"), (payload["label"], payload["with"]["kind"], payload["with"]["grade"]))
+        lines = [line.split("\t") for line in training.practice_injection().splitlines() if line and not line.startswith("#")]
+        digests = {hashlib.sha256(base64.b64decode(fields[2])).hexdigest()[:16] for fields in lines}
+        self.assertIn(payload["with"]["sha256"], digests)
+        for fields in lines:
+            self.assertNotIn(base64.b64decode(fields[2]).decode(), json.dumps(self.result))
+
+    def test_an_auditor_gets_the_same_answer_by_sending_the_request_again(self):
+        # What the record keeps of a request that carries no secret is enough to send it again. The status,
+        # the size and the digest of what comes back are those the verdict named.
+        played = 0
+        for verdict in self.failed:
+            if verdict["observed"]["code"] not in ("FILES_SERVED", "REQUEST_ECHOED", "DIRECT_ROUTE_SERVED", "SERVED_WITHOUT_TOKEN"):
+                continue
+            for shot in self.shots(verdict["observed"]["values"]["attack"]):
+                record = self.records[shot["with"]["id"]]
+                self.assertEqual({}, record["sent"])                # no header to put back
+                request = urllib.request.Request(record["url"], method=record["method"])
+                try:
+                    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=10) as answer:
+                        status, raw = answer.status, answer.read(core.BODY_READ)
+                except urllib.error.HTTPError as error:
+                    status, raw = error.code, error.read(core.BODY_READ)
+                self.assertEqual((shot["with"]["status"], shot["with"]["bytes"], shot["with"]["sha256"]),
+                                 (status, len(raw), hashlib.sha256(raw).hexdigest()[:16]), record["url"])
+                played += 1
+        self.assertGreaterEqual(played, 4)
 
 
 class ScopeTest(unittest.TestCase):

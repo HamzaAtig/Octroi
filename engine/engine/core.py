@@ -20,6 +20,7 @@ KEPT_HEADERS = ("server", "x-powered-by", "www-authenticate", "location", "conte
                 "access-control-allow-credentials", "vary",
                 "via", "x-application-context", "x-content-type-options", "referrer-policy", "permissions-policy", "allow")
 BODY_KEPT = 600
+BODY_READ = 200000                      # the most that is read of one answer: its size and digest are of that much
 # What an answer may hold that must not be copied into a result file: a value next to a name that says
 # it is a secret, and anything shaped like a signed token. The name is kept, the value is not.
 SECRET_VALUE = re.compile(r"""((?:pass(?:word|wd)?|secret|token|api[_-]?key|private[_-]?key|credential|[a-z_]*_key)[a-z_]*"?'?\s*[:=]\s*
@@ -81,8 +82,13 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class Answer:
-    def __init__(self, status, headers, body, evidence):
+    """One answer. size and digest are those of the body as it was read (its first bytes, up to BODY_READ):
+    what an auditor gets again by sending the same request."""
+
+    def __init__(self, status, headers, body, evidence, raw=None):
         self.status, self.headers, self.body, self.evidence = status, headers, body, evidence
+        raw = body.encode() if raw is None else raw
+        self.size, self.digest = len(raw), hashlib.sha256(raw).hexdigest()[:16]
 
     def json(self):
         try:
@@ -129,15 +135,17 @@ class Client:
         self.last = time.monotonic()
         headers = {"User-Agent": "lab-console-check", "Accept": "*/*", **(headers or {})}
         data = body.encode() if isinstance(body, str) else body
-        started = time.monotonic()
+        started, failure = time.monotonic(), ""
         try:
             with self.opener.open(urllib.request.Request(url, data, headers, method=method), timeout=self.timeout) as r:
-                status, got, text = r.status, r.headers, r.read(200000).decode("utf-8", "replace")
+                status, got, raw = r.status, r.headers, r.read(BODY_READ)
         except urllib.error.HTTPError as e:
-            status, got, text = e.code, e.headers, e.read(200000).decode("utf-8", "replace")
+            status, got, raw = e.code, e.headers, e.read(BODY_READ)
             e.close()
         except (OSError, ValueError) as e:
-            status, got, text = 0, {}, f"{type(e).__name__}: {e}"
+            status, got, raw = 0, {}, b""
+            failure = f"{type(e).__name__}: {e}"
+        text = raw.decode("utf-8", "replace") if status else failure
         found = {}
         for name in (got.keys() if got else []):
             values = got.get_all(name) or []
@@ -154,7 +162,7 @@ class Client:
                   "headers": kept, "body": f"<not kept: {len(text)} characters>" if private else self.kept_body(text),
                   "ms": round((time.monotonic() - started) * 1000)}
         self.evidence.append(record)
-        return Answer(status, found, text, record["id"])
+        return Answer(status, found, text, record["id"], raw)
 
     @staticmethod
     def mask_cookies(value):
@@ -245,6 +253,26 @@ class Seen(str):
 
 def seen(code, **values):
     return Seen(code, values)
+
+
+def exchange(answer):
+    """One exchange as a verdict names it: its id in the record, and the status, the size and the digest
+    of what came back. With the request the record keeps, it is what an auditor needs to play it again
+    and compare."""
+    return label("EXCHANGE", id=answer.evidence, status=answer.status, bytes=answer.size, sha256=answer.digest)
+
+
+def pair(control=None, attack=None, variant=None):
+    """The values that make a failure replayable: the control, the attack, and the variant that was played.
+    Each is left out when the check has none."""
+    found = {"control": control, "attack": attack}
+    out = {name: exchange(value) if isinstance(value, Answer) else value for name, value in found.items() if value is not None}
+    return {**out, **({} if variant is None else {"variant": variant})}
+
+
+def replayable(code):
+    """Whether a failure that carries this code names its exchanges: it is proven or a signal, said so in the list."""
+    return OBSERVED["observations"].get(code, {}).get("proof") in ("proven", "signal")
 
 
 def plain(value):

@@ -255,5 +255,30 @@ class Codes(unittest.TestCase):
         self.assertEqual(kept, [{"check": "x", "reason": "unspecified"}])
 
 
+class Replay(unittest.TestCase):
+    """A failure that is proven or a signal names the exchanges to play again."""
+
+    def test_each_such_failure_is_written_with_its_exchanges(self):
+        observations = core.OBSERVED["observations"]
+        missing = []
+        for name, (tree, _) in sources().items():
+            for node, names in calls(tree):
+                if not (isinstance(node.func, ast.Name) and node.func.id == "seen" and node.args):
+                    continue
+                code = literal(node.args[0], names)
+                if observations.get(code, {}).get("proof") not in ("proven", "signal"):
+                    continue
+                # Written with pair(...), unpacked: the control, the attack and the variant the check has.
+                unpacked = [kw for kw in node.keywords if kw.arg is None]
+                if not unpacked and "attack" not in {kw.arg for kw in node.keywords}:
+                    missing.append(f"{name}:{node.lineno} {code}")
+        self.assertEqual([], missing)
+
+    def test_the_names_of_the_pair_are_of_the_closed_list(self):
+        self.assertLessEqual({"control", "attack", "variant"}, set(core.OBSERVED["values"]))
+        for label in ("EXCHANGE", "PAYLOAD"):
+            self.assertIn(label, core.OBSERVED["labels"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

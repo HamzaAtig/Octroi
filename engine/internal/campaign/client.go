@@ -61,6 +61,8 @@ type Answer struct {
 	Headers  map[string]string // names in lower case; several values of one name on several lines
 	Body     string
 	Evidence string // the id of the exchange in the record
+	Size     int    // the bytes of the body as it was read: its first bytes, up to bodyRead
+	Digest   string // the start of their SHA-256, what an auditor gets again by sending the same request
 }
 
 // Header is the value of a header, or nothing.
@@ -172,7 +174,7 @@ func (c *Client) Send(request Request) (*Answer, error) {
 	}
 	c.last = time.Now()
 	started := time.Now()
-	status, found, text := c.exchange(request)
+	status, found, text, raw := c.exchange(request)
 
 	kept := map[string]string{}
 	for name, value := range found {
@@ -203,18 +205,19 @@ func (c *Client) Send(request Request) (*Answer, error) {
 	record := Exchange{ID: fmt.Sprintf("e%d", len(c.Evidence)+1), Note: request.Note, Method: request.Method, URL: c.Clean(request.URL),
 		Sent: sent, SentBody: sentBody, Status: status, Headers: kept, Body: body, Ms: time.Since(started).Milliseconds()}
 	c.Evidence = append(c.Evidence, record)
-	return &Answer{status, found, text, record.ID}, nil
+	digest := sha256.Sum256(raw)
+	return &Answer{status, found, text, record.ID, len(raw), hex.EncodeToString(digest[:])[:16]}, nil
 }
 
 // exchange sends the request and reads the answer. Nothing came back: status 0, and why.
-func (c *Client) exchange(request Request) (int, map[string]string, string) {
+func (c *Client) exchange(request Request) (int, map[string]string, string, []byte) {
 	var body io.Reader
 	if request.Body != nil {
 		body = bytes.NewReader(request.Body)
 	}
 	sent, err := http.NewRequest(request.Method, request.URL, body)
 	if err != nil {
-		return 0, map[string]string{}, "not sent: " + err.Error()
+		return 0, map[string]string{}, "not sent: " + err.Error(), nil
 	}
 	sent.Header.Set("User-Agent", userAgent)
 	sent.Header.Set("Accept", "*/*")
@@ -232,7 +235,7 @@ func (c *Client) exchange(request Request) (int, map[string]string, string) {
 		if errors.As(err, &wrapped) {
 			err = wrapped.Err // the address is in the record already
 		}
-		return 0, map[string]string{}, "no answer: " + err.Error()
+		return 0, map[string]string{}, "no answer: " + err.Error(), nil
 	}
 	defer answer.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(answer.Body, bodyRead))
@@ -240,7 +243,7 @@ func (c *Client) exchange(request Request) (int, map[string]string, string) {
 	for name, values := range answer.Header {
 		found[strings.ToLower(name)] = strings.Join(values, "\n")
 	}
-	return answer.StatusCode, found, decode(raw)
+	return answer.StatusCode, found, decode(raw), raw
 }
 
 // decode reads bytes as UTF-8. What is not UTF-8 becomes U+FFFD, one for each run of bytes that

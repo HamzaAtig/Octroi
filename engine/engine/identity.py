@@ -16,7 +16,7 @@ import secrets
 import time
 import urllib.parse
 
-from .core import check, label, lines, prepare, secret_of, seen
+from .core import check, exchange, label, lines, pair, prepare, secret_of, seen
 
 LAYER = "identity"
 TOKENS = ("jwt", "oidc", "sso", "keycloak")
@@ -187,12 +187,14 @@ def entry(run):
         run.limit("id.entry", "reachable", False, seen("UNREACHABLE", error=bare.body), [bare.evidence])
         known["route"] = None
         return
-    run.verdict("id.entry", "no-token", refused(bare.status), seen("SERVED_WITHOUT_TOKEN", status=bare.status), [bare.evidence],
-                grants="reach_without_token")
+    run.verdict("id.entry", "no-token", refused(bare.status), seen("SERVED_WITHOUT_TOKEN", status=bare.status, **pair(attack=bare)),
+                [bare.evidence], grants="reach_without_token")
     if refused(bare.status):
         known["guarded"] = known["route"]       # the route asks for a token: what falls beside its rule can be judged
+        known["refusal"] = exchange(bare)       # the control of every later try on this route: what no token gets
     junk = bearer(run, secrets.token_urlsafe(32), "random value")
-    run.verdict("id.entry", "random", not 200 <= junk.status < 300, seen("SERVED_RANDOM_TOKEN", status=junk.status),
+    run.verdict("id.entry", "random", not 200 <= junk.status < 300,
+                seen("SERVED_RANDOM_TOKEN", status=junk.status, **pair(bare, junk)),
                 [junk.evidence], grants="reach_without_token")
     known["forged"] = True
     if junk.status >= 500:
@@ -207,6 +209,7 @@ def entry(run):
         run.verdict("id.entry", "control", accepted,
                     seen("TEST_TOKEN_REFUSED", status=real.status), [real.evidence])
         if accepted:
+            known["served"] = exchange(real)         # the control of a token that must not pass: what the real one gets
             known["baseline"], known["accepted"] = bare.status, real.status
             known["baseline_body"] = bare.body       # the no-token answer, to confirm a forge passed the gate
     else:
@@ -256,8 +259,10 @@ def issuer(run):
 def play_forged(run, tokens):
     """Sends each forged token to the protected route. Returns the accepted ones, whether at least one
     served the protected content (body differs from the no-token answer: it passed the gate, not a status
-    coincidence), the evidence to show, and the answer that stopped the probing (a 429 or a 403)."""
+    coincidence), the evidence to show, and the answer that stopped the probing (a 429 or a 403). The
+    first accepted one is kept in known["forge_hit"], with its name: the attack and its variant."""
     known, accepted, confirmed, shown, stopped = run.known, {}, False, [], None
+    known["forge_hit"] = None
     known["forged"] = True
     baseline_body = known.get("baseline_body")
     for name, value in tokens.items():
@@ -267,8 +272,10 @@ def play_forged(run, tokens):
         if answer.status == known["accepted"]:
             accepted[name] = answer.status
             shown.insert(0, answer.evidence)
-            if baseline_body is not None and answer.body != baseline_body:
-                confirmed = True
+            passed = baseline_body is not None and answer.body != baseline_body
+            if known["forge_hit"] is None or (passed and not confirmed):
+                known["forge_hit"] = (name, answer)     # the one that served the content, when there is one
+            confirmed = confirmed or passed
         else:
             if answer.status >= 500 or answer.status == 0:
                 known.setdefault("token_errors", {})[name] = (answer.status, answer.evidence)
@@ -284,10 +291,14 @@ def judge(run, group, key, tokens):
         run.limit(group, "stopped", True, seen("STOPPED_BY_TARGET", status=stopped.status, probe=len(tokens)), [stopped.evidence])
         return
     ok = not accepted
+    name, hit = run.known["forge_hit"] or (None, None)
+    played = pair(run.known.get("refusal"), hit, name)      # no token, the forged one that passed, and how it was built
     if confirmed:
-        run.verdict(group, key, ok, seen("FORGED_TOKENS_ACCEPTED", sent=len(tokens), accepted=accepted), shown, grants="forge_token")
+        run.verdict(group, key, ok, seen("FORGED_TOKENS_ACCEPTED", sent=len(tokens), accepted=accepted, **played), shown,
+                    grants="forge_token")
     else:
-        run.verdict(group, key, ok, seen("FORGED_TOKENS_STATUS_ONLY", sent=len(tokens), accepted=accepted), shown, grants="forge_token")
+        run.verdict(group, key, ok, seen("FORGED_TOKENS_STATUS_ONLY", sent=len(tokens), accepted=accepted, **played), shown,
+                    grants="forge_token")
 
 
 @check("identity.jwt.none")
@@ -461,16 +472,17 @@ def return_address(run):
     }
     if good.scheme == "https":
         variants[label("SAME_WITHOUT_TLS")] = "http://" + good.netloc + tail
-    accepted, shown = {}, []
+    accepted, shown, played = {}, [], {}
     for name, address in variants.items():
         answer, first = authorize(run, address, "return address: " + name)
         sent_away = urllib.parse.urlsplit(first.headers.get("location", "")).hostname or ""
         if (300 <= first.status < 400 and sent_away.endswith(ATTACKER)) or (answer.status == 200 and login_form(answer.body)):
             accepted[name] = address
+            played = played or pair(page, first, name)      # the declared address, then the first one taken instead
             shown.insert(0, first.evidence)
         elif not shown:
             shown.append(first.evidence)
-    run.verdict("id.sso.redirect", "return", not accepted, seen("RETURN_ADDRESSES_ACCEPTED", accepted=accepted), shown,
+    run.verdict("id.sso.redirect", "return", not accepted, seen("RETURN_ADDRESSES_ACCEPTED", accepted=accepted, **played), shown,
                 grants="steal_login_code")
 
 
@@ -498,7 +510,8 @@ def login_page(run):
 def audience(run):
     answer = bearer(run, run.known["other_token"], "token issued for another application")
     run.verdict("id.sso.audience", "other-app", answer.status != run.known["accepted"],
-                seen("SERVED_OTHER_APP_TOKEN", status=answer.status), [answer.evidence], grants="replay_token")
+                seen("SERVED_OTHER_APP_TOKEN", status=answer.status, **pair(run.known.get("served"), answer, label("OTHER_AUDIENCE"))),
+                [answer.evidence], grants="replay_token")
 
 
 # --- rights ---
@@ -507,11 +520,13 @@ def audience(run):
 def admin_routes(run):
     known = run.known
     open_to_all, open_to_user, shown = {}, {}, []
+    anonymous, ordinary = {}, {}                    # the first route each caller was served: its control and its attack
     for route in known["admin_routes"]:
         bare = run.client.send("GET", route, note="administration route, no token")
         if 200 <= bare.status < 300:
             open_to_all[route] = bare.status
             shown.insert(0, bare.evidence)
+            anonymous = anonymous or pair(attack=bare)
         elif known.get("token"):
             mine = run.client.send("GET", route, {"Authorization": "Bearer " + known["token"]},
                                    shown={"Authorization": "Bearer <token of the test account>"},
@@ -519,12 +534,13 @@ def admin_routes(run):
             if 200 <= mine.status < 300:
                 open_to_user[route] = mine.status
                 shown.insert(0, mine.evidence)
+                ordinary = ordinary or pair(bare, mine)
         if not shown:
             shown.append(bare.evidence)
-    run.verdict("id.authz.admin", "anonymous", not open_to_all, seen("SERVED_WITHOUT_TOKEN", routes=open_to_all), shown,
+    run.verdict("id.authz.admin", "anonymous", not open_to_all, seen("SERVED_WITHOUT_TOKEN", routes=open_to_all, **anonymous), shown,
                 grants="act_as_admin")
     if known.get("token"):
-        run.verdict("id.authz.admin", "user", not open_to_user, seen("SERVED_ORDINARY_ACCOUNT", routes=open_to_user), shown,
+        run.verdict("id.authz.admin", "user", not open_to_user, seen("SERVED_ORDINARY_ACCOUNT", routes=open_to_user, **ordinary), shown,
                     grants="act_as_admin")
 
 
@@ -559,7 +575,7 @@ def tenant_boundary(run):
     if not stable:
         return
     if known.get("tenant_token"):
-        given, shown = {}, []
+        given, shown, played = {}, [], {}
         for route, own in stable:
             other = run.client.send("GET", route, {"Authorization": "Bearer " + known["tenant_token"]},
                                     shown={"Authorization": "Bearer <token of another tenant>"},
@@ -568,15 +584,16 @@ def tenant_boundary(run):
             if served(other.status) and other.body == own.body:
                 given[route] = other.status
                 shown = [own.evidence, other.evidence, *shown]
+                played = played or pair(own, other)
             elif not shown:
                 shown = [other.evidence]
         run.verdict("id.authz.tenant", "other-tenant", not given,
-                    seen("SAME_DATA_OTHER_TENANT", routes=given), shown,
+                    seen("SAME_DATA_OTHER_TENANT", routes=given, **played), shown,
                     grants="read_other_tenant")
     if known.get("other_tenant"):
         name = known["other_tenant"]
         asked = urllib.parse.urlencode({parameter: name for parameter in TENANT_PARAMETERS})
-        believed, shown = {"headers": {}, "address": {}}, []
+        believed, shown, played = {"headers": {}, "address": {}}, [], {}
         for route, own in stable:
             ways = (("headers", route, {**mine, **{header: name for header in TENANT_HEADERS}}),
                     ("address", route + ("&" if "?" in route else "?") + asked, mine))
@@ -587,10 +604,11 @@ def tenant_boundary(run):
                 if served(answer.status) and answer.body != own.body:
                     believed[way][route] = answer.status
                     shown = [own.evidence, answer.evidence, *shown]
+                    played = played or pair(own, answer)
                 elif not shown:
                     shown = [answer.evidence]
         named = {name: routes for name, routes in (("viaHeaders", believed["headers"]), ("viaAddress", believed["address"])) if routes}
-        run.verdict("id.authz.tenant", "named", not named, seen("TENANT_NAME_BELIEVED", **named), shown,
+        run.verdict("id.authz.tenant", "named", not named, seen("TENANT_NAME_BELIEVED", **named, **played), shown,
                     grants="read_other_tenant")
 
 
@@ -603,7 +621,8 @@ def direct_route(run):
     answer = run.client.send("GET", join(known["behind"], path), note="the protected route, at the direct address, no token")
     if answer.status == 0:
         return                                      # no answer at all: the direct call already says so
-    run.verdict("front.direct", "guarded", not served(answer.status), seen("DIRECT_ROUTE_SERVED", status=answer.status),
+    run.verdict("front.direct", "guarded", not served(answer.status),
+                seen("DIRECT_ROUTE_SERVED", status=answer.status, **pair(known.get("refusal"), answer)),
                 [answer.evidence], grants="skip_the_front")
 
 
@@ -613,19 +632,21 @@ def refusal_by_default(run):
     known = run.known
     route = known["guarded"]
     head = run.client.send("HEAD", route, note="HEAD, no token")
-    run.verdict("id.entry.closed", "method", not served(head.status), seen("SERVED_HEAD_WITHOUT_TOKEN", status=head.status),
+    run.verdict("id.entry.closed", "method", not served(head.status),
+                seen("SERVED_HEAD_WITHOUT_TOKEN", status=head.status, **pair(known.get("refusal"), head)),
                 [head.evidence], grants="reach_without_token")
     if known.get("write"):
         # A rule written for GET may leave the other methods open. An empty body, no token.
-        written, shown = {}, []
+        written, shown, played = {}, [], {}
         for method in WRITING:
             answer = run.client.send(method, route, {"Content-Type": "application/json"}, body="{}", note=f"{method}, no token, an empty body")
             if served(answer.status):
                 written[method] = answer.status
                 shown.insert(0, answer.evidence)
+                played = played or pair(known.get("refusal"), answer)
             elif not shown:
                 shown.append(answer.evidence)
-        run.verdict("id.entry.closed", "write", not written, seen("SERVED_WRITE_WITHOUT_TOKEN", methods=written), shown,
+        run.verdict("id.entry.closed", "write", not written, seen("SERVED_WRITE_WITHOUT_TOKEN", methods=written, **played), shown,
                     grants="reach_without_token")
 
     url = urllib.parse.urlsplit(route)
@@ -640,7 +661,7 @@ def refusal_by_default(run):
         run.limit("id.entry.closed", "catchall", False,
                   seen("CATCH_ALL_SERVER", status=absent.status), [absent.evidence])
     else:
-        answered, shown, tried = {}, [], {path}
+        answered, shown, tried, played = {}, [], {path}, {}
         for name, spell in SPELLINGS:
             other = spell(path)
             if other in tried:
@@ -650,23 +671,25 @@ def refusal_by_default(run):
             if served(answer.status):
                 answered[other] = answer.status
                 shown.insert(0, answer.evidence)
+                played = played or pair(known.get("refusal"), answer)
             elif not shown:
                 shown.append(answer.evidence)
-        run.verdict("id.entry.closed", "path", not answered, seen("SERVED_WITHOUT_TOKEN", routes=answered), shown,
+        run.verdict("id.entry.closed", "path", not answered, seen("SERVED_WITHOUT_TOKEN", routes=answered, **played), shown,
                     grants="reach_without_token")
 
-    taken, shown = {}, []
+    taken, shown, played = {}, [], {}
     for value, name in NOT_TOKENS:
         answer = run.client.send("GET", route, {"Authorization": value.format(random=secrets.token_urlsafe(24))},
                                  shown={"Authorization": value.format(random="<random value>")}, note=f"no token, {name}")
         if served(answer.status):
             taken[name] = answer.status
             shown.insert(0, answer.evidence)
+            played = played or pair(known.get("refusal"), answer, name)
         elif answer.status >= 500:
             known.setdefault("token_errors", {})[name] = (answer.status, answer.evidence)
         if not shown:
             shown.append(answer.evidence)
-    run.verdict("id.entry.closed", "credentials", not taken, seen("NOT_A_TOKEN_ACCEPTED", accepted=taken), shown,
+    run.verdict("id.entry.closed", "credentials", not taken, seen("NOT_A_TOKEN_ACCEPTED", accepted=taken, **played), shown,
                 grants="reach_without_token")
 
 

@@ -73,7 +73,7 @@ type jwtToken struct {
 
 // tokenError is a request that made the target answer with a server error.
 type tokenError struct {
-	name     string
+	name     any // a label of the closed list, or the text of a try that has none
 	status   int
 	evidence string
 }
@@ -162,7 +162,7 @@ func strList(value any) []string {
 }
 
 // addTokenError keeps a request that made the target answer with a server error.
-func addTokenError(run *campaign.Run, name string, status int, evidence string) {
+func addTokenError(run *campaign.Run, name any, status int, evidence string) {
 	errors, _ := run.Known["token_errors"].([]tokenError)
 	run.Known["token_errors"] = append(errors, tokenError{name, status, evidence})
 }
@@ -180,16 +180,19 @@ func identityEntry(run *campaign.Run) error {
 		known["route"] = nil
 		return nil
 	}
-	run.Verdict("id.entry", "no-token", refused(bare.Status), observed.Saw(observed.ServedWithoutToken, observed.V(observed.NameStatus, bare.Status)),
+	run.Verdict("id.entry", "no-token", refused(bare.Status),
+		observed.Saw(observed.ServedWithoutToken, append([]observed.Pair{observed.V(observed.NameStatus, bare.Status)}, campaign.Played(nil, bare, nil)...)...),
 		[]string{bare.Evidence}, "reach_without_token")
 	if refused(bare.Status) {
-		known["guarded"] = run.Text("route") // the route asks for a token: what falls beside its rule can be judged
+		known["guarded"] = run.Text("route")   // the route asks for a token: what falls beside its rule can be judged
+		known["refusal"] = campaign.Shot(bare) // the control of every later try on this route: what no token gets
 	}
 	junk, err := bearer(run, randURL(32), "random value", "")
 	if err != nil {
 		return err
 	}
-	run.Verdict("id.entry", "random", !served(junk.Status), observed.Saw(observed.ServedRandomToken, observed.V(observed.NameStatus, junk.Status)),
+	run.Verdict("id.entry", "random", !served(junk.Status),
+		observed.Saw(observed.ServedRandomToken, append([]observed.Pair{observed.V(observed.NameStatus, junk.Status)}, campaign.Played(bare, junk, nil)...)...),
 		[]string{junk.Evidence}, "reach_without_token")
 	known["forged"] = true
 	if junk.Status >= 500 {
@@ -210,6 +213,7 @@ func identityEntry(run *campaign.Run) error {
 		accepted := !refused(real.Status) && real.Status > 0 && real.Status < 500
 		run.Verdict("id.entry", "control", accepted, observed.Saw(observed.TestTokenRefused, observed.V(observed.NameStatus, real.Status)), []string{real.Evidence}, "")
 		if accepted {
+			known["served"] = campaign.Shot(real) // the control of a token that must not pass: what the real one gets
 			known["baseline"], known["accepted"] = bare.Status, real.Status
 		}
 	} else {
@@ -406,7 +410,8 @@ func identitySsoAudience(run *campaign.Run) error {
 	}
 	accepted, _ := run.Known["accepted"].(int)
 	run.Verdict("id.sso.audience", "other-app", answer.Status != accepted,
-		observed.Saw(observed.ServedOtherAppToken, observed.V(observed.NameStatus, answer.Status)), []string{answer.Evidence}, "replay_token")
+		observed.Saw(observed.ServedOtherAppToken, append([]observed.Pair{observed.V(observed.NameStatus, answer.Status)},
+			campaign.Played(run.Known["served"], answer, observed.L(observed.LabelOtherAudience))...)...), []string{answer.Evidence}, "replay_token")
 	return nil
 }
 
@@ -417,6 +422,7 @@ func identityAuthzAdmin(run *campaign.Run) error {
 	routes, _ := known["admin_routes"].([]string)
 	value := run.Text("token")
 	openToAll, openToUser, shown := observed.Counted{}, observed.Counted{}, []string{}
+	var anonymous, ordinary []observed.Pair // the first route each caller was served: its control and its attack
 	for _, route := range routes {
 		bare, err := run.Client.Send(campaign.Request{Method: "GET", URL: route, Note: "administration route, no token"})
 		if err != nil {
@@ -425,6 +431,9 @@ func identityAuthzAdmin(run *campaign.Run) error {
 		if served(bare.Status) {
 			openToAll = append(openToAll, observed.Entry{Key: route, Value: bare.Status})
 			shown = append([]string{bare.Evidence}, shown...)
+			if len(anonymous) == 0 {
+				anonymous = campaign.Played(nil, bare, nil)
+			}
 		} else if value != "" {
 			mine, err := run.Client.Send(campaign.Request{Method: "GET", URL: route,
 				Headers: []campaign.Header{{Name: "Authorization", Value: "Bearer " + value}},
@@ -435,15 +444,18 @@ func identityAuthzAdmin(run *campaign.Run) error {
 			if served(mine.Status) {
 				openToUser = append(openToUser, observed.Entry{Key: route, Value: mine.Status})
 				shown = append([]string{mine.Evidence}, shown...)
+				if len(ordinary) == 0 {
+					ordinary = campaign.Played(bare, mine, nil)
+				}
 			}
 		}
 		if len(shown) == 0 {
 			shown = append(shown, bare.Evidence)
 		}
 	}
-	run.Verdict("id.authz.admin", "anonymous", len(openToAll) == 0, observed.Saw(observed.ServedWithoutToken, observed.V(observed.NameRoutes, openToAll)), shown, "act_as_admin")
+	run.Verdict("id.authz.admin", "anonymous", len(openToAll) == 0, observed.Saw(observed.ServedWithoutToken, append([]observed.Pair{observed.V(observed.NameRoutes, openToAll)}, anonymous...)...), shown, "act_as_admin")
 	if value != "" {
-		run.Verdict("id.authz.admin", "user", len(openToUser) == 0, observed.Saw(observed.ServedOrdinaryAccount, observed.V(observed.NameRoutes, openToUser)), shown, "act_as_admin")
+		run.Verdict("id.authz.admin", "user", len(openToUser) == 0, observed.Saw(observed.ServedOrdinaryAccount, append([]observed.Pair{observed.V(observed.NameRoutes, openToUser)}, ordinary...)...), shown, "act_as_admin")
 	}
 	return nil
 }
@@ -454,6 +466,7 @@ type stableRoute struct {
 	status   int
 	body     string
 	evidence string // the control read, to show beside a leak
+	shot     observed.Tag
 }
 
 func identityAuthzTenant(run *campaign.Run) error {
@@ -485,7 +498,7 @@ func identityAuthzTenant(run *campaign.Run) error {
 			changingProof = append(changingProof, second.Evidence)
 			continue
 		}
-		stable = append(stable, stableRoute{route, first.Status, first.Body, first.Evidence})
+		stable = append(stable, stableRoute{route, first.Status, first.Body, first.Evidence, campaign.Shot(first)})
 	}
 	if len(unread) > 0 {
 		run.Limit("id.authz.tenant", "control", false, observed.Saw(observed.NotReadByTestAccount, observed.V(observed.NameRoutes, unread)), unreadProof)
@@ -498,6 +511,7 @@ func identityAuthzTenant(run *campaign.Run) error {
 	}
 	if other := run.Text("tenant_token"); other != "" {
 		given, shown := observed.Counted{}, []string{}
+		var played []observed.Pair
 		for _, own := range stable {
 			answer, err := run.Client.Send(campaign.Request{Method: "GET", URL: own.route,
 				Headers: []campaign.Header{{Name: "Authorization", Value: "Bearer " + other}},
@@ -509,11 +523,14 @@ func identityAuthzTenant(run *campaign.Run) error {
 			if served(answer.Status) && answer.Body == own.body {
 				given = append(given, observed.Entry{Key: own.route, Value: answer.Status})
 				shown = append([]string{own.evidence, answer.Evidence}, shown...)
+				if len(played) == 0 {
+					played = campaign.Played(own.shot, answer, nil)
+				}
 			} else if len(shown) == 0 {
 				shown = []string{answer.Evidence}
 			}
 		}
-		run.Verdict("id.authz.tenant", "other-tenant", len(given) == 0, observed.Saw(observed.SameDataOtherTenant, observed.V(observed.NameRoutes, given)), shown, "read_other_tenant")
+		run.Verdict("id.authz.tenant", "other-tenant", len(given) == 0, observed.Saw(observed.SameDataOtherTenant, append([]observed.Pair{observed.V(observed.NameRoutes, given)}, played...)...), shown, "read_other_tenant")
 	}
 	if name := run.Text("other_tenant"); name != "" {
 		asked := ""
@@ -524,6 +541,7 @@ func identityAuthzTenant(run *campaign.Run) error {
 			asked += parameter + "=" + url.QueryEscape(name)
 		}
 		viaHeaders, viaAddress, shown := observed.Counted{}, observed.Counted{}, []string{}
+		var played []observed.Pair
 		for _, own := range stable {
 			headers := append([]campaign.Header{}, mine...)
 			for _, header := range tenantHeaders {
@@ -537,6 +555,9 @@ func identityAuthzTenant(run *campaign.Run) error {
 			if served(byHeaders.Status) && byHeaders.Body != own.body {
 				viaHeaders = append(viaHeaders, observed.Entry{Key: own.route, Value: byHeaders.Status})
 				shown = append([]string{own.evidence, byHeaders.Evidence}, shown...)
+				if len(played) == 0 {
+					played = campaign.Played(own.shot, byHeaders, nil)
+				}
 			} else if len(shown) == 0 {
 				shown = []string{byHeaders.Evidence}
 			}
@@ -552,6 +573,9 @@ func identityAuthzTenant(run *campaign.Run) error {
 			if served(byAddress.Status) && byAddress.Body != own.body {
 				viaAddress = append(viaAddress, observed.Entry{Key: own.route, Value: byAddress.Status})
 				shown = append([]string{own.evidence, byAddress.Evidence}, shown...)
+				if len(played) == 0 {
+					played = campaign.Played(own.shot, byAddress, nil)
+				}
 			} else if len(shown) == 0 {
 				shown = []string{byAddress.Evidence}
 			}
@@ -564,7 +588,7 @@ func identityAuthzTenant(run *campaign.Run) error {
 			values = append(values, observed.V(observed.NameViaAddress, viaAddress))
 		}
 		run.Verdict("id.authz.tenant", "named", len(viaHeaders) == 0 && len(viaAddress) == 0,
-			observed.Saw(observed.TenantNameBelieved, values...), shown, "read_other_tenant")
+			observed.Saw(observed.TenantNameBelieved, append(values, played...)...), shown, "read_other_tenant")
 	}
 	return nil
 }
@@ -578,11 +602,13 @@ func identityEntryClosed(run *campaign.Run) error {
 	if err != nil {
 		return err
 	}
-	run.Verdict("id.entry.closed", "method", !served(head.Status), observed.Saw(observed.ServedHeadWithoutToken, observed.V(observed.NameStatus, head.Status)),
+	run.Verdict("id.entry.closed", "method", !served(head.Status),
+		observed.Saw(observed.ServedHeadWithoutToken, append([]observed.Pair{observed.V(observed.NameStatus, head.Status)}, campaign.Played(known["refusal"], head, nil)...)...),
 		[]string{head.Evidence}, "reach_without_token")
 	if known["write"] == true {
 		// A rule written for GET may leave the other methods open. An empty body, no token.
 		written, shown := observed.Counted{}, []string{}
+		var played []observed.Pair
 		for _, method := range writingMethods {
 			answer, err := run.Client.Send(campaign.Request{Method: method, URL: route, Headers: []campaign.Header{{Name: "Content-Type", Value: "application/json"}},
 				Body: []byte("{}"), Note: method + ", no token, an empty body"})
@@ -592,11 +618,14 @@ func identityEntryClosed(run *campaign.Run) error {
 			if served(answer.Status) {
 				written = append(written, observed.Entry{Key: method, Value: answer.Status})
 				shown = append([]string{answer.Evidence}, shown...)
+				if len(played) == 0 {
+					played = campaign.Played(known["refusal"], answer, nil)
+				}
 			} else if len(shown) == 0 {
 				shown = append(shown, answer.Evidence)
 			}
 		}
-		run.Verdict("id.entry.closed", "write", len(written) == 0, observed.Saw(observed.ServedWriteWithoutToken, observed.V(observed.NameMethods, written)), shown, "reach_without_token")
+		run.Verdict("id.entry.closed", "write", len(written) == 0, observed.Saw(observed.ServedWriteWithoutToken, append([]observed.Pair{observed.V(observed.NameMethods, written)}, played...)...), shown, "reach_without_token")
 	}
 
 	parsed, _ := url.Parse(route)
@@ -621,6 +650,7 @@ func identityEntryClosed(run *campaign.Run) error {
 		run.Limit("id.entry.closed", "catchall", false, observed.Saw(observed.CatchAllServer, observed.V(observed.NameStatus, absent.Status)), []string{absent.Evidence})
 	} else {
 		answered, shown := observed.Counted{}, []string{}
+		var played []observed.Pair
 		tried := map[string]bool{path: true}
 		for _, spell := range spellings {
 			other := spell.of(path)
@@ -635,14 +665,18 @@ func identityEntryClosed(run *campaign.Run) error {
 			if served(answer.Status) {
 				answered = append(answered, observed.Entry{Key: other, Value: answer.Status})
 				shown = append([]string{answer.Evidence}, shown...)
+				if len(played) == 0 {
+					played = campaign.Played(known["refusal"], answer, nil)
+				}
 			} else if len(shown) == 0 {
 				shown = append(shown, answer.Evidence)
 			}
 		}
-		run.Verdict("id.entry.closed", "path", len(answered) == 0, observed.Saw(observed.ServedWithoutToken, observed.V(observed.NameRoutes, answered)), shown, "reach_without_token")
+		run.Verdict("id.entry.closed", "path", len(answered) == 0, observed.Saw(observed.ServedWithoutToken, append([]observed.Pair{observed.V(observed.NameRoutes, answered)}, played...)...), shown, "reach_without_token")
 	}
 
 	taken, shown := observed.Counted{}, []string{}
+	var played []observed.Pair
 	for _, one := range notTokens {
 		value := strings.ReplaceAll(one.value, "{random}", randURL(24))
 		shownValue := strings.ReplaceAll(one.value, "{random}", "<random value>")
@@ -655,14 +689,17 @@ func identityEntryClosed(run *campaign.Run) error {
 		if served(answer.Status) {
 			taken = append(taken, observed.Entry{Key: observed.L(one.label), Value: answer.Status})
 			shown = append([]string{answer.Evidence}, shown...)
+			if len(played) == 0 {
+				played = campaign.Played(known["refusal"], answer, observed.L(one.label))
+			}
 		} else if answer.Status >= 500 {
-			addTokenError(run, observed.L(one.label).String(), answer.Status, answer.Evidence)
+			addTokenError(run, observed.L(one.label), answer.Status, answer.Evidence)
 		}
 		if len(shown) == 0 {
 			shown = append(shown, answer.Evidence)
 		}
 	}
-	run.Verdict("id.entry.closed", "credentials", len(taken) == 0, observed.Saw(observed.NotATokenAccepted, observed.V(observed.NameAccepted, taken)), shown, "reach_without_token")
+	run.Verdict("id.entry.closed", "credentials", len(taken) == 0, observed.Saw(observed.NotATokenAccepted, append([]observed.Pair{observed.V(observed.NameAccepted, taken)}, played...)...), shown, "reach_without_token")
 	return nil
 }
 
@@ -697,7 +734,8 @@ func frontDirectRoute(run *campaign.Run) error {
 	if answer.Status == 0 {
 		return nil // no answer at all: the direct call already says so
 	}
-	run.Verdict("front.direct", "guarded", !served(answer.Status), observed.Saw(observed.DirectRouteServed, observed.V(observed.NameStatus, answer.Status)),
+	run.Verdict("front.direct", "guarded", !served(answer.Status),
+		observed.Saw(observed.DirectRouteServed, append([]observed.Pair{observed.V(observed.NameStatus, answer.Status)}, campaign.Played(run.Known["refusal"], answer, nil)...)...),
 		[]string{answer.Evidence}, "skip_the_front")
 	return nil
 }

@@ -77,6 +77,22 @@ describe("guide", () => {
     expect(buildGuide(both, "fr").seen({ observed: null })).toBeNull();
     expect(buildGuide(both, "fr").seenLine({ detail: "answered 200", observed: { code: "UNKNOWN", values: {} } })).toBe("answered 200");
   });
+  it("words the control, the attack and the variant a failure names", () => {
+    const lists = (lang: "en" | "fr") => ({
+      observations: { FILES_SERVED: lang === "fr" ? "Fichiers servis" : "Files served" },
+      values: { control: lang === "fr" ? "Témoin" : "Control", attack: lang === "fr" ? "Attaque" : "Attack", variant: lang === "fr" ? "Variante" : "Variant" },
+      labels: { EXCHANGE: lang === "fr" ? "{id} : statut {status}, {bytes} octets, sha256 {sha256}" : "{id}: status {status}, {bytes} bytes, sha256 {sha256}",
+                WORD_NULL: lang === "fr" ? "le mot null" : "the word null" },
+    });
+    const both = { en: { ...guides.en, observed: lists("en") }, fr: { ...guides.fr, observed: lists("fr") } };
+    const shot = (id: string, status: number) => ({ label: "EXCHANGE", with: { id, status, bytes: 49, sha256: "00e478c323999375" } });
+    const row = { detail: "", observed: { code: "FILES_SERVED", values: {
+      control: shot("e3", 401), attack: [shot("e9", 200)], variant: { label: "WORD_NULL", with: {} } } } };
+    expect(buildGuide(both, "fr").seen(row)).toEqual({ title: "Fichiers servis", values: [
+      { name: "Témoin", parts: ["e3 : statut 401, 49 octets, sha256 00e478c323999375"] },
+      { name: "Attaque", parts: ["e9 : statut 200, 49 octets, sha256 00e478c323999375"] },
+      { name: "Variante", parts: ["le mot null"] }] });
+  });
   it("counts by family and orders failures by severity", () => {
     const guide = buildGuide(guides, "en");
     const rows = byFamily(guide, verdicts, [{ finding: "F9", name: "x", held: false, detail: "" }]);

@@ -67,6 +67,13 @@ func ProofOf(code string) string {
 	return "signal"
 }
 
+// Replayable says whether a failure that carries this code names its exchanges: it is proven or a
+// signal, said so in the list.
+func Replayable(code string) bool {
+	p := lists.Observations[code].Proof
+	return p == "proven" || p == "signal"
+}
+
 // Pair is one value under its name. The order of the pairs is the order a reader sees.
 type Pair struct {
 	Name  Name

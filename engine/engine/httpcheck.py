@@ -26,7 +26,7 @@ rules     each writes one verdict (key) or one observation (limit) of the group.
 unreachable  the observation written, alone, when the target did not answer.
 
 Only the methods below are allowed: a check written as data reads, it never changes the target."""
-from .core import OBSERVED, OutOfScope, PackError, lines, seen
+from .core import OBSERVED, OutOfScope, PackError, exchange, lines, replayable, seen
 
 METHODS = ("GET", "HEAD", "OPTIONS", "TRACE")
 REQUEST_KEYS = {"method", "at", "path", "note", "paths", "pathsBy", "headers"}
@@ -196,11 +196,15 @@ def runner(entry):
                             and counts(a.body, words_of.get(path, ("", "")))}
                 ok = not answered
                 shown = [a.evidence for path, a in answers if path in answered][:4]
+                hits = [a for path, a in answers if path in answered][:4]
                 values = {"paths": answered} if answered else {}
                 default = "PATHS_ANSWER"
             else:
                 ok, default = False, ""          # an observation with no condition: said whenever its transport matches
             code = rule.get("held" if ok else "failed") or default
+            if not ok and replayable(code):
+                # What was read, so it can be read again: each answer that made the rule fail.
+                values["attack"] = [exchange(a) for a in hits] if "noAnswer" in rule else exchange(answer)
             detail = seen(code, **values) if code else ""
             if "limit" in rule:
                 run.limit(group, rule["limit"], ok, detail, shown)

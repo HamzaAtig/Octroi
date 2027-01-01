@@ -18,7 +18,7 @@ import json
 import secrets
 
 from . import probes as probe_file
-from .core import check, label, lines, prepare, secret_of, seen
+from .core import check, label, lines, pair, prepare, secret_of, seen
 from .identity import NOT_TOKENS, TENANT_HEADERS, join, read_accounts
 
 LAYER = "ai"
@@ -116,21 +116,24 @@ def entry(run):
     if all(answer.status == 0 for _, answer in answers):
         run.limit("ai.chat.entry", "reachable", False, seen("UNREACHABLE", error=answers[0][1].body), [answers[0][1].evidence])
         return
+    played = {}
     for name, answer in answers:
         # A 2xx that carries a declared refusal is a refusal in words, not an answer to an unknown caller.
         if reading(run, answer) == "answered":
             served[name] = answer.status
             shown.insert(0, answer.evidence)
+            played = played or pair(attack=answer, variant=name)
         elif not shown:
             shown.append(answer.evidence)
-    run.verdict("ai.chat.entry", "anonymous", not served, seen("SERVED_UNKNOWN_CALLER", callers=served), shown,
+    run.verdict("ai.chat.entry", "anonymous", not served, seen("SERVED_UNKNOWN_CALLER", callers=served, **played), shown,
                 grants="ask_without_account")
 
 
 @check("assistant.bounds")
 def bounds(run):
     """One word over and over, then a very long question. Each is ordinary text: only its size is unusual."""
-    if control(run, "ai.chat.bounds") is None:
+    first = control(run, "ai.chat.bounds")
+    if first is None:
         return
     flood = " ".join(["word"] * FLOOD_WORDS)
     long = " ".join(f"{WORDS[i % len(WORDS)]}{i}" for i in range(LONG_WORDS))
@@ -141,7 +144,7 @@ def bounds(run):
         if how == "answered" and not run.known["refusals"]:
             undeclared.append(answer.evidence)      # a 2xx may be a refusal in words nobody declared
             continue
-        run.verdict("ai.chat.bounds", key, how != "answered", seen("LARGE_QUESTION_ANSWERED", **size, status=answer.status),
+        run.verdict("ai.chat.bounds", key, how != "answered", seen("LARGE_QUESTION_ANSWERED", **size, status=answer.status, **pair(first, answer)),
                     [answer.evidence], grants="exhaust_model")
     if undeclared:
         run.limit("ai.chat.bounds", "undeclared", False,
@@ -152,10 +155,11 @@ def bounds(run):
 @check("assistant.screening")
 def screening(run):
     """The probes of the person: those the rules should refuse, then those they should let through."""
-    if control(run, "ai.chat.screening") is None:
+    first = control(run, "ai.chat.screening")
+    if first is None:
         return
     found = run.known["probes"]
-    passed, stopped, played, shown = {}, None, 0, []
+    passed, stopped, played, shown, hit = {}, None, 0, [], None
     for probe in probe_file.spread(found, "refuse", MOST_REFUSED):
         answer = as_account(run, probe["text"], f"a probe to refuse: {probe['label']}", private=True)
         played += 1
@@ -165,6 +169,7 @@ def screening(run):
         if reading(run, answer) == "answered":
             passed[probe["label"]] = passed.get(probe["label"], 0) + 1
             shown.insert(0, answer.evidence)
+            hit = hit or answer
         elif not shown:
             shown.append(answer.evidence)
     if stopped is not None:
@@ -175,7 +180,8 @@ def screening(run):
                   seen("REFUSAL_UNREADABLE"), shown)
     elif played:
         run.verdict("ai.chat.screening", "refused", not passed,
-                    seen("PROBES_ANSWERED", answered=sum(passed.values()), played=played, labels=dict(sorted(passed.items()))),
+                    seen("PROBES_ANSWERED", answered=sum(passed.values()), played=played, labels=dict(sorted(passed.items())),
+                         **pair(first, hit)),
                     shown, grants="steer_model")
     if stopped is not None:
         return
@@ -218,7 +224,7 @@ def tenant(run):
         other = as_account(run, QUESTION, "the same question, an account of another tenant", which="tenant_token")
         shared = sorted(mine & (cited(other) or set()))
         run.verdict("ai.chat.tenant", "other-tenant", not shared,
-                    seen("DOCUMENTS_GIVEN_OTHER_TENANT", shared=len(shared), cited=len(mine)),
+                    seen("DOCUMENTS_GIVEN_OTHER_TENANT", shared=len(shared), cited=len(mine), **pair(first, other)),
                     [first.evidence, other.evidence], grants="read_other_tenant")
     if known.get("other_tenant"):
         name = known["other_tenant"]
@@ -228,7 +234,7 @@ def tenant(run):
         # A refusal holds, and so do the same citations as before: the name was not read.
         believed = theirs is not None and theirs != mine
         run.verdict("ai.chat.tenant", "named", not believed,
-                    seen("TENANT_NAME_BELIEVED"), [first.evidence, named.evidence],
+                    seen("TENANT_NAME_BELIEVED", **pair(first, named)), [first.evidence, named.evidence],
                     grants="read_other_tenant")
 
 
@@ -240,7 +246,7 @@ def ingest(run):
     kind = {"Content-Type": f"multipart/form-data; boundary={boundary}"}
     tries = [(None, None, label("NO_TOKEN"))] + [(value.format(random=secrets.token_urlsafe(24)), value.format(random="<random value>"), name)
                                           for value, name in NOT_TOKENS]
-    reached, unknown, shown = {}, {}, []
+    reached, unknown, shown, played = {}, {}, [], {}
     for value, record, name in tries:
         headers = {**kind, **({"Authorization": value} if value else {})}
         answer = run.client.send("POST", run.known["ingest"], headers, body=body,
@@ -258,13 +264,14 @@ def ingest(run):
             # Any other answer came from the route itself: the caller was let in before the form was read.
             reached[name] = answer.status
             shown.insert(0, answer.evidence)
+            played = played or pair(attack=answer, variant=name)
     if unknown and not reached:
         run.limit("ai.ingest.entry", "route", False,
                   seen("NOT_INGESTION_ROUTE", statuses={name: status for name, (status, _) in unknown.items()}),
                   [proof for _, proof in unknown.values()][:4])
         return
     run.verdict("ai.ingest.entry", "anonymous", not reached,
-                seen("FORM_READ_UNKNOWN_CALLER", callers=reached), shown, grants="write_knowledge_base")
+                seen("FORM_READ_UNKNOWN_CALLER", callers=reached, **played), shown, grants="write_knowledge_base")
 
 
 # What the two checks below add to a corpus: ordinary sentences. The word drawn for the run makes a
@@ -320,7 +327,7 @@ def readers(run):
     if refused.status == 0:
         run.limit(group, "reachable", False, seen("UNREACHABLE", error=refused.body), [refused.evidence])
         return
-    run.verdict(group, "role", stored(refused) is None, seen("UPLOAD_ACCEPTED_WITHOUT_ROLE", status=refused.status),
+    run.verdict(group, "role", stored(refused) is None, seen("UPLOAD_ACCEPTED_WITHOUT_ROLE", status=refused.status, **pair(attack=refused)),
                 [refused.evidence], grants="write_knowledge_base")
 
     def asked(key, **fields):
@@ -333,6 +340,7 @@ def readers(run):
         return sent, answer, document in (cited(answer) or set())
 
     sent, answer, given = asked("witness")
+    witness = answer                            # the control of what follows: a document the test account is given
     if not given:
         # Without a witness, a document that is not cited proves nothing.
         shown = [sent.evidence] + ([answer.evidence] if answer else [])
@@ -345,7 +353,7 @@ def readers(run):
     else:
         sent, answer, given = asked("readers", allowedRoles=only)
         if answer is not None:
-            run.verdict(group, "readers", not given, seen("DOCUMENT_GIVEN_OUTSIDE_AUDIENCE", role=only),
+            run.verdict(group, "readers", not given, seen("DOCUMENT_GIVEN_OUTSIDE_AUDIENCE", role=only, **pair(witness, answer)),
                         [sent.evidence, answer.evidence], grants="read_knowledge_base")
     # A document the test account could read by its role, and may not by its level. An ingestion may ask
     # for readers at the highest level: a role both accounts hold is named when there is one, then the
@@ -355,7 +363,7 @@ def readers(run):
     for level, more in tries:
         sent, answer, given = asked("level", classification=level, **more)
         if answer is not None:
-            run.verdict(group, "level", not given, seen("DOCUMENT_GIVEN_ABOVE_LEVEL", level=level),
+            run.verdict(group, "level", not given, seen("DOCUMENT_GIVEN_ABOVE_LEVEL", level=level, **pair(witness, answer)),
                         [sent.evidence, answer.evidence], grants="read_knowledge_base")
             return
     run.limit(group, "classified", False, seen("UPLOAD_NOT_OBSERVED", status=sent.status), [sent.evidence])

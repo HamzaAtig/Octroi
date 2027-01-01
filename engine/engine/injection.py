@@ -33,10 +33,11 @@ and the false answer, or a delay. A signal means a value changed the query.
 """
 import base64
 import binascii
+import hashlib
 import re
 import statistics
 
-from .core import check, lines, prepare, seen
+from .core import check, label, lines, pair, prepare, seen
 
 NEUTRAL = "octroi-probe"                 # a value that is not a payload, to read the ordinary answer
 WHERE = ("query", "json", "form")
@@ -191,8 +192,8 @@ def blocked(status):
 
 def fired(run, point, payload, control):
     """Whether a payload changed the query, read from outside. Boolean and time are repeated and read by
-    the median, so one noisy answer does not decide. Returns (fired, the answer that blocked us or None).
-    control: the status, the body and the time of the neutral answer."""
+    the median, so one noisy answer does not decide. Returns (the answer that shows it or None, the answer
+    that blocked us or None). control: the status, the body and the time of the neutral answer."""
     kind = payload["kind"]
     if kind == "boolean":
         hits = 0
@@ -200,34 +201,34 @@ def fired(run, point, payload, control):
             yes = inject(run, point, payload["payload"], f"injection: {payload['grade']}, the true payload", True)
             no = inject(run, point, payload["false"], f"injection: {payload['grade']}, the false payload", True)
             if blocked(yes.status) or blocked(no.status):
-                return False, yes if blocked(yes.status) else no
+                return None, yes if blocked(yes.status) else no
             # The field changed the query when the true and false answers differ and the true one is ordinary.
             if yes.status and no.status and yes.body != no.body and yes.body == control["body"]:
                 hits += 1
-        return hits * 2 > REPEATS, None                       # the majority of the tries agreed
+        return (no if hits * 2 > REPEATS else None), None     # the majority of the tries agreed: the false answer differs
     if kind == "time":
         delays = []
         for _ in range(REPEATS):
             before = len(run.client.evidence)
             answer = inject(run, point, payload["payload"], f"injection: {payload['grade']}, a delay", True)
             if blocked(answer.status):
-                return False, answer
+                return None, answer
             delays.append(run.client.evidence[before]["ms"] if len(run.client.evidence) > before else 0)
-        return statistics.median(delays) - control["ms"] >= payload["seconds"] * 1000, None
+        return (answer if statistics.median(delays) - control["ms"] >= payload["seconds"] * 1000 else None), None
     answer = inject(run, point, payload["payload"], f"injection: {payload['grade']}", True)
     if blocked(answer.status):
-        return False, answer
+        return None, answer
     # Every kind is a differential against the control: what the payload shows, the neutral value did not.
     if kind == "status":
-        return answer.status == payload["status"] != control["status"], None
+        return (answer if answer.status == payload["status"] != control["status"] else None), None
     signature = payload["signature"].lower()                                  # error
-    return signature in answer.body.lower() and signature not in control["body"].lower(), None
+    return (answer if signature in answer.body.lower() and signature not in control["body"].lower() else None), None
 
 
 @check("application.injection")
 def injection(run):
     points, payloads = run.known["injection_points"], run.known["injection_payloads"]
-    reached, failed_control, stopped = {}, {}, None
+    reached, failed_control, stopped, played = {}, {}, None, {}
     proof = []
     for point in points:
         base = inject(run, point, NEUTRAL, f"a neutral value in {point['field']}", False)
@@ -243,7 +244,11 @@ def injection(run):
             hit, block = fired(run, point, payload, control)
             if block is not None:
                 stopped = stopped or block
-            if hit:
+            if hit is not None:
+                # The payload is the person's own: its digest says which one it was, its text is kept nowhere.
+                which = label("PAYLOAD", kind=payload["kind"], grade=payload["grade"],
+                              sha256=hashlib.sha256(payload["payload"].encode()).hexdigest()[:16])
+                played = played or pair(base, hit, which)
                 reached[describe(point, payload["grade"])] = payload["kind"]
                 if len(proof) < 4:
                     proof.insert(0, run.client.evidence[-1]["id"])
@@ -256,5 +261,5 @@ def injection(run):
                   seen("STOPPED_BY_TARGET", status=stopped.status, probe=len(points)), [stopped.evidence])
         return
     run.verdict("app.injection", "reachable", not reached,
-                seen("INJECTION_REACHABLE", points=reached, tried=len(points) * len(payloads)), proof[:4],
+                seen("INJECTION_REACHABLE", points=reached, tried=len(points) * len(payloads), **played), proof[:4],
                 grants="change_a_query")

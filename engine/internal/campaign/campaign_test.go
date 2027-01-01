@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -226,11 +227,13 @@ func TestADataCheckJudgesTheAnswerByItsRules(t *testing.T) {
 		t.Errorf("a rule on several headers names its own code: %s", frame)
 	}
 	trace, _ := json.Marshal(failed[name("srv.methods", "trace")].Observed)
-	if string(trace) != `{"code":"REQUEST_ECHOED","values":{"status":200,"method":"TRACE"}}` {
+	// A failure that is proven names the exchange it read: its id, its status, its size and its digest.
+	shot := regexp.MustCompile(`\{"label":"EXCHANGE","with":\{"id":"e\d+","status":200,"bytes":\d+,"sha256":"[0-9a-f]{16}"\}\}`)
+	if string(shot.ReplaceAll(trace, []byte("<shot>"))) != `{"code":"REQUEST_ECHOED","values":{"status":200,"method":"TRACE","attack":<shot>}}` {
 		t.Errorf("TRACE: %s", trace)
 	}
 	manager, _ := json.Marshal(failed[name("srv.manage", "default")].Observed)
-	if string(manager) != `{"code":"PATHS_ANSWER","values":{"paths":{"map":[["/manager/html",200]]}}}` {
+	if string(shot.ReplaceAll(manager, []byte("<shot>"))) != `{"code":"PATHS_ANSWER","values":{"paths":{"map":[["/manager/html",200]]},"attack":[<shot>]}}` {
 		t.Errorf("the manager: %s", manager)
 	}
 	if _, said := failed[name("host.files", "environment")]; said {

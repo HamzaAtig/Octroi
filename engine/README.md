@@ -126,6 +126,41 @@ Both send reads only. Not played: a write across tenants, a route open to POST a
 that turns a protection off at start. What an answer of the assistant gives of another tenant is
 played by the check on the assistant, above.
 
+## How well a failure is proven, and how to play it again
+
+A failed check says how well it is demonstrated. The level is written with its observation in
+`engine/observed.json`, one place for both engines.
+
+| Level | What it means |
+|---|---|
+| `proven` | A differential against a control, or a body that was read |
+| `signal` | A status or a single signal, to confirm |
+| `declared` | Read from the target's own metadata or token |
+| `present` | A header or a posture |
+
+A report opens with three numbers: the attacks proven, the signals to confirm, and the checks played
+out of those that applied. Only a failure that is proven or a signal gives an attacker something to
+use in a chain.
+
+A failure that is proven or a signal also names what to play again, in the values it carries:
+
+- `attack`: the exchange that shows it. Its id in the record, its status, the size of its body and the
+  first 16 characters of its SHA-256.
+- `control`: the exchange it is compared with, when the check has one. What no token gets on the same
+  route, what the account's own token gets, the same question asked by its owner.
+- `variant`: which try it was, as a name of the closed list. A forged token says how it was built. A
+  payload of the person's own file is named by its kind, its grade and its digest, never by its text.
+
+The record keeps the request of each exchange: the method, the address, the headers and the body that
+were sent, with secrets written as their names. So a request that carries no secret can be sent again
+as it is, and what comes back is compared with the three numbers. Size and digest are those of the
+first 200000 bytes, the most the engine reads of one answer:
+
+    curl -s <address> | head -c 200000 | shasum -a 256
+
+A request that carries a token of the test account needs that token put back. A forged token is not in
+the result: the variant says how to build it, and a retest builds it again.
+
 ## Who decides what is played
 
 The engine plays its own selection in the three modes.

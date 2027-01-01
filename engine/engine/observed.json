@@ -550,6 +550,18 @@
   "tried": {
    "en": "payloads",
    "fr": "charges"
+  },
+  "control": {
+   "en": "Control",
+   "fr": "Témoin"
+  },
+  "attack": {
+   "en": "Attack",
+   "fr": "Attaque"
+  },
+  "variant": {
+   "en": "Variant",
+   "fr": "Variante"
   }
  },
  "labels": {
@@ -688,6 +700,14 @@
   "SILENT": {
    "en": "silent",
    "fr": "sans réponse"
+  },
+  "EXCHANGE": {
+   "en": "{id}: status {status}, {bytes} bytes, sha256 {sha256}",
+   "fr": "{id} : statut {status}, {bytes} octets, sha256 {sha256}"
+  },
+  "PAYLOAD": {
+   "en": "{kind} payload, {grade}, sha256 {sha256}",
+   "fr": "charge {kind}, {grade}, sha256 {sha256}"
   }
  }
 }

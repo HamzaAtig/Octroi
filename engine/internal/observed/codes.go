@@ -142,6 +142,9 @@ const (
 	NameHidden     Name = "hidden"
 	NamePoints     Name = "points"
 	NameTried      Name = "tried"
+	NameControl    Name = "control"
+	NameAttack     Name = "attack"
+	NameVariant    Name = "variant"
 )
 
 // The labels.
@@ -180,4 +183,6 @@ const (
 	LabelSameWithoutTls        Label = "SAME_WITHOUT_TLS"
 	LabelRefused               Label = "REFUSED"
 	LabelSilent                Label = "SILENT"
+	LabelExchange              Label = "EXCHANGE"
+	LabelPayload               Label = "PAYLOAD"
 )

@@ -29,8 +29,12 @@ from engine import core  # noqa: E402
 # The weaknesses of the layers the Go engine plays today.
 PORTED_WEAK = ["banner", "stacktrace", "headers", "trace", "manager", "git", "env-file", "actuator", "api-docs", "cors", "no-csp",
                "vectors-open", "model-open", "behind-open", "forwarded-host", "db-dump", "db-file", "db-console", "store-open"]
+# The weaknesses of identity the ported checks read: each names its control, its attack and its variant.
+IDENTITY_WEAK = ["admin-user", "admin-open", "tenant-open", "tenant-named", "head-open", "write-open", "path-slash", "null-token",
+                 "audience", "lifetime", "no-audience", "small-key", "none-offered", "no-pkce", "errors"]
 RANDOM = re.compile(r"([/-])[0-9a-f]{12,}\b")
 FACTS = ("banner_", "error_", "decoy_")
+EXCHANGE_ID = re.compile(r"\be\d+:(?= status \d+, \d+ bytes, sha256 )")
 # The checks of kind code the Go engine plays today.
 PLAYED_CODE = {"survey.banner", "survey.errors",
                "identity.entry", "identity.issuer", "identity.oidc.metadata", "identity.oidc.flows",
@@ -98,10 +102,25 @@ def view(result, groups):
     """What is compared of one result, for the groups both engines play."""
     proofs = {record["id"]: exchange(record) for record in result["evidence"]}
 
+    def named(value):
+        """An exchange a verdict names is compared as the exchange itself: the two engines number them apart,
+        because one of them plays more checks."""
+        if isinstance(value, list):
+            return [named(one) for one in value]
+        if isinstance(value, dict) and value.get("label") == "EXCHANGE":
+            return {**value, "with": {**value["with"], "id": proofs[value["with"]["id"]]}}
+        if isinstance(value, dict):
+            return {key: named(one) for key, one in value.items()}
+        return value
+
     def row(entry):
         out = {**entry, "evidence": [proofs[i] for i in entry["evidence"]]}
         if (out.get("observed") or {}).get("code") == "UNREACHABLE":
             out["detail"], out["observed"] = "<no answer>", {"code": "UNREACHABLE"}
+        if "observed" in out:
+            out["observed"] = named(out["observed"])
+        if "detail" in out:
+            out["detail"] = EXCHANGE_ID.sub("<exchange>:", out["detail"])
         return out
     return {"verdicts": [row(v) for v in result["verdicts"] if v["finding"] in groups],
             "limits": [row(v) for v in result["limits"] if v["finding"] in groups],
@@ -168,6 +187,8 @@ def main():
     scenarios = [
         ("hardened", [], {}, [], None),
         ("every weakness of the ported layers", PORTED_WEAK, {}, [], None),
+        ("the weaknesses the ported checks of identity read", IDENTITY_WEAK, {}, [], None),
+        ("a protected route that is open to all", ["open"], {}, [], None),
         ("the same, nothing declared: the survey fills the stack", PORTED_WEAK, {"stack": []}, [], None),
         ("two layers only", PORTED_WEAK, {}, ["--layers", "server,hosting"], None),
         ("a served file declared as a decoy", PORTED_WEAK, {"decoyPaths": "/.env\n/.git/HEAD"}, ["--layers", "server,hosting"], None),

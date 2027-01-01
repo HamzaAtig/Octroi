@@ -131,6 +131,7 @@ func httpPlay(check *catalogue.Check) Play {
 				ok       bool
 				values   []observed.Pair
 				fallback observed.Code
+				hits     []any // the answers that made a rule on several paths fail
 			)
 			switch {
 			case rule.Header != nil:
@@ -169,6 +170,9 @@ func httpPlay(check *catalogue.Check) Play {
 					if rule.NoAnswer.Holds(one.answer.Status) && counts(one.answer.Body, words[one.path]) {
 						answered = append(answered, observed.Entry{Key: one.path, Value: one.answer.Status})
 						shown = append(shown, one.answer.Evidence)
+						if len(hits) < 4 {
+							hits = append(hits, Shot(one.answer))
+						}
 					}
 				}
 				ok = len(answered) == 0
@@ -183,6 +187,14 @@ func httpPlay(check *catalogue.Check) Play {
 			}
 			if code == "" {
 				code = fallback
+			}
+			if !ok && observed.Replayable(string(code)) {
+				// What was read, so it can be read again: each answer that made the rule fail.
+				if rule.NoAnswer != nil {
+					values = append(values, observed.V(observed.NameAttack, hits))
+				} else if answer != nil {
+					values = append(values, observed.V(observed.NameAttack, Shot(answer)))
+				}
 			}
 			seen := observed.Seen{}
 			if code != "" {
