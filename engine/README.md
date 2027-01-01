@@ -520,6 +520,24 @@ same control.
 What it does not do: a retest plays every failure of a run again, not one finding alone. The lab
 battery keeps no exchange, so its findings show the verdict without the two sides.
 
+## Themes of the console
+
+The console has six themes, the ones of AgentForge with their values: Graphite, Light, High contrast,
+Forge, Slate and Azure. System follows the machine: Light by day, Graphite by night. The choice is kept
+in the browser.
+
+The rule stays the same in each: the chrome is neutral, and a color means one of four states (done,
+needs attention, broken, a person must act). A state always has a shape and a word too. Each theme adds
+a brand couple, the color of what is active or chosen: the current menu item, the primary action, a
+choice that is on. A sober theme takes its ink as couple. A brand color never reads as a state.
+
+Color vision has two settings. Red-green moves the four state colors onto the blue-yellow axis and
+onto lightness, for deuteranopia and protanopia. The chrome does not change.
+
+`web/src/lib/theme.ts` is the only place a color is written. `theme.test.ts` checks every theme in both
+settings: the contrast of text and of each state on both grounds, the distance between the four
+states, with a simulation of red-green vision, and the distance between the brand couple and the states.
+
 ## Memory across runs
 
 - "Play again what failed", on a report, starts a retest: the groups that failed are played again on

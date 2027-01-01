@@ -41,7 +41,7 @@ export default function Catalogue() {
         <div className="mb-3 flex border border-lab-border rounded overflow-hidden w-fit" role="group" aria-label={t("catalogue.suite")}>
           {(["battery", "campaign"] as const).map((value) => (
             <button key={value} type="button" onClick={() => setSuite(value)} aria-pressed={suite === value}
-                    className={`px-3 py-1.5 text-sm ${suite === value ? "bg-lab-ink text-lab-surface" : "text-lab-ink2 hover:bg-lab-bg"}`}>
+                    className={`px-3 py-1.5 text-sm ${suite === value ? "bg-lab-brand text-lab-bg" : "text-lab-ink2 hover:bg-lab-bg"}`}>
               {t(`catalogue.suite.${value}`)}
             </button>
           ))}

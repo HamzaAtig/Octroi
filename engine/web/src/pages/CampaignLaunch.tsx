@@ -167,7 +167,7 @@ export default function CampaignLaunch({ run, onChanged }: { run: LaunchState["r
       </div>
 
       {waiting && run.plan && (
-        <Panel title={t("campaign.wait.title")} hint={t("campaign.wait.hint")} className="mt-4 border-lab-ink">
+        <Panel title={t("campaign.wait.title")} hint={t("campaign.wait.hint")} className="mt-4 border-lab-brand">
           <div className="text-sm text-lab-muted mb-2">
             {t("campaign.wait.tech")} : <span className="text-lab-ink">
               {[...run.plan.technologies.declared, ...run.plan.technologies.discovered].map(label).join(", ")}</span>

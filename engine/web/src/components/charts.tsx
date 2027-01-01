@@ -1,6 +1,5 @@
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { usePrefs } from "../lib/prefs";
-import { THEMES } from "../lib/theme";
 import { dateTime, dayShort } from "../lib/format";
 import type { RunSummary } from "../lib/types";
 
@@ -21,8 +20,7 @@ function Tip({ active, payload, unit }: { active?: boolean; payload?: { payload:
 }
 
 function useAxis() {
-  const { shown, lang } = usePrefs();
-  const palette = THEMES[shown];
+  const { palette, lang } = usePrefs();
   return {
     palette,
     x: { dataKey: "at", tickFormatter: (at: string) => dayShort(at, lang), tick: { fill: palette.muted, fontSize: 11 },

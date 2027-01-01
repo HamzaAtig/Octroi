@@ -2,7 +2,7 @@ import { NavLink } from "react-router-dom";
 import { BookOpen, Crosshair, FileText, History, LayoutDashboard, ListChecks, Play, SlidersHorizontal, Wrench, type LucideIcon } from "lucide-react";
 import { usePrefs } from "../lib/prefs";
 import type { MessageKey } from "../lib/messages";
-import type { ThemeChoice } from "../lib/theme";
+import { COLOR_VISION, THEME_CHOICES, type ColorVision, type ThemeChoice } from "../lib/theme";
 import type { Lang } from "../lib/types";
 import { Mark } from "./ui";
 
@@ -47,7 +47,7 @@ function Choice<T extends string>({ label, value, options, onChange }: {
       <div className="flex border border-lab-border rounded overflow-hidden" role="group" aria-label={label}>
         {options.map((option) => (
           <button key={option.value} type="button" onClick={() => onChange(option.value)} aria-pressed={value === option.value}
-                  className={`flex-1 px-1.5 py-1 text-xs ${value === option.value ? "bg-lab-ink text-lab-surface" : "text-lab-ink2 hover:bg-lab-bg"}`}>
+                  className={`flex-1 px-1.5 py-1 text-xs ${value === option.value ? "bg-lab-brand text-lab-bg" : "text-lab-ink2 hover:bg-lab-bg"}`}>
             {option.label}
           </button>
         ))}
@@ -56,8 +56,29 @@ function Choice<T extends string>({ label, value, options, onChange }: {
   );
 }
 
+/** The themes as a list, and the colors of the one on screen: its ground, its brand couple, its four states. */
+function ThemePicker() {
+  const { t, theme, setTheme, palette } = usePrefs();
+  return (
+    <div>
+      <label htmlFor="lab-theme" className="mb-1 block text-[11px] font-medium text-lab-muted">{t("prefs.theme")}</label>
+      <div className="flex items-center gap-2">
+        <select id="lab-theme" value={theme} onChange={(e) => setTheme(e.target.value as ThemeChoice)}
+                className="min-w-0 flex-1 bg-lab-surface border border-lab-border rounded px-1.5 py-1 text-xs text-lab-ink">
+          {THEME_CHOICES.map((choice) => <option key={choice} value={choice}>{t(`theme.${choice}` as MessageKey)}</option>)}
+        </select>
+        <span className="flex h-4 w-14 shrink-0 overflow-hidden rounded-sm border border-lab-border" aria-hidden="true">
+          {[palette.bg, palette.brand, palette.brand2, palette.success, palette.warn, palette.danger, palette.human].map((color, index) => (
+            <span key={index} className="flex-1" style={{ background: color }} />
+          ))}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export default function Sidebar({ running }: { running: boolean }) {
-  const { t, lang, setLang, theme, setTheme } = usePrefs();
+  const { t, lang, setLang, vision, setVision } = usePrefs();
   return (
     <aside className="w-56 shrink-0 bg-lab-surface border-r border-lab-border flex flex-col h-screen sticky top-0">
       <div className="flex items-start gap-2.5 px-4 py-3 border-b border-lab-border">
@@ -76,7 +97,7 @@ export default function Sidebar({ running }: { running: boolean }) {
               <NavLink key={path} to={path} end={end}
                        className={({ isActive }) =>
                          `flex items-center gap-2.5 px-4 py-1.5 border-l-2 ${isActive
-                           ? "border-lab-ink bg-lab-bg text-lab-ink font-medium"
+                           ? "border-lab-brand bg-lab-bg text-lab-ink font-medium [&>svg]:text-lab-brand"
                            : "border-transparent text-lab-ink2 hover:bg-lab-bg hover:text-lab-ink"}`}>
                 <Icon size={15} strokeWidth={1.8} aria-hidden="true" />
                 <span className="truncate">{t(label)}</span>
@@ -92,9 +113,10 @@ export default function Sidebar({ running }: { running: boolean }) {
       <div className="p-4 border-t border-lab-border space-y-3">
         <Choice<Lang> label={t("prefs.language")} value={lang} onChange={setLang}
                       options={[{ value: "fr", label: "Français" }, { value: "en", label: "English" }]} />
-        <Choice<ThemeChoice> label={t("prefs.theme")} value={theme} onChange={setTheme}
-                             options={[{ value: "light", label: t("prefs.light") }, { value: "dark", label: t("prefs.dark") },
-                                       { value: "system", label: t("prefs.system") }]} />
+        <ThemePicker />
+        <Choice<ColorVision> label={t("prefs.vision")} value={vision} onChange={setVision}
+                             options={[{ value: COLOR_VISION.standard, label: t("prefs.vision.standard") },
+                                       { value: COLOR_VISION.redGreen, label: t("prefs.vision.redgreen") }]} />
       </div>
     </aside>
   );

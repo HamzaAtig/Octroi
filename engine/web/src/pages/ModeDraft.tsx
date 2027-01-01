@@ -18,7 +18,7 @@ function Segments<T extends string>({ value, options, onChange, label }: {
     <div className="flex border border-lab-border rounded overflow-hidden w-fit" role="group" aria-label={label}>
       {options.map((option) => (
         <button key={option.value} type="button" onClick={() => onChange(option.value)} aria-pressed={value === option.value}
-                className={`px-3 py-1.5 text-sm ${value === option.value ? "bg-lab-ink text-lab-surface" : "text-lab-ink2 hover:bg-lab-bg"}`}>
+                className={`px-3 py-1.5 text-sm ${value === option.value ? "bg-lab-brand text-lab-bg" : "text-lab-ink2 hover:bg-lab-bg"}`}>
           {option.label}
         </button>
       ))}

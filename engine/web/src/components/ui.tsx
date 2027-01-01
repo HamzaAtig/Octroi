@@ -107,7 +107,7 @@ export function Button({ children, onClick, tone = "plain", disabled, type = "bu
 }) {
   const look = {
     plain: "border-lab-border text-lab-ink hover:bg-lab-bg",
-    primary: "border-lab-ink bg-lab-ink text-lab-surface hover:opacity-90",
+    primary: "border-lab-brand bg-lab-brand text-lab-bg hover:opacity-90",
     danger: "border-lab-danger text-lab-danger hover:bg-lab-danger-fill",
   }[tone];
   return (

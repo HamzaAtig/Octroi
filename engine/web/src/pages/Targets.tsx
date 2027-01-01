@@ -93,7 +93,7 @@ export default function Targets() {
             {targets.map((target) => (
               <li key={target.id}>
                 <button type="button" onClick={() => { setDraft(target); setSaved(false); }} aria-current={draft.id === target.id}
-                        className={`w-full text-left px-2.5 py-2 border rounded ${draft.id === target.id ? "border-lab-ink bg-lab-surface" : "border-lab-border hover:bg-lab-bg"}`}>
+                        className={`w-full text-left px-2.5 py-2 border rounded ${draft.id === target.id ? "border-lab-brand bg-lab-surface" : "border-lab-border hover:bg-lab-bg"}`}>
                   <div className="text-lab-ink truncate">{target.name || t("targets.new")}</div>
                   <div className="text-xs"><TargetState target={target} /></div>
                 </button>
@@ -186,7 +186,7 @@ export default function Targets() {
                         return (
                           <button key={tech.id} type="button" aria-pressed={on}
                                   onClick={() => set("stack", on ? draft.stack.filter((id) => id !== tech.id) : [...draft.stack, tech.id])}
-                                  className={`px-2.5 py-1 border rounded text-sm ${on ? "border-lab-ink bg-lab-ink text-lab-surface" : "border-lab-border text-lab-ink2 hover:bg-lab-bg"}`}>
+                                  className={`px-2.5 py-1 border rounded text-sm ${on ? "border-lab-brand bg-lab-brand text-lab-bg" : "border-lab-border text-lab-ink2 hover:bg-lab-bg"}`}>
                             {said(tech.label, lang)}
                           </button>
                         );

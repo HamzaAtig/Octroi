@@ -76,7 +76,7 @@ export default function Launch({ onState }: { onState: (running: boolean) => voi
             <button key={item.id} type="button" role="tab" aria-selected={mode.id === item.id}
                     onClick={() => setParams(item.id === "battery" ? {} : { mode: item.id }, { replace: true })}
                     className={`text-left px-3 py-2 border rounded-md ${mode.id === item.id
-                      ? "border-lab-ink bg-lab-surface" : "border-lab-border bg-transparent hover:bg-lab-surface"}`}>
+                      ? "border-lab-brand bg-lab-surface" : "border-lab-border bg-transparent hover:bg-lab-surface"}`}>
               <div className={`mb-1 font-medium ${mode.id === item.id ? "text-lab-ink" : "text-lab-ink2"}`}>{t(`mode.${item.id}.title` as MessageKey)}</div>
               <ModeBadge mode={item} />
             </button>

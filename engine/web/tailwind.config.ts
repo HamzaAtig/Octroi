@@ -17,6 +17,9 @@ export default {
           ink: token("ink"),
           ink2: token("ink2"),
           muted: token("muted"),
+          // The brand couple of the theme: what is active or chosen, and its secondary. Never a state.
+          brand: token("brand"),
+          brand2: token("brand2"),
           success: token("success"),
           warn: token("warn"),
           danger: token("danger"),

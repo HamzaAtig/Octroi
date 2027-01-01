@@ -358,7 +358,7 @@ function Architect({ run, guide }: { run: RunDetail; guide: Guide }) {
       <div className="flex border border-lab-border rounded overflow-hidden w-fit" role="group">
         {[false, true].map((value) => (
           <button key={String(value)} type="button" onClick={() => setOnlyOpen(value)} aria-pressed={onlyOpen === value}
-                  className={`px-3 py-1.5 text-sm ${onlyOpen === value ? "bg-lab-ink text-lab-surface" : "text-lab-ink2 hover:bg-lab-bg"}`}>
+                  className={`px-3 py-1.5 text-sm ${onlyOpen === value ? "bg-lab-brand text-lab-bg" : "text-lab-ink2 hover:bg-lab-bg"}`}>
             {t(value ? "architect.filter.failing" : "architect.filter.all")}
           </button>
         ))}
@@ -619,7 +619,7 @@ export default function RunReport() {
           {ROLES.map((value) => (
             <button key={value} type="button" role="tab" aria-selected={role === value} onClick={() => setRole(value)}
                     className={`text-left px-3 py-2 border rounded-md ${role === value
-                      ? "border-lab-ink bg-lab-surface" : "border-lab-border bg-transparent hover:bg-lab-surface"}`}>
+                      ? "border-lab-brand bg-lab-surface" : "border-lab-border bg-transparent hover:bg-lab-surface"}`}>
               <div className={`font-medium ${role === value ? "text-lab-ink" : "text-lab-ink2"}`}>{t(`run.role.${value}` as MessageKey)}</div>
               <div className="text-xs text-lab-muted">{t(`run.role.${value}.hint` as MessageKey)}</div>
             </button>
