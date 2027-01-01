@@ -245,6 +245,10 @@
     "trace": {
      "en": "TRACE does not echo the request",
      "fr": "TRACE ne renvoie pas la requête"
+    },
+    "reachable": {
+     "en": "the server answers",
+     "fr": "le serveur répond"
     }
    },
    "family": "hardening"
@@ -325,6 +329,10 @@
     "login": {
      "en": "no management login is reachable",
      "fr": "aucune connexion d'administration n'est joignable"
+    },
+    "reachable": {
+     "en": "the server answers",
+     "fr": "le serveur répond"
     }
    },
    "family": "hardening"
@@ -398,6 +406,7 @@
      "x-octroi-probe": "octroi-trace-echo"
     }
    },
+   "unreachable": "reachable",
    "rules": [
     {
      "key": "trace",
@@ -438,6 +447,7 @@
      ]
     }
    },
+   "unreachable": "reachable",
    "rules": [
     {
      "key": "default",

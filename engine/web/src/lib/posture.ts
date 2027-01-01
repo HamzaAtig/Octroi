@@ -1,14 +1,17 @@
 import type { Severity } from "./types";
 
 /** What a run says about the protection, from the worst severity among its failed checks.
- *  inconclusive: nothing failed, and the target stopped the caller before the end. */
-export type Posture = "protected" | "inconclusive" | "watch" | "exposed" | "critical";
+ *  inconclusive: nothing failed, and the target stopped the caller before the end.
+ *  unjudged: nothing failed and nothing held, because no control gave a verdict. A target that never
+ *  answered is not a protected one. */
+export type Posture = "protected" | "inconclusive" | "unjudged" | "watch" | "exposed" | "critical";
 export type Tone = "success" | "warn" | "danger" | "human" | "muted";
 
 export const SEVERITY_ORDER: Severity[] = ["critical", "high", "medium", "low"];
 export const rank = (s: Severity | null | undefined) => (s ? 4 - SEVERITY_ORDER.indexOf(s) : 0);
 
-export function postureOf(failed: number, worst: Severity | null, stopped = false): Posture {
+export function postureOf(failed: number, worst: Severity | null, stopped = false, judged?: number): Posture {
+  if (failed === 0 && judged === 0) return "unjudged";
   if (failed === 0) return stopped ? "inconclusive" : "protected";
   if (worst === "critical") return "critical";
   if (worst === "high") return "exposed";
@@ -16,7 +19,7 @@ export function postureOf(failed: number, worst: Severity | null, stopped = fals
 }
 
 export const POSTURE_TONE: Record<Posture, Tone> = {
-  protected: "success", inconclusive: "warn", watch: "warn", exposed: "danger", critical: "danger",
+  protected: "success", inconclusive: "warn", unjudged: "warn", watch: "warn", exposed: "danger", critical: "danger",
 };
 
 /** Whether the target stopped the caller before the end of a campaign: the engine says it in a note. */

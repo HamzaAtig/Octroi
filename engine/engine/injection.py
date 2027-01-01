@@ -266,6 +266,8 @@ def injection(run):
     if failed_control:
         run.limit("app.injection", "control", False,
                   seen("INJECTION_CONTROL_FAILED", points=failed_control), proof[:4])
+        if len(failed_control) == len(points):
+            return                      # no field could be read at all: nothing is held, the limit says why
     if unstable:
         run.limit("app.injection", "unstable", False, seen("ANSWER_UNSTABLE", routes=sorted(unstable)), proof[:4])
         if not reached:

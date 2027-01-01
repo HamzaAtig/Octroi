@@ -195,6 +195,7 @@ def main():
         ("a person chooses", PORTED_WEAK, {"stack": ["tomcat"]}, ["--steering", "human"], some),
         ("a person answers nothing", [], {}, ["--steering", "human"], lambda plan: []),
         ("a target that does not answer", [], {"apiBase": dead, "services": [{"kind": "model", "url": dead + "/model"}]}, [], None),
+        ("a target that does not answer, the server layer alone", [], {"apiBase": dead, "services": []}, ["--layers", "server"], None),
         ("an address outside what was declared", [], {"services": [{"kind": "model", "url": "http://127.0.0.1:1/model"}], "apiBase": "",
                                                   "hosts": "localhost", "appUrls": ""}, [], None),
         ("not authorized", [], {"authorized": False}, [], None),

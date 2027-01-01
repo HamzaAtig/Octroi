@@ -92,7 +92,7 @@ function ChangeList({ title, items, kind, tone, guide }: {
 function Decider({ run, guide }: { run: RunDetail; guide: Guide }) {
   const { t, lang } = usePrefs();
   const stopped = stoppedOf(run);
-  const posture = postureOf(run.failed, run.worst, stopped);
+  const posture = postureOf(run.failed, run.worst, stopped, run.total);
   const tone = POSTURE_TONE[posture];
   const open = run.limits.filter((m) => !m.held);
   const notJudged = run.limits.filter((m) => m.observed?.code === "STOPPED_BY_TARGET").length;

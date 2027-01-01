@@ -314,6 +314,17 @@ weaknesses of a backend from the engine, because the engine does not try to evad
 a real target is why a declared campaign needs a window, an allowlisted address and a stated rate, or
 the run comes back largely inconclusive rather than wrong.
 
+#### A target that never answers
+
+WebSphere Liberty, played by hand, serves https with a certificate it signed itself. The engine checks a
+certificate against the system store, so every request failed and nothing was read. Three checks still
+said "held": the default management paths, the administration routes and the injection. A verdict that
+held must have been answered. They now write a limit (`UNREACHABLE`, or the control that failed) and no
+verdict, in both engines, and the report says "Not judged" instead of "Protected" when no control gave
+a verdict. Known limit, still open: a target behind a private certificate authority cannot be read until
+its authority can be declared. That is the first step of the transport checks (protocol version,
+certificate, key and signature) which are not in the catalogue yet.
+
 crAPI (OWASP) is several containers with a vehicle registered through a mail, so it is run by hand, not
 by `third.py`. Played on 2027-01-01, with two test accounts of the lab, the engine found, each verified
 by hand the same day:

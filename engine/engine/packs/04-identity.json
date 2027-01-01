@@ -1244,6 +1244,10 @@
     "user": {
      "en": "no administration route answers to an ordinary account",
      "fr": "aucune route d'administration ne répond à un compte ordinaire"
+    },
+    "reachable": {
+     "en": "the administration routes answer",
+     "fr": "les routes d'administration répondent"
     }
    },
    "family": "access"

@@ -25,6 +25,11 @@ describe("posture", () => {
     // Nothing failed, and the target stopped the caller: that is not a protection that was shown.
     expect(postureOf(0, null, true)).toBe("inconclusive");
     expect(postureOf(1, "high", true)).toBe("exposed");
+    // Nothing failed and nothing held: a target that never answered is not a protected one.
+    expect(postureOf(0, null, false, 0)).toBe("unjudged");
+    expect(postureOf(0, null, true, 0)).toBe("unjudged");
+    expect(postureOf(0, null, false, 12)).toBe("protected");
+    expect(postureOf(1, "low", false, 1)).toBe("watch");
     expect(postureOf(2, "low")).toBe("watch");
     expect(postureOf(2, "medium")).toBe("watch");
     expect(postureOf(1, "high")).toBe("exposed");

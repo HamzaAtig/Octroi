@@ -104,6 +104,24 @@ class IdentityTest(unittest.TestCase):
                          [(row["name"], row["held"], row["observed"]["code"]) for row in survey])
         self.assertFalse([v for v in result["verdicts"] if v["finding"].startswith("survey")])
 
+    def test_a_verdict_that_held_was_answered(self):
+        # Found on a real product whose certificate the engine did not trust: no request was answered, and
+        # the management paths, the administration routes and the injection still said "held". Only the
+        # issuer answers here, so only its checks may hold. The rest is said as a limit, and not judged.
+        target, result = self.played(apiBase="http://127.0.0.1:1", services=[])
+        self.assertEqual(set(), {v["finding"] for v in result["verdicts"] if not v["finding"].startswith(("id.oidc", "id.sso"))})
+        silent = {row["finding"] for row in result["limits"] if (row.get("observed") or {}).get("code") == "UNREACHABLE"}
+        self.assertTrue({"srv.manage", "id.authz.admin"} <= silent, silent)
+        self.assertIn("app.injection", {row["finding"] for row in result["limits"]})
+        # The server layer alone reads the declared base itself: TRACE and the headers say the same.
+        run = core.Run(target.target, campaign.catalogue(), GUIDE, ["server"])
+        run.client.gap = 0
+        run.play("checks", say=lambda text: None)
+        alone = run.result("self")
+        self.assertEqual([], alone["verdicts"])
+        self.assertEqual({"srv.headers", "srv.methods", "srv.manage"}, {row["finding"] for row in alone["limits"]})
+        self.assertEqual({"UNREACHABLE"}, {row["observed"]["code"] for row in alone["limits"]})
+
     def test_each_weakness_fails_its_own_checks_and_nothing_else(self):
         for weak, expected in EXPECTED.items():
             with self.subTest(weak=weak):
@@ -554,8 +572,8 @@ class InjectionTest(unittest.TestCase):
 
     def test_a_field_that_errors_on_a_neutral_value_is_a_limit_not_a_verdict(self):
         _, result = self.played(["inject-control"])
-        row = self.rows(result, "app.injection")[NAMES["app.injection", "reachable"]]
-        self.assertTrue(row["ok"])                      # nothing got through, because nothing could be read
+        # No field could be read: nothing held, because nothing was judged. The limit says why.
+        self.assertNotIn(NAMES["app.injection", "reachable"], self.rows(result, "app.injection"))
         limit = self.rows(result, "app.injection", "limits")[NAMES["app.injection", "control"]]
         self.assertFalse(limit["held"])
         self.assertEqual("INJECTION_CONTROL_FAILED", limit["observed"]["code"])

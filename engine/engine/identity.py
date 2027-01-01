@@ -551,8 +551,11 @@ def admin_routes(run):
     anonymous, ordinary = {}, {}                    # the first route each caller was served: its control and its attack
     # An account the target refused at the entry proves nothing here: its refusal is not a right that held.
     ordinary_account = known.get("token") and not known.get("token_refused")
+    silent = []                                     # the routes that gave no answer at all
     for route in known["admin_routes"]:
         bare = run.client.send("GET", route, note="administration route, no token")
+        if bare.status == 0:
+            silent.append(bare)
         if let_in(run, bare):
             open_to_all[route] = bare.status
             shown.insert(0, bare.evidence)
@@ -567,6 +570,10 @@ def admin_routes(run):
                 ordinary = ordinary or pair(bare, mine)
         if not shown:
             shown.append(bare.evidence)
+    if silent and len(silent) == len(known["admin_routes"]):
+        # No route answered at all: nothing was refused, so nothing held. Said, and not judged.
+        run.limit("id.authz.admin", "reachable", False, seen("UNREACHABLE", error=silent[0].body), [silent[0].evidence])
+        return
     run.verdict("id.authz.admin", "anonymous", not open_to_all, seen("SERVED_WITHOUT_TOKEN", routes=open_to_all, **anonymous), shown,
                 grants="act_as_admin")
     if ordinary_account:

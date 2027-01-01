@@ -449,12 +449,16 @@ func identityAuthzAdmin(run *campaign.Run) error {
 	value := run.Text("token")
 	openToAll, openToUser, shown := observed.Counted{}, observed.Counted{}, []string{}
 	var anonymous, ordinary []observed.Pair // the first route each caller was served: its control and its attack
+	var silent []*campaign.Answer           // the routes that gave no answer at all
 	// An account the target refused at the entry proves nothing here: its refusal is not a right that held.
 	ordinaryAccount := value != "" && known["token_refused"] != true
 	for _, route := range routes {
 		bare, err := run.Client.Send(campaign.Request{Method: "GET", URL: route, Note: "administration route, no token"})
 		if err != nil {
 			return err
+		}
+		if bare.Status == 0 {
+			silent = append(silent, bare)
 		}
 		if letIn(run, bare) {
 			openToAll = append(openToAll, observed.Entry{Key: route, Value: bare.Status})
@@ -480,6 +484,11 @@ func identityAuthzAdmin(run *campaign.Run) error {
 		if len(shown) == 0 {
 			shown = append(shown, bare.Evidence)
 		}
+	}
+	if len(silent) > 0 && len(silent) == len(routes) {
+		// No route answered at all: nothing was refused, so nothing held. Said, and not judged.
+		run.Limit("id.authz.admin", "reachable", false, observed.Saw(observed.Unreachable, observed.V(observed.NameError, silent[0].Body)), []string{silent[0].Evidence})
+		return nil
 	}
 	run.Verdict("id.authz.admin", "anonymous", len(openToAll) == 0, observed.Saw(observed.ServedWithoutToken, append([]observed.Pair{observed.V(observed.NameRoutes, openToAll)}, anonymous...)...), shown, "act_as_admin")
 	if ordinaryAccount {

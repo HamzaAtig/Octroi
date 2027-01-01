@@ -30,7 +30,7 @@ export default function Overview() {
     );
   }
 
-  const posture = postureOf(run.failed, run.worst, stoppedOf(run));
+  const posture = postureOf(run.failed, run.worst, stoppedOf(run), run.total);
   const tone = POSTURE_TONE[posture];
   const openLimits = run.limits.filter((m) => !m.held);
   const priorities = bySeverity(guide, run.verdicts).slice(0, 3);
