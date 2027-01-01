@@ -79,12 +79,14 @@ export interface Profile {
   name: string; rate: number; cap: number;
   window: { text: string; opens: string; closes: string };
   source: string; authorization: string; contact: string; origin: string;
-  destructive: boolean; userAgent: string; accounts: { name: string; role: string }[];
+  destructive: boolean; userAgent: string; brake: { on: boolean; stopAt: number };
+  accounts: { name: string; role: string }[];
 }
+export interface JournalEvent { at: string; code: string; streak?: number; requests?: number }
 export interface Campaign {
   steering: string; layers: string[]; plan: PlanRow[]; stack: { declared: string[]; discovered: string[] };
   facts: Fact[]; notes: { code: string; about: string }[]; capabilities: Capability[]; chains: Chain[];
-  profile?: Profile; requests: number; evidence: Exchange[];
+  profile?: Profile; journal?: JournalEvent[]; requests: number; evidence: Exchange[];
   decisions?: Decision[]; retest?: Retest | null;
 }
 export interface Subject { id: string; kind: "battery" | "campaign"; name: string; runs: number; latestAt: string }

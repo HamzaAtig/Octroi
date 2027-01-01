@@ -28,6 +28,10 @@ KEPT_HEADERS = ("server", "x-powered-by", "www-authenticate", "location", "conte
 BODY_KEPT = 600
 BLOCKED = (403, 429)                    # what a target answers once it stopped the caller
 BLOCKED_TAIL = 10                       # a run that ends on this many of them is looked at again
+# The automatic brake. On a profile that enables it, a target that answers 403 or 429 again and again
+# is not pushed: at `slow` in a row the engine widens the gap, at `pause` it waits once, at `stop` it
+# stops the campaign cleanly. It never insists. A run on the lab profile has no brake: the lab measures.
+BRAKE = {"slow": 4, "pause": 7, "stop": BLOCKED_TAIL, "slowBy": 3.0, "pauseFor": 2.0}
 BODY_READ = 200000                      # the most that is read of one answer: its size and digest are of that much
 # The protocols a handshake can agree on, as a result names them. The two first are deprecated (RFC 8996).
 PROTOCOLS = {"TLSv1": "TLS 1.0", "TLSv1.1": "TLS 1.1", "TLSv1.2": "TLS 1.2", "TLSv1.3": "TLS 1.3"}
@@ -51,6 +55,10 @@ def lines(text):
 
 def port_of(url):
     return url.port or {"https": 443, "http": 80}.get(url.scheme, 0)
+
+
+class Braked(Exception):
+    """The automatic brake stopped the campaign: the target blocked the caller again and again."""
 
 
 class OutOfScope(Exception):
@@ -147,8 +155,9 @@ def trust_of(target):
 class Client:
     """Sends the requests of the checks. Each one is checked against the scope, paced, and recorded."""
 
-    def __init__(self, scope, rate=5.0, limit=2000, timeout=20, trust=None, authority=""):
+    def __init__(self, scope, rate=5.0, limit=2000, timeout=20, trust=None, authority="", brake=None):
         self.scope, self.gap, self.limit, self.timeout = scope, 1.0 / max(0.2, min(50.0, rate)), limit, timeout
+        self.brake, self.streak, self.braked, self.brakeLog = brake, 0, "", []
         handlers = [urllib.request.HTTPSHandler(context=trust)] if trust is not None else []
         self.opener = urllib.request.build_opener(NoRedirect, urllib.request.ProxyHandler({}), *handlers)
         self.authority = authority      # the PEM file of the authority the target declares, or nothing
@@ -170,16 +179,39 @@ class Client:
         text = TOKEN_SHAPE.sub("<token>", self.clean(" ".join(text.split())))
         return SECRET_VALUE.sub(lambda m: m.group(1) + "<masked>", text)[:BODY_KEPT]
 
-    def turn(self, url):
-        """What every contact with the target goes through first: the scope, the limit, the rate."""
+    def turn(self, url, control=False):
+        """What every contact with the target goes through first: the scope, the limit, the brake, the
+        rate. control: a single confirming request the engine sends itself (settle), never braked."""
         if not self.scope.allows(url):
             raise OutOfScope(url)
         if len(self.evidence) >= self.limit:
             raise OutOfScope("request limit reached")
+        if self.brake and not control:
+            self.brake_before()
         wait = self.last + self.gap - time.monotonic()
         if wait > 0:
             time.sleep(wait)
         self.last = time.monotonic()
+
+    def brake_before(self):
+        """Before a request, act on how many times in a row the target blocked the caller. One stage at a
+        time, in order: widen the gap, then pause once, then stop the campaign. Each is written once."""
+        if self.streak >= self.brake["stop"]:
+            if self.braked != "stopped":
+                self.braked = "stopped"
+                self.brake_mark("brake_stopped")
+            raise Braked("the target stopped the caller")
+        if self.streak >= self.brake["pause"] and self.braked in ("", "slowed"):
+            self.braked = "paused"
+            self.brake_mark("brake_paused")
+            time.sleep(self.brake["pauseFor"])
+        elif self.streak >= self.brake["slow"] and self.braked == "":
+            self.braked = "slowed"
+            self.gap *= self.brake["slowBy"]
+            self.brake_mark("brake_slowed")
+
+    def brake_mark(self, code):
+        self.brakeLog.append({"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "code": code, "streak": self.streak})
 
     def handshake(self, url, note="", verify=False, deprecated=False):
         """One TLS handshake with the server of an https address, and nothing after it: no request is
@@ -226,11 +258,11 @@ class Client:
         self.evidence.append(record)
         return Handshake(record["id"], **found)
 
-    def send(self, method, url, headers=None, body=None, shown=None, note="", private=False):
+    def send(self, method, url, headers=None, body=None, shown=None, note="", private=False, control=False):
         """One request. shown replaces the value of a header in the record, for a token built by a check.
         private: neither what was sent nor what came back is kept, only their sizes and a digest of what
-        was sent. For a text of the person's own file that no result may copy."""
-        self.turn(url)
+        was sent. For a text of the person's own file that no result may copy. control: see turn()."""
+        self.turn(url, control=control)
         headers = {"User-Agent": "lab-console-check", "Accept": "*/*", **(headers or {})}
         data = body.encode() if isinstance(body, str) else body
         started, failure = time.monotonic(), ""
@@ -244,6 +276,8 @@ class Client:
             status, got, raw = 0, {}, b""
             failure = f"{type(e).__name__}: {e}"
         text = raw.decode("utf-8", "replace") if status else failure
+        if self.brake is not None:
+            self.streak = self.streak + 1 if status in BLOCKED else 0
         found = {}
         for name in (got.keys() if got else []):
             values = got.get_all(name) or []
@@ -401,9 +435,9 @@ def kept(value, clean):
 # pre-production. lab: the practice target, where speed is free. A target may override the rate
 # (maxRate) or the cap (maxRequests); left empty, they come from the profile.
 PROFILES = {
-    "prudent":  {"rate": 1.0,  "cap": 400},
-    "standard": {"rate": 3.0,  "cap": 1500},
-    "lab":      {"rate": 20.0, "cap": 5000},
+    "prudent":  {"rate": 1.0,  "cap": 400,  "brake": True},
+    "standard": {"rate": 3.0,  "cap": 1500, "brake": True},
+    "lab":      {"rate": 20.0, "cap": 5000, "brake": False},
 }
 
 
@@ -459,8 +493,10 @@ class Run:
         self.scope = Scope(target)
         self.profile_name, rate, cap = profile_of(target)
         self.profile_rate, self.profile_cap = rate, cap
+        self.brake_on = PROFILES[self.profile_name]["brake"]
         trust, authority, problem = trust_of(target)
-        self.client = client or Client(self.scope, rate, limit=cap, trust=trust, authority=authority)
+        self.client = client or Client(self.scope, rate, limit=cap, trust=trust, authority=authority,
+                                       brake=BRAKE if self.brake_on else None)
         self.declared = set(target.get("stack", []))
         self.discovered = {}            # technology id -> evidence ids
         self.known = {}                 # what the checks need: route, token, issuer metadata...
@@ -505,8 +541,8 @@ class Run:
         if before is None:
             return                      # no exchange to confirm with
         try:
-            again = self.client.send("GET", before["url"], note="an exchange answered before, sent again (control)")
-        except OutOfScope:
+            again = self.client.send("GET", before["url"], note="an exchange answered before, sent again (control)", control=True)
+        except (OutOfScope, Braked):
             return
         if again.status not in BLOCKED:
             return
@@ -603,6 +639,9 @@ class Run:
             say(f"   {entry['id']}")
             try:
                 entry["run"](self)
+            except Braked:
+                row.update(state="skipped", reason="stopped_by_target")
+                say(f"   {entry['id']}: not played, the target stopped the caller")
             except OutOfScope as e:
                 row.update(state="skipped", reason="out_of_scope")
                 say(f"   {entry['id']}: not played, outside the declared addresses: {self.client.clean(e)}")
@@ -618,7 +657,17 @@ class Run:
                 "source": target.get("testSource", ""), "authorization": target.get("authorizationRef", ""),
                 "contact": target.get("contact", ""), "origin": target.get("origin", ""),
                 "destructive": bool(target.get("destructive")), "userAgent": "lab-console-check",
+                "brake": {"on": self.brake_on, "stopAt": BRAKE["stop"]},
                 "accounts": [{"name": a.get("name", ""), "role": a.get("role", "")} for a in target.get("accounts", [])]}
+
+    def journal(self):
+        """A timestamped line of what the campaign did, for a SOC to read alongside its own alerts: when
+        it started, each time the brake acted, when it ended. Engine actions, not the target's answers."""
+        events = [{"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self.started)), "code": "started"}]
+        events += self.client.brakeLog
+        events.append({"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "code": "finished",
+                       "requests": len(self.client.evidence)})
+        return events
 
     def chains(self):
         """The attack paths the capability ledger composes. No request is sent: it reads what held."""
@@ -644,6 +693,7 @@ class Run:
                 "facts": self.facts, "notes": self.notes, "capabilities": self.capabilities, "chains": self.chains(),
                 "decisions": self.decisions,
                 "profile": self.profile(),
+                "journal": self.journal(),
                 "requests": len(self.client.evidence),
                 "evidence": self.client.evidence,
                 "startedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self.started)),

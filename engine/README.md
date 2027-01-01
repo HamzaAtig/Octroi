@@ -52,6 +52,13 @@ and the contact, and the fixed User-Agent every request carries. A defender read
 to this test, instead of cutting it. A check a blocked target stops is written as a limit, "stopped
 by the target", never as a control that held.
 
+On the prudent and standard profiles the engine brakes itself: a target that answers 403 or 429 again
+and again is not pushed. After four in a row it widens the gap, after seven it pauses once, after ten
+it stops the campaign cleanly. It never insists, because a real target's automatic response (an IP ban,
+a host isolation) is the thing an authorized test must not provoke into a crisis. The lab profile has
+no brake: the lab measures every check. The result carries a timestamped journal of what the campaign
+did, start to finish, each brake action on its own line, for a SOC to read beside its own alerts.
+
 ## The catalogue is data
 
 A pack holds a layer, its technologies, its sources, its groups of checks with their texts in English

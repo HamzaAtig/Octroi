@@ -12,14 +12,34 @@ import (
 // pre-production. lab: the practice target, where speed is free. A target may override the rate
 // (maxRate) or the cap (maxRequests); left empty, they come from the profile.
 type profileBase struct {
-	rate float64
-	cap  int
+	rate  float64
+	cap   int
+	brake bool
 }
 
 var profiles = map[string]profileBase{
-	"prudent":  {1.0, 400},
-	"standard": {3.0, 1500},
-	"lab":      {20.0, 5000},
+	"prudent":  {1.0, 400, true},
+	"standard": {3.0, 1500, true},
+	"lab":      {20.0, 5000, false},
+}
+
+// Brake is the automatic brake. On a profile that enables it, a target that answers 403 or 429 again
+// and again is not pushed: at Slow in a row the engine widens the gap, at Pause it waits once, at Stop
+// it stops the campaign cleanly. It never insists. A run on the lab profile has no brake: the lab measures.
+type Brake struct {
+	Slow, Pause, Stop int
+	SlowBy            float64
+	PauseFor          time.Duration
+}
+
+var brakeRule = &Brake{Slow: 4, Pause: 7, Stop: blockedTail, SlowBy: 3.0, PauseFor: 2 * time.Second}
+
+// JournalEvent is one line of what the campaign did, for a SOC to read alongside its own alerts.
+type JournalEvent struct {
+	At       string `json:"at"`
+	Code     string `json:"code"`
+	Streak   int    `json:"streak,omitempty"`
+	Requests int    `json:"requests,omitempty"`
 }
 
 // ProfileOf is the profile a campaign runs under, and the rate and cap it resolves to. The name is
@@ -97,7 +117,13 @@ type Profile struct {
 	Origin        string           `json:"origin"`
 	Destructive   bool             `json:"destructive"`
 	UserAgent     string           `json:"userAgent"`
+	Brake         ProfileBrake     `json:"brake"`
 	Accounts      []ProfileAccount `json:"accounts"`
+}
+
+type ProfileBrake struct {
+	On     bool `json:"on"`
+	StopAt int  `json:"stopAt"`
 }
 
 type ProfileWindow struct {
@@ -109,6 +135,15 @@ type ProfileWindow struct {
 type ProfileAccount struct {
 	Name string `json:"name"`
 	Role string `json:"role"`
+}
+
+// journal is a timestamped line of what the campaign did: when it started, each time the brake acted,
+// when it ended. Engine actions, not the target's answers.
+func (r *Run) journal() []JournalEvent {
+	events := []JournalEvent{{At: r.started.UTC().Format("2006-01-02T15:04:05Z"), Code: "started"}}
+	events = append(events, r.Client.brakeLog...)
+	events = append(events, JournalEvent{At: time.Now().UTC().Format("2006-01-02T15:04:05Z"), Code: "finished", Requests: len(r.Client.Evidence)})
+	return events
 }
 
 func (r *Run) profile() Profile {
@@ -123,6 +158,8 @@ func (r *Run) profile() Profile {
 		Window:        ProfileWindow{target.Text("window"), target.Text("windowOpens"), target.Text("windowCloses")},
 		Source:        target.Text("testSource"),
 		Authorization: target.Text("authorizationRef"), Contact: target.Text("contact"),
-		Origin: target.Text("origin"), Destructive: destructive, UserAgent: userAgent, Accounts: accounts,
+		Origin: target.Text("origin"), Destructive: destructive, UserAgent: userAgent,
+		Brake:    ProfileBrake{On: r.BrakeOn, StopAt: brakeRule.Stop},
+		Accounts: accounts,
 	}
 }

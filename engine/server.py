@@ -294,7 +294,7 @@ class Index:
             out["campaign"] = {field: data.get(field, default) for field, default in (
                 ("steering", "self"), ("layers", []), ("plan", []), ("stack", {"declared": [], "discovered": []}),
                 ("facts", []), ("notes", []), ("capabilities", []), ("chains", []),
-                ("profile", None), ("requests", 0), ("evidence", []),
+                ("profile", None), ("journal", []), ("requests", 0), ("evidence", []),
                 ("decisions", []), ("retest", None))}
         out["previous"] = self.summary(before) if before else None
         out["next"] = after["id"] if after else None
@@ -1037,7 +1037,9 @@ def practice_target(folder, targets):
             f.write(training.practice_injection())
         started.append((practice, [*files, ingest]))
         target = training.target_of(practice, *files, probes_file=probes, ingest_file=ingest, injection_file=injection)
-        targets.save(target_id, {**target, "id": target_id, "name": title, "maxRate": "20"})
+        # The target that stops the caller runs under a profile that brakes, so the demo shows the brake.
+        profile = {"profile": "standard"} if adverse == ("waf",) else {}
+        targets.save(target_id, {**target, "id": target_id, "name": title, "maxRate": "20", **profile})
 
     def refresh():
         for practice, paths in started:

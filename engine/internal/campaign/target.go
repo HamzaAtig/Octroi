@@ -106,6 +106,12 @@ func Join(base, path string) string {
 	return strings.TrimRight(base, "/") + "/" + strings.TrimLeft(path, "/")
 }
 
+// ErrBraked is raised by the brake: the target blocked the caller again and again, so the campaign
+// stopped cleanly.
+type ErrBraked struct{}
+
+func (*ErrBraked) Error() string { return "the target stopped the caller" }
+
 // ErrOutOfScope is a check that asked for an address the person did not declare.
 type ErrOutOfScope struct{ What string }
 

@@ -1,6 +1,7 @@
 package campaign
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -126,12 +127,13 @@ const (
 	StatePlayed  = "played"
 	StateSkipped = "skipped"
 
-	ReasonOptional     = "optional"
-	ReasonNotInContext = "not_in_context"
-	ReasonNotChosen    = "not_chosen"
-	ReasonOutOfScope   = "out_of_scope"
-	ReasonNotPorted    = "not_ported" // the function of the check is not written in this engine yet
-	reasonNeeds        = "needs:"
+	ReasonOptional        = "optional"
+	ReasonNotInContext    = "not_in_context"
+	ReasonNotChosen       = "not_chosen"
+	ReasonOutOfScope      = "out_of_scope"
+	ReasonStoppedByTarget = "stopped_by_target" // the brake stopped the campaign: the target blocked the caller
+	ReasonNotPorted       = "not_ported"        // the function of the check is not written in this engine yet
+	reasonNeeds           = "needs:"
 )
 
 // Run is one campaign on one target: what is known, what was played, what held.
@@ -142,6 +144,7 @@ type Run struct {
 	Scope       *Scope
 	Client      *Client
 	ProfileName string
+	BrakeOn     bool
 
 	Declared   map[string]bool
 	Discovered map[string][]string // technology id -> evidence ids
@@ -210,7 +213,7 @@ func (r *Run) settle() {
 	if before == nil {
 		return // no exchange to confirm with
 	}
-	again, err := r.Client.Send(Request{Method: "GET", URL: before.URL, Note: "an exchange answered before, sent again (control)"})
+	again, err := r.Client.Send(Request{Method: "GET", URL: before.URL, Note: "an exchange answered before, sent again (control)", Control: true})
 	if err != nil || !blocked(again.Status) {
 		return
 	}
@@ -240,7 +243,11 @@ func NewRun(engine *Engine, target Target, layers []string) *Run {
 	profileName, rate, cap := ProfileOf(target)
 	client := NewClient(scope, rate)
 	client.limit = cap
-	run := &Run{Target: target, Engine: engine, Layers: layers, Scope: scope, Client: client, ProfileName: profileName,
+	brakeOn := profiles[profileName].brake
+	if brakeOn {
+		client.brake = brakeRule
+	}
+	run := &Run{Target: target, Engine: engine, Layers: layers, Scope: scope, Client: client, ProfileName: profileName, BrakeOn: brakeOn,
 		Declared: map[string]bool{}, Discovered: map[string][]string{}, Known: map[string]any{},
 		Facts: []Fact{}, Verdicts: []Verdict{}, Limits: []Limit{}, Plan: []*Step{}, Capabilities: []Granted{}, Notes: []Note{},
 		Forced: map[string]string{}, Decisions: []map[string]any{}, AccountsRead: map[string]bool{}, Refusals: []string{}, started: time.Now()}
@@ -429,8 +436,14 @@ func (r *Run) PlayStage(stage string, only map[string]bool, say func(string), ch
 		}
 		say("   " + entry.ID)
 		if err := entry.Play(r); err != nil {
-			step.State, step.Reason = StateSkipped, ReasonOutOfScope
-			say(fmt.Sprintf("   %s: not played, outside the declared addresses: %s", entry.ID, r.Client.Clean(err.Error())))
+			var braked *ErrBraked
+			if errors.As(err, &braked) {
+				step.State, step.Reason = StateSkipped, ReasonStoppedByTarget
+				say(fmt.Sprintf("   %s: not played, the target stopped the caller", entry.ID))
+			} else {
+				step.State, step.Reason = StateSkipped, ReasonOutOfScope
+				say(fmt.Sprintf("   %s: not played, outside the declared addresses: %s", entry.ID, r.Client.Clean(err.Error())))
+			}
 		}
 	}
 }
@@ -455,6 +468,7 @@ type Result struct {
 	Chains          []Path           `json:"chains"`
 	Decisions       []map[string]any `json:"decisions"`
 	Profile         Profile          `json:"profile"`
+	Journal         []JournalEvent   `json:"journal"`
 	Requests        int              `json:"requests"`
 	Evidence        []Exchange       `json:"evidence"`
 	StartedAt       string           `json:"startedAt"`
@@ -502,7 +516,7 @@ func (r *Run) Result(steering string) *Result {
 			played++
 			applicable++
 		case strings.HasPrefix(step.Reason, reasonNeeds), step.Reason == ReasonOutOfScope,
-			step.Reason == ReasonNotChosen, step.Reason == ReasonNotPorted:
+			step.Reason == ReasonNotChosen, step.Reason == ReasonNotPorted, step.Reason == ReasonStoppedByTarget:
 			applicable++
 		}
 	}
@@ -522,6 +536,7 @@ func (r *Run) Result(steering string) *Result {
 		Verdicts: r.Verdicts, Limits: r.Limits, Plan: r.Plan, Stack: ResultStack{declared, discovered},
 		Facts: r.Facts, Notes: r.Notes, Capabilities: r.Capabilities, Chains: r.Chains(), Decisions: r.Decisions,
 		Profile:  r.profile(),
+		Journal:  r.journal(),
 		Requests: len(r.Client.Evidence), Evidence: r.Client.Evidence,
 		StartedAt:       r.started.UTC().Format("2006-01-02T15:04:05Z"),
 		DurationSeconds: int(time.Since(r.started).Round(time.Second).Seconds())}

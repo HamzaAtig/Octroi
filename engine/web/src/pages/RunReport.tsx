@@ -229,6 +229,24 @@ function Decider({ run, guide }: { run: RunDetail; guide: Guide }) {
 }
 
 /** What the campaign knew about the target, what it found, and what it played or left aside. */
+function JournalPanel({ run }: { run: RunDetail }) {
+  const { t } = usePrefs();
+  const journal = run.campaign?.journal;
+  if (!journal || journal.length === 0) return null;
+  return (
+    <Panel title={t("journal.title")} hint={t("journal.hint")}>
+      <ul className="space-y-1 font-mono text-sm">
+        {journal.map((event, index) => (
+          <li key={index} className="flex gap-3">
+            <span className="text-lab-muted whitespace-nowrap">{event.at.replace("T", " ").replace("Z", "")}</span>
+            <span className="text-lab-ink">{t(`journal.${event.code}` as MessageKey, { n: event.streak ?? event.requests ?? 0 })}</span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
 function ProfilePanel({ run }: { run: RunDetail }) {
   const { t } = usePrefs();
   const profile = run.campaign?.profile;
@@ -250,6 +268,7 @@ function ProfilePanel({ run }: { run: RunDetail }) {
         <Field label={t("profile.authorization")}>{or(profile.authorization)}</Field>
         <Field label={t("profile.contact")}>{or(profile.contact)}</Field>
         <Field label={t("profile.userAgent")}>{profile.userAgent}</Field>
+        <Field label={t("profile.brake")}>{profile.brake.on ? t("profile.brake.on", { n: profile.brake.stopAt }) : t("profile.brake.off")}</Field>
         <Field label={t("profile.sent")}>{run.campaign!.requests}</Field>
       </dl>
     </Panel>
@@ -312,6 +331,7 @@ function Architect({ run, guide }: { run: RunDetail; guide: Guide }) {
   return (
     <div className="space-y-4">
       {run.campaign && <ProfilePanel run={run} />}
+      {run.campaign && <JournalPanel run={run} />}
       {run.campaign && <Context run={run} guide={guide} />}
       <div className="flex border border-lab-border rounded overflow-hidden w-fit" role="group">
         {[false, true].map((value) => (

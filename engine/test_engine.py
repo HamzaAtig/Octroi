@@ -925,6 +925,23 @@ class MeasureTest(unittest.TestCase):
         calm = self.played()
         self.assertNotIn("stopped_by_target", {note["code"] for note in calm["notes"]})
 
+    def test_the_brake_stops_a_campaign_a_target_keeps_blocking(self):
+        # On a profile that brakes (standard), the engine slows, pauses, then stops: it does not insist.
+        result = self.played(["store-open"], adverse=["waf"], profile="standard")
+        self.assertEqual({"on": True, "stopAt": 10}, result["profile"]["brake"])
+        codes = [event["code"] for event in result["journal"]]
+        self.assertEqual(codes[0], "started")
+        self.assertEqual(codes[-1], "finished")
+        for stage in ("brake_slowed", "brake_paused", "brake_stopped"):
+            self.assertIn(stage, codes)
+        # The brake stopped before the long tail a run with no brake would pile up.
+        self.assertLessEqual(len([r for r in result["evidence"] if r["status"] in core.BLOCKED]), 12)
+        # Checks the brake cut off are not played, and the target stop is still written.
+        self.assertTrue([row for row in result["plan"] if row["reason"] == "stopped_by_target"])
+        self.assertIn("stopped_by_target", {note["code"] for note in result["notes"]})
+        # The lab profile of every other test has no brake.
+        self.assertEqual({"on": False, "stopAt": 10}, self.played()["profile"]["brake"])
+
     def test_a_body_that_changes_by_itself_is_not_compared(self):
         result = self.played(["inject-bool"], adverse=["dynamic-body"])
         rows = [limit["observed"]["code"] for limit in result["limits"] if limit["finding"] == "app.injection"]
@@ -1186,7 +1203,7 @@ class Fake:
         self.evidence.append({"id": f"t{len(self.evidence) + 1}"})
         return core.Handshake(self.evidence[-1]["id"], error="no TLS listener in this test")
 
-    def send(self, method, url, headers=None, body=None, shown=None, note="", private=False):
+    def send(self, method, url, headers=None, body=None, shown=None, note="", private=False, control=False):
         self.sent.append((method, url))
         self.carried.append(headers or {})
         status, seen, *text = self.answers.get((method, url), self.answers.get(method, (404, {})))
@@ -1204,7 +1221,7 @@ class Scripted(Fake):
     def hide(self, value, name):
         pass
 
-    def send(self, method, url, headers=None, body=None, shown=None, note="", private=False):
+    def send(self, method, url, headers=None, body=None, shown=None, note="", private=False, control=False):
         self.sent.append((method, url))
         status, text, ms = self.answer(url, len(self.sent))
         self.evidence.append({"id": f"x{len(self.sent)}", "ms": ms})

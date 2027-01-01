@@ -63,13 +63,19 @@ func (c *Client) Trust(pool *x509.CertPool) {
 	}
 }
 
-// turn is what every contact with the target goes through first: the scope, the limit, the rate.
-func (c *Client) turn(address string) error {
+// turn is what every contact with the target goes through first: the scope, the limit, the brake, the
+// rate. control: a single confirming request the engine sends itself (settle), never braked.
+func (c *Client) turn(address string, control bool) error {
 	if !c.scope.Allows(address) {
 		return &ErrOutOfScope{address}
 	}
 	if len(c.Evidence) >= c.limit {
 		return &ErrOutOfScope{"request limit reached"}
+	}
+	if c.brake != nil && !control {
+		if err := c.brakeBefore(); err != nil {
+			return err
+		}
 	}
 	if wait := time.Until(c.last.Add(c.gap)); wait > 0 {
 		time.Sleep(wait)
@@ -78,12 +84,38 @@ func (c *Client) turn(address string) error {
 	return nil
 }
 
+// brakeBefore acts on how many times in a row the target blocked the caller. One stage at a time, in
+// order: widen the gap, then pause once, then stop the campaign. Each is written once.
+func (c *Client) brakeBefore() error {
+	switch {
+	case c.streak >= c.brake.Stop:
+		if c.braked != "stopped" {
+			c.braked = "stopped"
+			c.brakeMark("brake_stopped")
+		}
+		return &ErrBraked{}
+	case c.streak >= c.brake.Pause && (c.braked == "" || c.braked == "slowed"):
+		c.braked = "paused"
+		c.brakeMark("brake_paused")
+		time.Sleep(c.brake.PauseFor)
+	case c.streak >= c.brake.Slow && c.braked == "":
+		c.braked = "slowed"
+		c.gap = time.Duration(float64(c.gap) * c.brake.SlowBy)
+		c.brakeMark("brake_slowed")
+	}
+	return nil
+}
+
+func (c *Client) brakeMark(code string) {
+	c.brakeLog = append(c.brakeLog, JournalEvent{At: time.Now().UTC().Format("2006-01-02T15:04:05Z"), Code: code, Streak: c.streak})
+}
+
 // Handshake does one TLS handshake with the server of an https address, and nothing after it: no
 // request is sent. verify: the certificate must chain to an authority of the system or to the
 // declared one (its name and its strength are judged apart, by the check). deprecated: only TLS 1.0
 // and 1.1 are offered. The record keeps what was agreed, or why nothing was.
 func (c *Client) Handshake(address, note string, verify, deprecated bool) (*Handshake, error) {
-	if err := c.turn(address); err != nil {
+	if err := c.turn(address, false); err != nil {
 		return nil, err
 	}
 	started := time.Now()

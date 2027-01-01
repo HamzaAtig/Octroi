@@ -89,6 +89,8 @@ type Request struct {
 	// Private: neither what was sent nor what came back is kept, only their sizes and a digest of
 	// what was sent. For a text of the person's own file that no result may copy.
 	Private bool
+	// Control: a single confirming request the engine sends itself (settle), never braked.
+	Control bool
 }
 
 type hidden struct{ secret, label string }
@@ -102,6 +104,10 @@ type Client struct {
 	secrets  []hidden
 	last     time.Time
 	roots    *x509.CertPool // the authorities of the system and the declared one; nil: those of the system
+	brake    *Brake         // nil: no brake (the lab profile)
+	streak   int            // how many times in a row the target blocked the caller
+	braked   string         // "", "slowed", "paused", "stopped": the stage the brake reached
+	brakeLog []JournalEvent
 	Evidence []Exchange
 }
 
@@ -165,11 +171,18 @@ func maskCookies(value string) string {
 
 // Send sends one request. The only error is a request the scope or the limit refuses.
 func (c *Client) Send(request Request) (*Answer, error) {
-	if err := c.turn(request.URL); err != nil {
+	if err := c.turn(request.URL, request.Control); err != nil {
 		return nil, err
 	}
 	started := time.Now()
 	status, found, text, raw := c.exchange(request)
+	if c.brake != nil {
+		if blocked(status) {
+			c.streak++
+		} else {
+			c.streak = 0
+		}
+	}
 
 	kept := map[string]string{}
 	for name, value := range found {
