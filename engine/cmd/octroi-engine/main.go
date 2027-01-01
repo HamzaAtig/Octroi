@@ -1,7 +1,7 @@
 // Command octroi-engine plays the checks of the catalogue on one declared target and writes the result.
 //
 //	octroi-engine <targets.json> <target id> <results folder> [--layers identity] [--steering pseudo|human|llm]
-//	                                                          [--retest <run id>]
+//	                                                          [--retest <run id>] [--resume <run id>]
 //
 // It refuses to start unless the target names an address and the person confirmed the right to
 // test it. Progress goes to stdout as "== step <name>" lines, so the console follows it.
@@ -25,7 +25,7 @@ import (
 	"github.com/HamzaAtig/Octroi/engine/internal/checks"
 )
 
-const usage = "Use: octroi-engine <targets.json> <target id> <results folder> [--layers a,b] [--steering pseudo|human|llm] [--retest <run id>]"
+const usage = "Use: octroi-engine <targets.json> <target id> <results folder> [--layers a,b] [--steering pseudo|human|llm] [--retest <run id>] [--resume <run id>]"
 
 var steps = []string{"scope", "discover", "checks", "report"}
 
@@ -106,6 +106,13 @@ func run(args []string) error {
 			return fmt.Errorf("The campaign does not start: %w", err)
 		}
 	}
+	resume, resuming := options["--resume"]
+	var stopped map[string]bool
+	if resuming {
+		if stopped, err = campaign.StoppedBefore(results, resume, targetID); err != nil {
+			return fmt.Errorf("The campaign does not start: %w", err)
+		}
+	}
 	one := campaign.NewRun(engine, target, layers)
 	say(fmt.Sprintf("Target: %s (%s). Layers: %s. Rate: %.1f requests a second at most.",
 		target.Text("name"), target.Text("environment"), strings.Join(layers, ", "), one.Client.Rate()))
@@ -136,6 +143,17 @@ func run(args []string) error {
 		}
 		one.Decisions = append(one.Decisions, map[string]any{"actor": "engine", "action": "retest", "of": retest, "offered": len(before)})
 		say(fmt.Sprintf("   retest of %s: %d failed checks, in %d groups", retest, len(before), len(groups)))
+	case resuming:
+		// A resume plays again the groups the target stopped last time, and nothing already concluded.
+		steering, chosenBy = "pseudo", "engine"
+		only = map[string]bool{}
+		for _, entry := range engine.Entries {
+			if stopped[entry.Group] {
+				only[entry.ID] = true
+			}
+		}
+		one.Decisions = append(one.Decisions, map[string]any{"actor": "engine", "action": "resume", "of": resume, "offered": len(stopped)})
+		say(fmt.Sprintf("   resume of %s: %d groups the target stopped last time", resume, len(stopped)))
 	case steering == "human":
 		if only, err = waitForPlan(one, results); err != nil {
 			return err
@@ -154,6 +172,9 @@ func run(args []string) error {
 	result := one.Result(steering)
 	if retesting {
 		result.RetestOf, result.Retest = retest, campaign.RetestOf(before, result.Verdicts)
+	}
+	if resuming {
+		result.ResumeOf, result.Resume = resume, campaign.ResumeOf(stopped, result.Verdicts, result.Plan)
 	}
 	stamp := time.Now().Format("20060102-150405")
 	if err := write(filepath.Join(results, stamp+"-campaign.json"), result); err != nil {

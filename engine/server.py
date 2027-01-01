@@ -295,7 +295,7 @@ class Index:
                 ("steering", "self"), ("layers", []), ("plan", []), ("stack", {"declared": [], "discovered": []}),
                 ("facts", []), ("notes", []), ("capabilities", []), ("chains", []),
                 ("profile", None), ("journal", []), ("requests", 0), ("evidence", []),
-                ("decisions", []), ("retest", None))}
+                ("decisions", []), ("retest", None), ("resume", None), ("resumeOf", None))}
         out["previous"] = self.summary(before) if before else None
         out["next"] = after["id"] if after else None
         out["changes"] = None
@@ -929,6 +929,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if not found["failed"]:
                 return self.send(409, {"error": "nothing_to_retest"})
             command += ["--retest", retest]
+            steering = "pseudo"
+        resume = body.get("resumeOf")
+        if resume is not None:
+            # Only a campaign of this same target that the target stopped can be resumed.
+            found = self.index.run(resume) if isinstance(resume, str) and re.fullmatch(r"\d{8}-\d{6}", resume) else None
+            if not found or found["kind"] != "campaign" or found["target"]["id"] != target["id"]:
+                return self.send(404, {"error": "not_found"})
+            plan = (found.get("campaign") or {}).get("plan") or []
+            limits = found.get("limits") or []
+            stopped = (any(row.get("reason") == "stopped_by_target" for row in plan)
+                       or any((limit.get("observed") or {}).get("code") == "STOPPED_BY_TARGET" for limit in limits))
+            if not stopped:
+                return self.send(409, {"error": "nothing_to_resume"})
+            command += ["--resume", resume]
             steering = "pseudo"
         if not self.launcher.start(command, {"id": target["id"], "name": target["name"]}, pipe_stdin=steering == "human"):
             return self.send(409, {"error": "already_running"})

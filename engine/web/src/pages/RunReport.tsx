@@ -1,7 +1,7 @@
 import { Seen } from "../components/Seen";
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, ExternalLink, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink, Play, RotateCcw } from "lucide-react";
 import { post } from "../lib/api";
 import { usePrefs, type Role } from "../lib/prefs";
 import { byFamily, bySeverity, useGuide, type Guide } from "../lib/guide";
@@ -92,6 +92,22 @@ function ChangeList({ title, items, kind, tone, guide }: {
       <ul className="ml-5 list-disc text-lab-ink2 space-y-0.5">
         {items.slice(0, 12).map((c) => <li key={c.finding + c.name}><span className="text-lab-ink">{guide.group(c.finding).title}</span> : {guide.check(c.name)}</li>)}
         {items.length > 12 && <li className="list-none text-lab-muted">+ {items.length - 12}</li>}
+      </ul>
+    </div>
+  );
+}
+
+// A list of groups, by title, for the resume summary: concluded, stopped again, or not replayed.
+function GroupList({ title, groups, kind, tone, guide }: {
+  title: string; groups: string[]; kind: "diamond" | "check" | "ring" | "dash"; tone: "danger" | "success" | "muted"; guide: Guide;
+}) {
+  if (!groups.length) return null;
+  return (
+    <div>
+      <div className="mb-1"><StateWord kind={kind} tone={tone}>{title} ({groups.length})</StateWord></div>
+      <ul className="ml-5 list-disc text-lab-ink2 space-y-0.5">
+        {groups.slice(0, 12).map((g) => <li key={g}><span className="text-lab-ink">{guide.group(g).title}</span></li>)}
+        {groups.length > 12 && <li className="list-none text-lab-muted">+ {groups.length - 12}</li>}
       </ul>
     </div>
   );
@@ -512,6 +528,19 @@ export default function RunReport() {
       setReplaying(false);
     }
   };
+  // Plays again only the groups the target stopped last time, and nothing already concluded.
+  const resume = async () => {
+    if (!run?.target) return;
+    setReplaying(true);
+    setRefused(false);
+    try {
+      await post("/api/launch", { mode: "campaign", target: run.target.id, resumeOf: run.id });
+      navigate("/launch");
+    } catch {
+      setRefused(true);
+      setReplaying(false);
+    }
+  };
 
   if (error === 404) return <Notice tone="warn">{t("run.notfound")}</Notice>;
   if (error !== null) return <Failed onRetry={reload} />;
@@ -522,6 +551,9 @@ export default function RunReport() {
       <PageHeader title={t("run.title", { date: dateTime(run.at, lang) })}>
         {run.previous && <Link to={`/runs/${run.previous.id}`}><Button><ArrowLeft size={14} aria-hidden="true" />{t("run.previous")}</Button></Link>}
         {run.next && <Link to={`/runs/${run.next}`}><Button>{t("run.next")}<ArrowRight size={14} aria-hidden="true" /></Button></Link>}
+        {run.campaign && run.target && stoppedOf(run) && (
+          <Button onClick={resume} disabled={replaying}><Play size={14} aria-hidden="true" />{t("run.resume")}</Button>
+        )}
         {run.campaign && run.target && run.failed > 0 && (
           <Button onClick={replay} disabled={replaying}><RotateCcw size={14} aria-hidden="true" />{t("run.retest")}</Button>
         )}
@@ -539,6 +571,11 @@ export default function RunReport() {
               <Link to={`/runs/${run.previous.id}`} className="underline decoration-lab-border">{t("run.retest.of", { date: dateTime(run.previous.at, lang) })}</Link>
             </Field>
           )}
+          {run.campaign.resumeOf && (
+            <Field label={t("run.resume.label")}>
+              <Link to={`/runs/${run.campaign.resumeOf}`} className="underline decoration-lab-border">{t("run.resume.of")}</Link>
+            </Field>
+          )}
         </> : <>
           <Field label={t("common.version")}><SubjectText run={run} /></Field>
           <Field label={t("common.detection")}>{t(run.mode === "enforce" ? "common.mode.enforce" : "common.mode.observe")}</Field>
@@ -552,6 +589,17 @@ export default function RunReport() {
             <ChangeList title={t("retest.fixed")} items={run.campaign.retest.fixed} kind="check" tone="success" guide={guide} />
             <ChangeList title={t("retest.open")} items={run.campaign.retest.open} kind="diamond" tone="danger" guide={guide} />
             <ChangeList title={t("retest.notReplayed")} items={run.campaign.retest.notReplayed} kind="dash" tone="muted" guide={guide} />
+          </div>
+        </Panel>
+      )}
+
+      {run.campaign?.resume && (
+        <Panel title={t("resume.title")} className="mb-4">
+          <p className="mb-2 text-sm text-lab-muted">{t("resume.hint")}</p>
+          <div className="space-y-3">
+            <GroupList title={t("resume.concluded")} groups={run.campaign.resume.concluded} kind="check" tone="success" guide={guide} />
+            <GroupList title={t("resume.stillStopped")} groups={run.campaign.resume.stillStopped} kind="diamond" tone="danger" guide={guide} />
+            <GroupList title={t("resume.notReplayed")} groups={run.campaign.resume.notReplayed} kind="dash" tone="muted" guide={guide} />
           </div>
         </Panel>
       )}

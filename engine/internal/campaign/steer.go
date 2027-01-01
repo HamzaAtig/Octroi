@@ -6,6 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
+
+	"github.com/HamzaAtig/Octroi/engine/internal/observed"
 )
 
 // Who decides what is played. The engine plays its own selection in the three modes. A person may
@@ -142,6 +145,84 @@ func FailedBefore(results, id, target string) ([]Failed, error) {
 		}
 	}
 	return failed, nil
+}
+
+// Resume is what became of each group the target had stopped: concluded this time, stopped again, or
+// not replayed. One entry per group, by group id.
+type Resume struct {
+	Concluded    []string `json:"concluded"`
+	StillStopped []string `json:"stillStopped"`
+	NotReplayed  []string `json:"notReplayed"`
+}
+
+// StoppedBefore reads the groups an earlier campaign on the same target could not conclude because the
+// target stopped the caller: a held verdict the stop turned into a limit, or a check the brake cut off.
+func StoppedBefore(results, id, target string) (map[string]bool, error) {
+	if !runID.MatchString(id) {
+		return nil, fmt.Errorf("resume names a run by its id")
+	}
+	raw, err := os.ReadFile(filepath.Join(results, id+"-campaign.json"))
+	var old struct {
+		Target struct{ ID string }
+		Limits []struct {
+			Finding  string
+			Observed struct{ Code string }
+		}
+		Plan []struct{ Group, Reason string }
+	}
+	if err != nil || json.Unmarshal(raw, &old) != nil {
+		return nil, fmt.Errorf("no campaign %s", id)
+	}
+	if old.Target.ID != target {
+		return nil, fmt.Errorf("%s was played on another target", id)
+	}
+	groups := map[string]bool{}
+	for _, limit := range old.Limits {
+		if limit.Observed.Code == string(observed.StoppedByTarget) {
+			groups[limit.Finding] = true
+		}
+	}
+	for _, row := range old.Plan {
+		if row.Reason == ReasonStoppedByTarget {
+			groups[row.Group] = true
+		}
+	}
+	if len(groups) == 0 {
+		return nil, fmt.Errorf("%s was not stopped by the target", id)
+	}
+	return groups, nil
+}
+
+// ResumeOf tells, for each group the target had stopped, whether it concluded now, was stopped again,
+// or was not replayed. It reads this campaign's verdicts and plan.
+func ResumeOf(groups map[string]bool, verdicts []Verdict, plan []*Step) *Resume {
+	judged := map[string]bool{}
+	for _, verdict := range verdicts {
+		judged[verdict.Finding] = true
+	}
+	stopped := map[string]bool{}
+	for _, step := range plan {
+		if step.Reason == ReasonStoppedByTarget {
+			stopped[step.Group] = true
+		}
+	}
+	names := make([]string, 0, len(groups))
+	for group := range groups {
+		names = append(names, group)
+	}
+	sort.Strings(names)
+	out := &Resume{[]string{}, []string{}, []string{}}
+	for _, group := range names {
+		switch {
+		case judged[group]:
+			out.Concluded = append(out.Concluded, group)
+		case stopped[group]:
+			out.StillStopped = append(out.StillStopped, group)
+		default:
+			out.NotReplayed = append(out.NotReplayed, group)
+		}
+	}
+	return out
 }
 
 // RetestOf compares what had failed with the verdicts of this campaign.

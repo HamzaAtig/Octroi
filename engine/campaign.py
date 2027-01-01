@@ -1,7 +1,7 @@
 """Plays the checks of the engine on one declared target and writes the result.
 
     campaign.py <targets.json> <target id> <results folder> [--layers identity] [--steering pseudo|human|llm]
-                                                            [--retest <run id>]
+                                                            [--retest <run id>] [--resume <run id>]
 
 It refuses to start unless the target names an address and the person confirmed the right to test it.
 Progress goes to stdout as "== step <name>" lines, the way lab.sh run does, so the console follows both.
@@ -174,6 +174,37 @@ def retest_of(before, verdicts):
     return out
 
 
+def stopped_before(results, run_id, target_id):
+    """The groups an earlier campaign on the same target could not conclude because the target stopped
+    the caller: a held verdict the stop turned into a limit, or a check the brake cut off before it ran.
+    These groups are played again, and nothing else. Raises if that run was not stopped by the target."""
+    if not RUN_ID.fullmatch(run_id or ""):
+        raise SystemExit("The campaign does not start: resume names a run by its id")
+    try:
+        old = core.read_json(os.path.join(results, f"{run_id}-campaign.json"))
+    except (OSError, ValueError):
+        raise SystemExit(f"The campaign does not start: no campaign {run_id}") from None
+    if (old.get("target") or {}).get("id") != target_id:
+        raise SystemExit(f"The campaign does not start: {run_id} was played on another target")
+    groups = {limit["finding"] for limit in old.get("limits", [])
+              if (limit.get("observed") or {}).get("code") == "STOPPED_BY_TARGET"}
+    groups |= {row["group"] for row in old.get("plan", []) if row.get("reason") == "stopped_by_target"}
+    if not groups:
+        raise SystemExit(f"The campaign does not start: {run_id} was not stopped by the target")
+    return groups
+
+
+def resume_of(groups, verdicts, plan):
+    """What became of each group the target had stopped: concluded this time (it has a verdict), stopped
+    again (the brake cut it off once more), or not replayed. One line per group, for the report."""
+    judged = {v["finding"] for v in verdicts}
+    stopped = {row["group"] for row in plan if row.get("reason") == "stopped_by_target"}
+    out = {"concluded": [], "stillStopped": [], "notReplayed": []}
+    for group in sorted(groups):
+        out["concluded" if group in judged else "stillStopped" if group in stopped else "notReplayed"].append(group)
+    return out
+
+
 def main():
     args = sys.argv[1:]
     if len(args) < 3:
@@ -202,6 +233,7 @@ def main():
     if reason:
         raise SystemExit(f"The campaign does not start: {reason}")
     before = failed_before(results, options["--retest"], target_id) if "--retest" in options else None
+    resume = stopped_before(results, options["--resume"], target_id) if "--resume" in options else None   # a set of groups, or None
     run = core.Run(target, catalogue(), guide(), layers)
     say(f"Target: {target['name']} ({target['environment']}). Layers: {', '.join(layers)}. "
         f"Rate: {round(1 / run.client.gap, 1)} requests a second at most.")
@@ -218,16 +250,24 @@ def main():
         only = {entry["id"] for entry in core.CHECKS if entry["group"] in groups}
         run.decisions.append({"actor": "engine", "action": "retest", "of": options["--retest"], "offered": len(before)})
         say(f"   retest of {options['--retest']}: {len(before)} failed checks, in {len(groups)} groups")
+    elif resume is not None:
+        # A resume plays again the groups the target stopped last time, and nothing already concluded.
+        steering = "pseudo"
+        only = {entry["id"] for entry in core.CHECKS if entry["group"] in resume}
+        run.decisions.append({"actor": "engine", "action": "resume", "of": options["--resume"], "offered": len(resume)})
+        say(f"   resume of {options['--resume']}: {len(resume)} groups the target stopped last time")
     elif steering == "human":
         only = wait_for_plan(run, results, say)
     elif steering == "llm":
         ask_the_model(run, say)
     step("checks")
-    run.play("checks", only=only, say=say, chosen_by="engine" if before is not None else "human")
+    run.play("checks", only=only, say=say, chosen_by="engine" if (before is not None or resume is not None) else "human")
     step("report")
     result = run.result(steering)
     if before is not None:
         result["retestOf"], result["retest"] = options["--retest"], retest_of(before, result["verdicts"])
+    if resume is not None:
+        result["resumeOf"], result["resume"] = options["--resume"], resume_of(resume, result["verdicts"], result["plan"])
     stamp = time.strftime("%Y%m%d-%H%M%S")
     path = os.path.join(results, f"{stamp}-campaign.json")
     os.makedirs(results, exist_ok=True)

@@ -42,11 +42,13 @@ export interface PlanRow {
 }
 /** One decision of the steering, as codes and counts. */
 export interface Decision {
-  actor: Actor; action: "retest" | "choose" | "propose" | "fallback";
+  actor: Actor; action: "retest" | "resume" | "choose" | "propose" | "fallback";
   offered?: number; chosen?: number; added?: number; rejected?: number; reason?: string; of?: string;
   model?: string; tokensIn?: number | null; tokensOut?: number | null; ms?: number;
 }
 export interface Retest { fixed: CheckRef[]; open: CheckRef[]; notReplayed: CheckRef[] }
+/** What became of each group the target had stopped, by group id: concluded, stopped again, not replayed. */
+export interface Resume { concluded: string[]; stillStopped: string[]; notReplayed: string[] }
 /** What the runs of one subject say of a check that failed at least once. */
 export interface LedgerEntry {
   finding: string; name: string; state: "open" | "fixed"; since: string; sinceRun: string; firstFailed: string;
@@ -87,7 +89,7 @@ export interface Campaign {
   steering: string; layers: string[]; plan: PlanRow[]; stack: { declared: string[]; discovered: string[] };
   facts: Fact[]; notes: { code: string; about: string }[]; capabilities: Capability[]; chains: Chain[];
   profile?: Profile; journal?: JournalEvent[]; requests: number; evidence: Exchange[];
-  decisions?: Decision[]; retest?: Retest | null;
+  decisions?: Decision[]; retest?: Retest | null; resume?: Resume | null; resumeOf?: string | null;
 }
 export interface Subject { id: string; kind: "battery" | "campaign"; name: string; runs: number; latestAt: string }
 

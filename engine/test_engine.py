@@ -1103,6 +1103,50 @@ class CampaignTest(unittest.TestCase):
             self.assertNotEqual(0, out.returncode)
             self.assertIn(reason, out.stderr)
 
+    def test_a_resume_plays_again_only_the_groups_the_target_stopped(self):
+        target = Practice(["store-open"], adverse=["waf"], profile="standard")   # a front that stops the caller
+        self.addCleanup(target.close)
+        targets = os.path.join(target.folder, "targets.json")
+        with open(targets, "w") as f:
+            json.dump([target.target], f)
+
+        def run(*extra):
+            return subprocess.run([sys.executable, "-I", os.path.join(HERE, "campaign.py"), targets, "tpractice", target.folder, *extra],
+                                  capture_output=True, text=True, timeout=120)
+
+        self.assertEqual(0, run().returncode)
+        first = sorted(n for n in os.listdir(target.folder) if n.endswith("-campaign.json"))[0]
+        with open(os.path.join(target.folder, first)) as f:
+            old = json.load(f)
+        expected = {row["group"] for row in old["plan"] if row.get("reason") == "stopped_by_target"}
+        expected |= {limit["finding"] for limit in old["limits"] if (limit.get("observed") or {}).get("code") == "STOPPED_BY_TARGET"}
+        self.assertTrue(expected, "the first campaign was not stopped by the target")
+        self.assertIn("brake_stopped", {event["code"] for event in old["journal"]})
+
+        time.sleep(1.1)                                           # a result is named by its second
+        out = run("--resume", first[:15])
+        self.assertEqual(0, out.returncode, out.stderr)
+        self.assertIn("groups the target stopped", out.stdout)
+        with open(os.path.join(target.folder, sorted(n for n in os.listdir(target.folder) if n.endswith("-campaign.json"))[-1])) as f:
+            result = json.load(f)
+        self.assertEqual(first[:15], result["resumeOf"])
+        # Only the groups the target stopped were played again, beside the discovery every campaign needs.
+        played = {row["group"] for row in result["plan"] if row["state"] == "played" and row["check"] in
+                  {entry["id"] for entry in core.CHECKS if entry["stage"] == "checks"}}
+        self.assertTrue(played and played <= expected, played - expected)
+        # The summary's three buckets partition exactly the groups the target had stopped.
+        summary = result["resume"]
+        self.assertEqual(expected, set(summary["concluded"]) | set(summary["stillStopped"]) | set(summary["notReplayed"]))
+        self.assertEqual({"actor": "engine", "action": "resume", "of": first[:15], "offered": len(expected)}, result["decisions"][0])
+
+    def test_a_resume_of_a_run_the_target_did_not_stop_does_not_start(self):
+        self.assertEqual(0, self.start().returncode)              # the redirect target never stops the caller
+        first = sorted(n for n in os.listdir(self.target.folder) if n.endswith("-campaign.json"))[0]
+        out = subprocess.run([sys.executable, "-I", os.path.join(HERE, "campaign.py"), self.targets, "tpractice", self.target.folder,
+                              "--resume", first[:15]], capture_output=True, text=True, timeout=120)
+        self.assertNotEqual(0, out.returncode)
+        self.assertIn("was not stopped by the target", out.stderr)
+
     def model(self, answer):
         """A model that gives one answer, in the OpenAI format. Returns its address and what it was asked."""
         asked = []

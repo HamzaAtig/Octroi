@@ -475,6 +475,8 @@ type Result struct {
 	DurationSeconds int              `json:"durationSeconds"`
 	RetestOf        string           `json:"retestOf,omitempty"`
 	Retest          *Retest          `json:"retest,omitempty"`
+	ResumeOf        string           `json:"resumeOf,omitempty"`
+	Resume          *Resume          `json:"resume,omitempty"`
 }
 
 // ResultTarget names the target of a result.
