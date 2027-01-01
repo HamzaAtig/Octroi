@@ -14,6 +14,7 @@ const Overview = lazy(() => import("./pages/Overview"));
 const Launch = lazy(() => import("./pages/Launch"));
 const History = lazy(() => import("./pages/History"));
 const RunReport = lazy(() => import("./pages/RunReport"));
+const CampaignAccount = lazy(() => import("./pages/CampaignAccount"));
 const LatestRun = lazy(() => import("./pages/RunReport").then((page) => ({ default: page.LatestRun })));
 const References = lazy(() => import("./pages/References"));
 const Catalogue = lazy(() => import("./pages/Catalogue"));
@@ -60,7 +61,7 @@ export default function App() {
     <GuideProvider>
       <StackProvider>
       <div className="flex min-h-screen">
-        <Sidebar running={running} />
+        <div className="print:hidden"><Sidebar running={running} /></div>
         <main className="flex-1 min-w-0 px-6 py-5">
           <div className="max-w-6xl mx-auto">
             {demo && <div className="mb-4"><Notice tone="warn">{t("demo.banner")}</Notice></div>}
@@ -71,6 +72,7 @@ export default function App() {
               <Route path="/history" element={<History />} />
               <Route path="/runs/latest" element={<LatestRun />} />
               <Route path="/runs/:id" element={<RunReport />} />
+              <Route path="/runs/:id/account" element={<CampaignAccount />} />
               <Route path="/remediation" element={<Remediation />} />
               <Route path="/targets" element={<Targets />} />
               <Route path="/catalogue" element={<Catalogue />} />

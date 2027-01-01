@@ -682,11 +682,13 @@ class Run:
         passed = sum(v["ok"] for v in self.verdicts)
         # The headline: attacks proven, signals to confirm, and what was declared or is a mere posture.
         # passed/total stays below, for the inside. coverage: what was played of what applied to the target.
+        # A check the target cut off applied to it and was not played: it weighs on the coverage.
         proof = {level: sum(1 for v in self.verdicts if not v["ok"] and v.get("proof") == level)
                  for level in ("proven", "signal", "declared", "present")}
         played = sum(1 for row in self.plan if row["state"] == "played")
         applicable = sum(1 for row in self.plan if row["state"] == "played"
-                         or row["reason"].startswith("needs:") or row["reason"] in ("out_of_scope", "not_chosen"))
+                         or row["reason"].startswith("needs:")
+                         or row["reason"] in ("out_of_scope", "not_chosen", "stopped_by_target"))
         target = self.target
         return {"kind": "campaign", "target": {"id": target["id"], "name": target["name"], "environment": target["environment"]},
                 "steering": steering, "layers": self.layers, "passed": passed, "total": len(self.verdicts),

@@ -17,6 +17,17 @@ const WORD: Record<Outcome, { tone: "danger" | "warn" | "success" | "muted"; mar
   skipped: { tone: "muted", mark: "dot" },
 };
 
+/** One decision of the steering in words: who, what, over how many checks, and what a model cost. */
+export function decisionText(t: (key: MessageKey, values?: Record<string, string | number>) => string, d: Decision): string {
+  const text = t(`trace.decision.${d.actor}.${d.action}` as MessageKey, {
+    offered: d.offered ?? 0, chosen: d.chosen ?? 0, added: d.added ?? 0, rejected: d.rejected ?? 0,
+    why: d.reason ? t(`advisor.${d.reason}` as MessageKey) : "",
+  });
+  const cost = d.actor === "llm" && d.ms !== undefined
+    ? ` · ${t("trace.llm.cost", { model: d.model || "?", in: d.tokensIn ?? "?", out: d.tokensOut ?? "?", ms: d.ms })}` : "";
+  return text + cost;
+}
+
 /** The detailed trace of one campaign: what ran, what the model and the human did, at what cost. */
 export default function Trace({ run, guide }: { run: RunDetail; guide: Guide }) {
   const { t, lang } = usePrefs();
@@ -37,15 +48,7 @@ export default function Trace({ run, guide }: { run: RunDetail; guide: Guide }) 
     return { group, layer: plan[0].layer, played: played.length, outcome, reason, asked };
   });
   const decisions = campaign.decisions ?? [];
-  const said = (d: Decision) => {
-    const text = t(`trace.decision.${d.actor}.${d.action}` as MessageKey, {
-      offered: d.offered ?? 0, chosen: d.chosen ?? 0, added: d.added ?? 0, rejected: d.rejected ?? 0,
-      why: d.reason ? t(`advisor.${d.reason}` as MessageKey) : "",
-    });
-    const cost = d.actor === "llm" && d.ms !== undefined
-      ? ` · ${t("trace.llm.cost", { model: d.model || "?", in: d.tokensIn ?? "?", out: d.tokensOut ?? "?", ms: d.ms })}` : "";
-    return text + cost;
-  };
+  const said = (d: Decision) => decisionText(t, d);
 
   const found = campaign.facts.filter((f) => f.technology);
   const summary = t("trace.summary", {

@@ -1,15 +1,15 @@
 import { Seen } from "../components/Seen";
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, ExternalLink, Play, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink, FileText, Play, RotateCcw } from "lucide-react";
 import { post } from "../lib/api";
 import { usePrefs, type Role } from "../lib/prefs";
 import { byFamily, bySeverity, useGuide, type Guide } from "../lib/guide";
 import { useData } from "../lib/useData";
 import { dateTime, duration } from "../lib/format";
-import { POSTURE_TONE, postureOf, rank, stoppedOf } from "../lib/posture";
+import { POSTURE_TONE, postureOf, rank, stoppedOf, unjudgedOf } from "../lib/posture";
 import type { MessageKey } from "../lib/messages";
-import type { CheckRef, RunDetail, RunPage } from "../lib/types";
+import type { Chain, CheckRef, RunDetail, RunPage } from "../lib/types";
 import { said, useStack } from "../lib/stack";
 import Exchanges from "../components/Exchanges";
 import Trace from "../components/Trace";
@@ -38,7 +38,7 @@ const ADVICE: Record<string, MessageKey> = {
 };
 const advice = (code?: string): MessageKey | undefined => (code ? ADVICE[code] : undefined);
 
-function References({ guide, tag }: { guide: Guide; tag: string }) {
+export function References({ guide, tag }: { guide: Guide; tag: string }) {
   const refs = guide.group(tag).read.map((id) => guide.reference(id)).filter((r): r is { title: string; url: string } => Boolean(r));
   if (!refs.length) return null;
   return (
@@ -54,7 +54,7 @@ function References({ guide, tag }: { guide: Guide; tag: string }) {
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+export function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="grid md:grid-cols-[11rem_1fr] gap-x-4 gap-y-0.5">
       <dt className="text-xs text-lab-muted md:pt-0.5">{label}</dt>
@@ -64,7 +64,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 /** The entries of ISO/IEC 27002, DORA, OWASP and MITRE a group answers to. */
-function Frameworks({ guide, tag }: { guide: Guide; tag: string }) {
+export function Frameworks({ guide, tag }: { guide: Guide; tag: string }) {
   const { t } = usePrefs();
   const entries = guide.frameworks(tag);
   if (!entries.length) return null;
@@ -113,13 +113,52 @@ function GroupList({ title, groups, kind, tone, guide }: {
   );
 }
 
+/** The attack paths of a campaign: each step, whether it opened, and where the path stopped. */
+export function ChainList({ chains, guide }: { chains: Chain[]; guide: Guide }) {
+  const { t } = usePrefs();
+  return (
+    <ul className="space-y-3">
+      {chains.map((chain) => (
+        <li key={chain.id}>
+          <div className="flex items-center gap-2">
+            <Mark kind={chain.open ? "diamond" : "ring"} tone={chain.open ? "danger" : "muted"} />
+            <span className="text-lab-ink">{guide.chain(chain.id)}</span>
+            <span className="text-xs text-lab-muted">
+              · {chain.open ? t("chains.open") : t("chains.reached", { reached: chain.reached, of: chain.of })}
+            </span>
+          </div>
+          <ol className="mt-1 ml-6 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
+            {chain.links.map((link, i) => (
+              <li key={i} className="flex items-center gap-1.5">
+                {i > 0 && <span className="text-lab-muted">→</span>}
+                <span className={link.state === "reached" ? "text-lab-ink2" : "text-lab-muted"}>
+                  {guide.capability(link.cap)}
+                </span>
+                <StateWord kind={link.state === "reached" ? "diamond" : link.state === "held" ? "check" : "dot"}
+                           tone={link.state === "reached" ? "danger" : link.state === "held" ? "success" : "muted"}>
+                  {t(`chain.link.${link.state}` as MessageKey)}
+                </StateWord>
+              </li>
+            ))}
+          </ol>
+          {chain.stoppedAt !== null && (
+            <div className="mt-0.5 ml-6 text-xs text-lab-muted">
+              {t(chain.links[chain.stoppedAt].state === "untested" ? "chains.stop.untested" : "chains.stop.held")}
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Decider({ run, guide }: { run: RunDetail; guide: Guide }) {
   const { t, lang } = usePrefs();
   const stopped = stoppedOf(run);
   const posture = postureOf(run.failed, run.worst, stopped, run.total);
   const tone = POSTURE_TONE[posture];
   const open = run.limits.filter((m) => !m.held);
-  const notJudged = run.limits.filter((m) => m.observed?.code === "STOPPED_BY_TARGET").length;
+  const notJudged = unjudgedOf(run);
   const failed = bySeverity(guide, run.verdicts);
   // One line per family of control that failed, not one per check: a decision is taken on a risk.
   const risks = [...new Set(failed.map((v) => v.finding))];
@@ -191,38 +230,7 @@ function Decider({ run, guide }: { run: RunDetail; guide: Guide }) {
 
       {run.campaign && run.campaign.chains.length > 0 && (
         <Panel title={t("chains.title")} hint={t("chains.hint")}>
-          <ul className="space-y-3">
-            {run.campaign.chains.map((chain) => (
-              <li key={chain.id}>
-                <div className="flex items-center gap-2">
-                  <Mark kind={chain.open ? "diamond" : "ring"} tone={chain.open ? "danger" : "muted"} />
-                  <span className="text-lab-ink">{guide.chain(chain.id)}</span>
-                  <span className="text-xs text-lab-muted">
-                    · {chain.open ? t("chains.open") : t("chains.reached", { reached: chain.reached, of: chain.of })}
-                  </span>
-                </div>
-                <ol className="mt-1 ml-6 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
-                  {chain.links.map((link, i) => (
-                    <li key={i} className="flex items-center gap-1.5">
-                      {i > 0 && <span className="text-lab-muted">→</span>}
-                      <span className={link.state === "reached" ? "text-lab-ink2" : "text-lab-muted"}>
-                        {guide.capability(link.cap)}
-                      </span>
-                      <StateWord kind={link.state === "reached" ? "diamond" : link.state === "held" ? "check" : "dot"}
-                                 tone={link.state === "reached" ? "danger" : link.state === "held" ? "success" : "muted"}>
-                        {t(`chain.link.${link.state}` as MessageKey)}
-                      </StateWord>
-                    </li>
-                  ))}
-                </ol>
-                {chain.stoppedAt !== null && (
-                  <div className="mt-0.5 ml-6 text-xs text-lab-muted">
-                    {t(chain.links[chain.stoppedAt].state === "untested" ? "chains.stop.untested" : "chains.stop.held")}
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
+          <ChainList chains={run.campaign.chains} guide={guide} />
         </Panel>
       )}
 
@@ -551,6 +559,7 @@ export default function RunReport() {
       <PageHeader title={t("run.title", { date: dateTime(run.at, lang) })}>
         {run.previous && <Link to={`/runs/${run.previous.id}`}><Button><ArrowLeft size={14} aria-hidden="true" />{t("run.previous")}</Button></Link>}
         {run.next && <Link to={`/runs/${run.next}`}><Button>{t("run.next")}<ArrowRight size={14} aria-hidden="true" /></Button></Link>}
+        {run.campaign && <Link to={`/runs/${run.id}/account`}><Button><FileText size={14} aria-hidden="true" />{t("account.open")}</Button></Link>}
         {run.campaign && run.target && stoppedOf(run) && (
           <Button onClick={resume} disabled={replaying}><Play size={14} aria-hidden="true" />{t("run.resume")}</Button>
         )}

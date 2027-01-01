@@ -27,6 +27,13 @@ export function stoppedOf(run: { campaign?: { notes: { code: string }[] } }): bo
   return Boolean(run.campaign?.notes.some((note) => note.code === "stopped_by_target"));
 }
 
+/** The checks a target that stopped the caller left with no verdict: those asked after the stop, which
+ *  the engine kept as limits, and those the brake never let the engine send. */
+export function unjudgedOf(run: { limits: { observed?: { code: string } | null }[]; campaign?: { plan: { state: string; reason: string }[] } }): number {
+  return run.limits.filter((limit) => limit.observed?.code === "STOPPED_BY_TARGET").length
+    + (run.campaign?.plan.filter((row) => row.state === "skipped" && row.reason === "stopped_by_target").length ?? 0);
+}
+
 export const SEVERITY_TONE: Record<Severity, Tone> = {
   critical: "danger", high: "danger", medium: "warn", low: "muted",
 };

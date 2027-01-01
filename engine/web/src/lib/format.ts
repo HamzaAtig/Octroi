@@ -9,6 +9,13 @@ export function dateTime(at: string, lang: Lang): string {
   return new Intl.DateTimeFormat(LOCALE[lang], { dateStyle: "medium", timeStyle: "short" }).format(d);
 }
 
+/** The time of day of an instant, to the second, in the local time of the reader. */
+export function clock(at: string, lang: Lang): string {
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return at;
+  return new Intl.DateTimeFormat(LOCALE[lang], { timeStyle: "medium" }).format(d);
+}
+
 export function dayShort(at: string, lang: Lang): string {
   const d = new Date(at);
   if (Number.isNaN(d.getTime())) return at;

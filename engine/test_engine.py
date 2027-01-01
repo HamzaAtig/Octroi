@@ -968,6 +968,9 @@ class MeasureTest(unittest.TestCase):
         # Checks the brake cut off are not played, and the target stop is still written.
         self.assertTrue([row for row in result["plan"] if row["reason"] == "stopped_by_target"])
         self.assertIn("stopped_by_target", {note["code"] for note in result["notes"]})
+        # What the target cut off applied to it: the coverage counts it, it does not shrink to what was played.
+        cut = len([row for row in result["plan"] if row["reason"] == "stopped_by_target"])
+        self.assertGreaterEqual(result["coverage"]["applicable"], result["coverage"]["played"] + cut)
         # The lab profile of every other test has no brake.
         self.assertEqual({"on": False, "stopAt": 10}, self.played()["profile"]["brake"])
 

@@ -431,6 +431,40 @@ address, up to `/v1`), `ADVISOR_MODEL`, `ADVISOR_KEY` (`env:NAME` or `file:/path
 
 The result keeps who decided what as codes and counts, with the tokens and the time a model cost.
 
+## The account of a campaign
+
+A report by role answers one reader. The account tells the campaign from end to end, in nine sections
+that never change order. "Campaign account", on a report, opens it (`/runs/<id>/account`).
+
+1. Entry context: the target, its layers, what was declared, the authorization, the window, the
+   contact, the source, the test accounts, the limits of the scope.
+2. What discovery added: the technologies found and not declared, each fact with its exchange.
+3. What was tested: the plan in the order played, each group with its outcome, who decided, and the
+   checks left aside with the reason.
+4. What was tried: the requests and their methods, the groups that compare an attack with a control,
+   the variants sent, and the answers that stopped the campaign.
+5. What worked: the checks that failed, each with its level of proof, what it saw, its exchanges to
+   play again, and what it gives an attacker.
+6. References: the framework entries and the sources of each finding.
+7. What it can lead to: the capabilities gained, and the attack paths the failures open together.
+8. What is not conclusive: the coverage, the limits left open, the checks the target cut off, the
+   checks not played by reason.
+9. Remediation and retest: what to do for each group, in the words of the products of the target,
+   then the retest or the resume.
+
+Above the sections, four figures say how the campaign ran: the steering (self-guided, human in the
+loop, model-guided), the declared profile, the time taken, and the requests sent with the pace measured
+against the pace allowed. Three charts follow: the groups of checks by layer and by outcome, the failed
+checks by level of proof, and what the target answered by kind of answer, with the answer time.
+
+Every figure is counted from what the run kept: its plan, its verdicts, its limits, its exchanges. The
+page adds no finding and estimates nothing. A group the target cut off is drawn as not conclusive, never
+as left aside, and the coverage counts it among the checks that applied. "Print" gives the page without
+the menu.
+
+Not written: the account as a file from the command line, and the time spent by layer (an exchange keeps
+how long its answer took, not when it was sent).
+
 ## Memory across runs
 
 - "Play again what failed", on a report, starts a retest: the groups that failed are played again on

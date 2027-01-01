@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { en, fr } from "./messages";
 import { translate } from "./prefs";
-import { postureOf } from "./posture";
+import { postureOf, unjudgedOf } from "./posture";
 import { buildGuide, byFamily, bySeverity } from "./guide";
-import type { Guides } from "./types";
+import { answers, asideByReason, byLayer, methods, timing, tried } from "./account";
+import type { Exchange, Guides, RunDetail } from "./types";
 
 describe("messages", () => {
   it("has the same keys and the same placeholders in both languages", () => {
@@ -182,5 +183,63 @@ describe("tickets", () => {
     const bare = ticketText({ ...ticket, before: null, owner: "", due: "" }, "One", guide, say, "en");
     expect(bare).toContain("- Owner: no owner");
     expect(bare).toContain("## What to do");
+  });
+});
+
+describe("the account of a campaign", () => {
+  const exchange = (id: string, method: string, status: number, ms: number): Exchange =>
+    ({ id, note: "", method, url: "http://target.test/", sent: {}, sentBody: "", status, headers: {}, body: "", ms });
+  const row = (check: string, group: string, layer: string, state: "played" | "skipped", reason = "") =>
+    ({ check, group, layer, state, reason, selectedBy: [] });
+  const run = {
+    id: "r1", at: "2027-01-01T10:00:00", mode: "observe", passed: 2, total: 3, failed: 1, worst: "high", duration: 4,
+    version: { commit: "", subject: "", date: "" }, kind: "campaign", target: { id: "t", name: "Target", environment: "lab" },
+    verdicts: [
+      { finding: "id.jwt.weak", name: "a", ok: false, detail: "", proof: "proven", observed: { code: "X", values: { sent: 51, control: { label: "EXCHANGE", with: {} } } } },
+      { finding: "id.jwt.weak", name: "b", ok: true, detail: "" },
+      { finding: "host.files", name: "c", ok: true, detail: "", observed: { code: "Y", values: { control: { label: "EXCHANGE", with: {} } } } },
+    ],
+    limits: [{ finding: "front.direct", name: "d", held: false, detail: "" }, { finding: "host.files", name: "e", held: true, detail: "" }],
+    proof: { proven: 1, signal: 0, declared: 0, present: 0 }, coverage: { played: 3, applicable: 5 }, previous: null, next: null, changes: null,
+    campaign: {
+      steering: "pseudo", layers: ["identity", "hosting", "front", "model"],
+      plan: [row("identity.weak", "id.jwt.weak", "identity", "played"), row("identity.weak2", "id.jwt.weak", "identity", "played"),
+             row("hosting.files", "host.files", "hosting", "played"), row("front.direct", "front.direct", "front", "played"),
+             row("front.host", "front.host", "front", "skipped", "needs:route"), row("ai.entry", "ai.chat.entry", "ai", "skipped", "not_in_context"),
+             row("ai.bounds", "ai.chat.bounds", "ai", "skipped", "not_in_context"),
+             row("database.store", "db.store", "database", "skipped", "stopped_by_target")],
+      stack: { declared: [], discovered: [] }, facts: [], notes: [], capabilities: [], chains: [], requests: 8,
+      profile: { name: "standard", rate: 5, cap: 200, window: { text: "", opens: "", closes: "" }, source: "", authorization: "", contact: "",
+                 origin: "inside", destructive: false, userAgent: "", brake: { on: true, stopAt: 10 }, accounts: [] },
+      evidence: [exchange("e1", "GET", 200, 4), exchange("e2", "GET", 401, 2), exchange("e3", "GET", 401, 6), exchange("e4", "POST", 403, 8),
+                 exchange("e5", "GET", 418, 10), exchange("e6", "GET", 0, 0), exchange("e7", "TLS", 1, 30), exchange("e8", "GET", 503, 12)],
+    },
+  } as unknown as RunDetail;
+
+  it("counts one group once, under the worst of what its checks said, in the order of the layers", () => {
+    expect(byLayer(run)).toEqual([
+      { layer: "identity", failed: 1, limit: 0, held: 0, skipped: 0 },
+      { layer: "hosting", failed: 0, limit: 0, held: 1, skipped: 0 },
+      { layer: "front", failed: 0, limit: 1, held: 0, skipped: 1 },
+      // A layer the campaign named and played nothing of is left out; one it did not name comes last.
+      { layer: "ai", failed: 0, limit: 0, held: 0, skipped: 2 },
+      // A check the target cut off is not conclusive: it was not left aside.
+      { layer: "database", failed: 0, limit: 1, held: 0, skipped: 0 },
+    ]);
+    expect(unjudgedOf(run)).toBe(1);
+  });
+  it("sorts the answers of the target by kind, a handshake and a silence apart", () => {
+    expect(answers(run.campaign!.evidence)).toEqual([
+      { answer: "2xx", count: 1 }, { answer: "401", count: 2 }, { answer: "403", count: 1 }, { answer: "4xx", count: 1 },
+      { answer: "5xx", count: 1 }, { answer: "tls", count: 1 }, { answer: "none", count: 1 }]);
+    expect(methods(run.campaign!.evidence)).toEqual([{ method: "GET", count: 6 }, { method: "POST", count: 1 }]);
+  });
+  it("measures the pace against the declared profile, and the answer time on the answers only", () => {
+    expect(timing(run)).toEqual({ seconds: 4, requests: 8, rate: 2, declared: 5, capShare: 4, median: 6, p95: 12 });
+    expect(timing({ ...run, duration: null }).rate).toBeNull();
+  });
+  it("says what a group tried from what its checks saw, and why checks were left aside", () => {
+    expect(tried(run)).toEqual([{ group: "id.jwt.weak", sent: 51, control: true }, { group: "host.files", sent: 0, control: true }]);
+    expect(asideByReason(run)).toEqual([{ reason: "not_in_context", count: 2 }, { reason: "needs", count: 1 }, { reason: "stopped_by_target", count: 1 }]);
   });
 });
