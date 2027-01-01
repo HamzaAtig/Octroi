@@ -46,8 +46,8 @@ WAITS = {entry["id"] for entry in core.CHECKS if entry["kind"] == "code" and ent
 
 
 class Practice:
-    def __init__(self, weak, folder, **changes):
-        self.practice, self.server = training.start(weak)
+    def __init__(self, weak, folder, adverse=(), **changes):
+        self.practice, self.server = training.start(weak, adverse=adverse)
         files = {"user": self.practice.mint(), "other": self.practice.mint("bob", audience=training.OTHER),
                  "tenant": self.practice.mint("carol", tenant=training.OTHER_TENANT), "probes": training.practice_probes()}
         for name, value in files.items():
@@ -201,6 +201,13 @@ def main():
         ("a production target", [], {"environment": "production"}, [], None),
         ("no address", [], {"apiBase": "", "issuer": "", "redirectUri": "", "services": []}, [], None),
         ("an unknown steering falls back", [], {}, ["--steering", "nobody"], None),
+        # The conditions of a real deployment: what the engine says behind each must be the same in both.
+        # A body that changes with each request cannot be compared between two runs: it is not played here.
+        ("refusals answered 200, their words declared", IDENTITY_WEAK, {"adverse": ["soft-refusal"]}, [], None),
+        ("refusals answered 200, nothing declared", ["admin-open"], {"adverse": ["soft-refusal"], "assistantRefusals": ""}, [], None),
+        ("any address answers 200", PORTED_WEAK, {"adverse": ["catch-all"]}, [], None),
+        ("expired tokens of the test accounts", IDENTITY_WEAK, {"adverse": ["expired-tokens"]}, [], None),
+        ("a front that stops the caller", PORTED_WEAK, {"adverse": ["waf"]}, ["--layers", "survey,hosting,server,front,database,model"], None),
     ]
     failures, compared, late = 0, 0, 0
     for index, (name, weak, changes, options, choose) in enumerate(scenarios):
@@ -208,8 +215,10 @@ def main():
         os.makedirs(folder)
         practice = Practice(weak, folder, **changes)
         try:
-            runs = {engine: played(command, practice.targets, os.path.join(folder, engine), options, choose)
-                    for engine, command in engines.items()}
+            runs = {}
+            for engine, command in engines.items():
+                practice.practice.requests = 0          # each engine meets the front as a new caller
+                runs[engine] = played(command, practice.targets, os.path.join(folder, engine), options, choose)
             lines, checks, late = (*compare(runs["python"], runs["go"]), 0)[:3]
             if name.startswith("every weakness") and not lines:
                 # The failures of this campaign, played again by each engine from its own result.

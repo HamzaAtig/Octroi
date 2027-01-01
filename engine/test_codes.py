@@ -280,5 +280,37 @@ class Replay(unittest.TestCase):
             self.assertIn(label, core.OBSERVED["labels"])
 
 
+class Measured(unittest.TestCase):
+    """What measure.py counted feeds the level of proof: proven is a level a check keeps by its counts."""
+
+    def setUp(self):
+        self.kept = core.read_json(os.path.join(HERE, "engine", "measured.json"))
+
+    def test_a_check_that_was_wrong_once_proves_nothing(self):
+        observations = core.OBSERVED["observations"]
+        wrong = []
+        for name, rate in self.kept["rates"].items():
+            if rate["total"]["false"]:
+                wrong += [f"{name} {code}" for code in rate["codes"] if observations[code].get("proof") == "proven"]
+        self.assertEqual([], wrong, "a check that failed where nothing was open: its codes are a signal at most")
+
+    def test_every_rate_is_written_from_its_counts(self):
+        for name, rate in self.kept["rates"].items():
+            total = rate["total"]
+            self.assertEqual(total, {o: sum(by[o] for by in self.kept["checks"][name].values()) for o in total}, name)
+            closed, opened = total["false"] + total["quiet"], total["hit"] + total["miss"]
+            self.assertEqual(round(total["false"] / closed, 4) if closed else None, rate["falseRate"], name)
+            self.assertEqual(round(total["miss"] / opened, 4) if opened else None, rate["missRate"], name)
+            for code in rate["codes"]:
+                self.assertIn(code, core.OBSERVED["observations"], name)
+
+    def test_a_proven_code_was_seen_failing_where_its_weakness_is_open(self):
+        # Every code a check of the practice target failed with, declared proven, was a hit at least once.
+        proven = {code for code, text in core.OBSERVED["observations"].items() if text.get("proof") == "proven"}
+        seen = {code for rate in self.kept["rates"].values() if rate["total"]["hit"] for code in rate["codes"]}
+        never = {code for rate in self.kept["rates"].values() for code in rate["codes"]} & proven - seen
+        self.assertEqual(set(), never)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

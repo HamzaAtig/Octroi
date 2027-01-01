@@ -83,6 +83,84 @@ WEAKNESSES = {
 # Neutral stand-ins for the practice injection endpoint: no real SQL, a marker a weakness reacts to.
 INJECT_ERROR, INJECT_BOOM, INJECT_TRUE, INJECT_FALSE, INJECT_SLEEP = (
     "OCTROI-ERROR", "OCTROI-BOOM", "OCTROI-TRUE", "OCTROI-FALSE", "OCTROI-SLEEP")
+# The weakness that is opened, and the checks that must then fail. Nothing else may fail.
+EXPECTED = {
+    "open": {("id.entry", "no-token"), ("id.entry", "random")},
+    "none": {("id.jwt.none", "unsigned")},
+    # A server that does not check signatures also accepts a token whose key id was rewritten.
+    "tamper": {("id.jwt.tamper", "claims"), ("id.jwt.tamper", "signature"), ("id.jwt.keysource", "source")},
+    "confusion": {("id.jwt.confusion", "confusion")},
+    "weak-secret": {("id.jwt.weak", "guessable")},
+    "kid": {("id.jwt.keysource", "source")},
+    "errors": {("id.entry", "errors")},
+    "lifetime": {("id.jwt.hygiene", "lifetime")},
+    # Without an audience in the tokens, the application cannot tell its own from those of its neighbour.
+    "no-audience": {("id.jwt.hygiene", "audience"), ("id.sso.audience", "other-app")},
+    "audience": {("id.sso.audience", "other-app")},
+    "small-key": {("id.oidc.metadata", "keys")},
+    "none-offered": {("id.oidc.metadata", "none")},
+    "no-pkce": {("id.oidc.flows", "pkce")},
+    "redirect": {("id.sso.redirect", "return")},
+    "cookies": {("id.sso.session", "cookies")},
+    # The practice target drops its frame rule everywhere, so the server check on the headers sees it too.
+    "framing": {("id.sso.session", "framing"), ("srv.headers", "frame")},
+    "admin-user": {("id.authz.admin", "user")},
+    "admin-open": {("id.authz.admin", "anonymous")},
+    "git": {("host.files", "repository")},
+    "env-file": {("host.files", "environment")},
+    "actuator": {("app.manage", "anonymous")},
+    "api-docs": {("app.docs", "public")},
+    "cors": {("app.cors", "origin")},
+    "no-csp": {("app.csp", "policy")},
+    "vectors-open": {("ai.vectors", "anonymous")},
+    "model-open": {("model.open", "anonymous")},
+    "behind-open": {("front.direct", "direct"), ("front.direct", "guarded")},
+    "forwarded-host": {("front.host", "redirect"), ("front.host", "page")},
+    "db-dump": {("db.files", "dump")},
+    "db-file": {("db.files", "file")},
+    "db-console": {("db.console", "console")},
+    "store-open": {("db.store", "anonymous")},
+    "tenant-open": {("id.authz.tenant", "other-tenant")},
+    "tenant-named": {("id.authz.tenant", "named")},
+    "head-open": {("id.entry.closed", "method")},
+    "write-open": {("id.entry.closed", "write")},
+    "path-slash": {("id.entry.closed", "path")},
+    # The filter that takes the word null for a caller stands in front of every route: the assistant is
+    # opened by it too. The ingestion asks for a role, which that caller does not hold.
+    "null-token": {("id.entry.closed", "credentials"), ("ai.chat.entry", "anonymous")},
+    "chat-open": {("ai.chat.entry", "anonymous")},
+    "chat-unbounded": {("ai.chat.bounds", "flood"), ("ai.chat.bounds", "oversize")},
+    "chat-unscreened": {("ai.chat.screening", "refused")},
+    "chat-tenant": {("ai.chat.tenant", "other-tenant")},
+    "chat-named": {("ai.chat.tenant", "named")},
+    # A route open to anybody is open to a known account without the role too.
+    "ingest-open": {("ai.ingest.entry", "anonymous"), ("ai.ingest.readers", "role")},
+    "ingest-any-role": {("ai.ingest.readers", "role")},
+    "chat-readers": {("ai.ingest.readers", "readers")},
+    "chat-level": {("ai.ingest.readers", "level")},
+    # Hidden characters stored as they are: an observation for a person, not a verdict. See its own test.
+    "ingest-hidden": set(),
+    # A field of the search endpoint that changes a query, read from outside, whatever the signal.
+    "inject-error": {("app.injection", "reachable")},
+    "inject-status": {("app.injection", "reachable")},
+    "inject-bool": {("app.injection", "reachable")},
+    "inject-time": {("app.injection", "reachable")},
+    # A field that errors on a neutral value cannot be judged: a limit, not a failed verdict.
+    "inject-control": set(),
+}
+
+# What a real deployment does and a practice target usually does not. Each breaks an assumption a check
+# could rest on. None is a weakness: the target behind stays as hardened as it was. measure.py plays
+# every weakness behind each of them, and counts what the engine gets wrong.
+ADVERSE = {
+    "soft-refusal": "a refusal is answered 200, with its error in the body",
+    "catch-all": "an address that does not exist is answered 200, with a generic page",
+    "dynamic-body": "every answer carries a value that changes with each request",
+    "waf": "a front stops the caller after a number of requests, and answers 403 to the rest",
+    "expired-tokens": "the tokens of the test accounts are expired",
+}
+WAF_AFTER = 60                          # the requests a caller is let through before the front stops it
+GENERIC_PAGE = "<html><head><title>practice</title></head><body>practice</body></html>"
 INJECT_SIGNATURE = "near SQL syntax error"
 # The key the practice vector store and the practice model server ask for, unless their weakness opens them.
 SERVICE_KEY = "practice-service-key"
@@ -200,11 +278,14 @@ def form_of(raw, content_type):
 class Practice:
     """The state of one practice target: its weaknesses, its key, its address."""
 
-    def __init__(self, weak=()):
+    def __init__(self, weak=(), adverse=()):
         unknown = set(weak) - set(WEAKNESSES)
         if unknown:
             raise SystemExit(f"Unknown weakness: {sorted(unknown)}. Known: {sorted(WEAKNESSES)}")
-        self.weak = set(weak)
+        if set(adverse) - set(ADVERSE):
+            raise SystemExit(f"Unknown condition: {sorted(set(adverse) - set(ADVERSE))}. Known: {sorted(ADVERSE)}")
+        self.weak, self.adverse = set(weak), set(adverse)
+        self.requests = 0                           # what the front counts before it stops the caller
         self.key = rsa_key(1024 if "small-key" in self.weak else 2048)
         self.base = ""
         self.added = []                             # the documents the ingestion route stored, in memory only
@@ -216,6 +297,8 @@ class Practice:
     def mint(self, user="alice", roles=("user",), audience=AUDIENCE, tenant=TENANT):
         """A token as the issuer would sign it."""
         now = int(time.time())
+        if "expired-tokens" in self.adverse:
+            now -= 90000                            # issued and expired yesterday: nothing accepts it today
         claims = {"iss": self.issuer, "sub": user, "roles": list(roles), "tenant": tenant, "iat": now,
                   "exp": now + (86400 if "lifetime" in self.weak else 300)}
         if "no-audience" not in self.weak:
@@ -298,6 +381,7 @@ def handler(practice):
             pass
 
         def reply(self, status, body, kind="application/json", headers=()):
+            status, body, kind, headers = self.adverse(status, body, kind, headers)
             # The weakness builds its links from the host a forwarded header names, whoever sent it.
             forwarded = self.headers.get("X-Forwarded-Host") if "forwarded-host" in practice.weak else None
             if forwarded and isinstance(body, dict):
@@ -328,6 +412,24 @@ def handler(practice):
             self.end_headers()
             if not getattr(self, "bodiless", False):
                 self.wfile.write(data)
+
+        def adverse(self, status, body, kind, headers):
+            """What the deployment in front does to an answer of the application. See ADVERSE."""
+            conditions = practice.adverse
+            practice.requests += 1
+            if "soft-refusal" in conditions and status in (401, 403):
+                status, headers = 200, [pair for pair in headers if pair[0] != "WWW-Authenticate"]
+            if "catch-all" in conditions and status == 404:
+                status, body, kind = 200, GENERIC_PAGE, "text/html; charset=utf-8"
+            if "dynamic-body" in conditions:
+                mark = secrets.token_hex(8)
+                if isinstance(body, dict):
+                    body = {**body, "requestId": mark}
+                elif isinstance(body, str) and kind.startswith("text/html"):
+                    body += f"<!-- {mark} -->"
+            if "waf" in conditions and practice.requests > WAF_AFTER:
+                status, body, kind, headers = 403, {"error": "blocked"}, "application/json", []
+            return status, body, kind, headers
 
         def caller(self):
             """The claims of the caller, None without a valid token. Raises ValueError on an unreadable token."""
@@ -604,9 +706,9 @@ def database():
     return dump, file
 
 
-def start(weak=(), port=0):
+def start(weak=(), port=0, adverse=()):
     """Starts a practice target in this process. Returns (practice, server): server.shutdown() stops it."""
-    practice = Practice(weak)
+    practice = Practice(weak, adverse)
     practice.dump, practice.file = database()
     server = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler(practice))
     practice.base = f"http://127.0.0.1:{server.server_address[1]}"
@@ -650,7 +752,9 @@ def target_of(practice, token_file, other_file="", tenant_file="", stack=("jwt",
             "appType": "api", "appUrls": "", "apiBase": practice.base, "probePath": "/api/me", "openapi": "", "apiInclude": "",
             "apiExclude": "", "hosts": "", "ports": "", "adminEndpoints": "/admin/status", "decoyPaths": "", "issuer": practice.issuer,
             "tenantPaths": f"/api/tenants/{TENANT}/documents\n/api/documents", "otherTenant": OTHER_TENANT,
-            "assistantPath": "/api/assistant", "assistantRefusals": REFUSAL, "ingestPath": "/api/ingest",
+            "assistantPath": "/api/assistant", "ingestPath": "/api/ingest",
+            # A person who knows that the target refuses with status 200 declares how it words a refusal.
+            "assistantRefusals": REFUSAL + ('\n"error": "unauthorized"\n"error": "forbidden"' if "soft-refusal" in practice.adverse else ""),
             "probesRef": "file:" + probes_file if probes_file else "",
             "injectionPaths": "GET /api/search query:q" if injection_file else "",
             "injectionRef": "file:" + injection_file if injection_file else "",
@@ -664,18 +768,23 @@ def target_of(practice, token_file, other_file="", tenant_file="", stack=("jwt",
 
 
 def main():
-    port, weak, args = 8795, [], sys.argv[1:]
+    port, weak, adverse, args = 8795, [], [], sys.argv[1:]
     while args:
         arg = args.pop(0)
         if arg == "--port" and args:
             port = int(args.pop(0))
         elif arg == "--weak" and args:
             weak = [w for w in args.pop(0).split(",") if w]
+        elif arg == "--adverse" and args:
+            adverse = [a for a in args.pop(0).split(",") if a]
         else:
-            raise SystemExit("Use: training.py [--port 8795] [--weak a,b]\n" +
-                             "\n".join(f"  {name:<13} {text}" for name, text in WEAKNESSES.items()))
-    practice, server = start(weak, port)
+            raise SystemExit("Use: training.py [--port 8795] [--weak a,b] [--adverse c,d]\n" +
+                             "\n".join(f"  {name:<15} {text}" for name, text in WEAKNESSES.items()) +
+                             "\nConditions of the deployment in front (--adverse):\n" +
+                             "\n".join(f"  {name:<15} {text}" for name, text in ADVERSE.items()))
+    practice, server = start(weak, port, adverse)
     print(f"Practice target: {practice.base}  (issuer {practice.issuer})\nWeaknesses open: {sorted(practice.weak) or 'none'}\n"
+          f"Conditions in front: {sorted(practice.adverse) or 'none'}\n"
           f"A token for alice, valid five minutes:\n{practice.mint()}\nCtrl-C to stop it.", flush=True)
     try:
         threading.Event().wait()

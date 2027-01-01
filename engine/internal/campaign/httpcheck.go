@@ -1,6 +1,8 @@
 package campaign
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"slices"
 	"strings"
@@ -118,6 +120,8 @@ func httpPlay(check *catalogue.Check) Play {
 				return nil
 			}
 		}
+		var absent *Answer // the answer to an address that does not exist, asked when needed
+		asked := false
 		for i := range check.Rules {
 			rule := &check.Rules[i]
 			if rule.When != nil && (*rule.When == "https") != secure {
@@ -149,10 +153,15 @@ func httpPlay(check *catalogue.Check) Play {
 				if answer != nil {
 					status = answer.Status
 				}
+				// A 2xx that holds a refusal the target declares is a refusal, whatever its status says.
+				read := status
+				if run.Declined(answer) {
+					read = 403
+				}
 				if rule.StatusIs != nil {
-					ok = rule.StatusIs.Holds(status)
+					ok = rule.StatusIs.Holds(read)
 				} else {
-					ok = !rule.StatusNot.Holds(status)
+					ok = !rule.StatusNot.Holds(read)
 				}
 				values = []observed.Pair{observed.V(observed.NameStatus, status), observed.V(observed.NameMethod, request.Method)}
 				fallback = observed.StatusReceived
@@ -164,15 +173,45 @@ func httpPlay(check *catalogue.Check) Play {
 				ok = !strings.Contains(strings.ToLower(body), strings.ToLower(*rule.BodyLacks))
 				fallback = observed.WordFound
 			case rule.NoAnswer != nil:
-				answered := observed.Counted{}
-				shown = []string{}
+				found := []pathAnswer{}
+				wordless := false
 				for _, one := range answers {
 					if rule.NoAnswer.Holds(one.answer.Status) && counts(one.answer.Body, words[one.path]) {
-						answered = append(answered, observed.Entry{Key: one.path, Value: one.answer.Status})
-						shown = append(shown, one.answer.Evidence)
-						if len(hits) < 4 {
-							hits = append(hits, Shot(one.answer))
-						}
+						found = append(found, one)
+						wordless = wordless || words[one.path].Has == ""
+					}
+				}
+				// A path with no word to look for proves nothing on a server that answers any address. One
+				// address that does not exist is asked, once, when such a path answered.
+				if wordless && !asked {
+					asked = true
+					got, err := run.Client.Send(Request{Method: request.Method, URL: joinPath(base, "/"+randomHex(8)), Headers: headers,
+						Note: "an address that does not exist (control)"})
+					if err == nil {
+						absent = got
+					}
+				}
+				if wordless && absent != nil && rule.NoAnswer.Holds(absent.Status) {
+					name := rule.Key
+					if name == nil {
+						name = rule.Limit
+					}
+					run.Limit(group, *name, false, observed.Saw(observed.CatchAllServer, observed.V(observed.NameStatus, absent.Status)), []string{absent.Evidence})
+					found = slices.DeleteFunc(found, func(one pathAnswer) bool { return words[one.path].Has == "" })
+					if len(found) == 0 {
+						continue // nothing left to judge: the limit says why
+					}
+				}
+				answered := observed.Counted{}
+				// What answered, or what was read when nothing did: a held verdict shows what it rests on.
+				if len(found) > 0 {
+					shown = []string{}
+				}
+				for _, one := range found {
+					answered = append(answered, observed.Entry{Key: one.path, Value: one.answer.Status})
+					shown = append(shown, one.answer.Evidence)
+					if len(hits) < 4 {
+						hits = append(hits, Shot(one.answer))
 					}
 				}
 				ok = len(answered) == 0
@@ -214,4 +253,11 @@ func httpPlay(check *catalogue.Check) Play {
 func IsOutOfScope(err error) bool {
 	var out *ErrOutOfScope
 	return errors.As(err, &out)
+}
+
+// randomHex is a random name for an address that does not exist.
+func randomHex(bytes int) string {
+	raw := make([]byte, bytes)
+	_, _ = rand.Read(raw)
+	return hex.EncodeToString(raw)
 }

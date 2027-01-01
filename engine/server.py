@@ -56,6 +56,7 @@ ENGINE = [os.environ["OCTROI_ENGINE"]] if os.path.isfile(os.environ.get("OCTROI_
 DIST = os.path.join(HERE, "web", "dist")
 GUIDE = os.path.join(HERE, "battery", "guide.json")
 GUIDE_FR = os.path.join(HERE, "battery", "guide.fr.json")
+MEASURED = os.path.join(HERE, "engine", "measured.json")      # what measure.py counted, check by check
 STACK = os.path.join(HERE, "stack.json")
 sys.path.insert(0, HERE)        # started with -I: the folder of this program is not on the path
 
@@ -75,6 +76,22 @@ def read_json(path):
         return json.load(f)
 
 
+def measured_by_group():
+    """What measure.py counted, by group of checks: how often its checks were wrong, of the times they
+    judged. Nothing when nothing was measured."""
+    if not os.path.exists(MEASURED):
+        return {}
+    kept, out = read_json(MEASURED), {}
+    for name, rate in kept.get("rates", {}).items():
+        into = out.setdefault(name.split("/")[0], {"false": 0, "closed": 0, "miss": 0, "open": 0, "conditions": len([c for c in kept["conditions"] if c != "none"])})
+        total = rate["total"]
+        into["false"] += total["false"]
+        into["closed"] += total["false"] + total["quiet"]
+        into["miss"] += total["miss"]
+        into["open"] += total["hit"] + total["miss"]
+    return out
+
+
 def guides():
     """The guide of the battery and the one of the campaigns, as one, in English and in French."""
     fr = read_json(GUIDE_FR) if os.path.exists(GUIDE_FR) else {"groups": {}, "checks": {}, "families": {}, "severities": {}}
@@ -90,6 +107,7 @@ def guides():
         # What a check may say it saw: the closed lists, one place for the report, the tickets and the trace.
         into["observed"] = {part: {code: text[lang] for code, text in campaign.core.OBSERVED[part].items()}
                             for part in ("observations", "values", "labels")}
+    measured = measured_by_group()
     for tag, group in more["groups"].items():
         for lang, into in (("en", en), ("fr", fr)):
             texts = {field: group[field][lang] for field in ("title", "goal", "how", "attack", "control", "fix", "limits")
@@ -97,6 +115,8 @@ def guides():
             texts["fixBy"] = {tech: text[lang] for tech, text in group["fixBy"].items()}
             into["groups"][tag] = texts
         en["groups"][tag].update({field: group[field] for field in ("family", "severity", "read", "layer", "maps")})
+        if tag in measured:
+            en["groups"][tag]["measured"] = measured[tag]
         fr["checks"].update({text["en"]: text["fr"] for text in group["checks"].values()})
     return en, fr
 
@@ -978,32 +998,42 @@ class Handler(http.server.BaseHTTPRequestHandler):
 def practice_target(folder, targets):
     """Starts the practice target of training.py and declares it. Campaigns of the demo are real: they are
     played by the engine, on a target that lives in this process and holds nothing.
+    The same target is declared once more behind each condition of a real deployment (training.ADVERSE),
+    so each can be played from the console, in every steering.
     Returns what to call before each campaign: the practice tokens live five minutes."""
     import training
-    practice, _ = training.start(["redirect", "cookies", "admin-user", "weak-secret", "chat-unbounded", "chat-unscreened", "ingest-open",
-                                  "chat-level"])
-    files = [os.path.join(folder, name) for name in ("practice-token", "practice-other-token", "practice-tenant-token")]
-    ingest = os.path.join(folder, "practice-ingest-token")
-    # The probes of the practice assistant are stand-ins: one made-up word that its rule stops. A real file
-    # holds the texts of the person who tests, and stays with that person.
-    probes = os.path.join(folder, "practice-probes")
-    with open(probes, "w", encoding="utf-8") as f:
-        f.write(training.practice_probes())
-    # The injection payloads of the practice search are stand-ins too: neutral markers, never real SQL. A real
-    # file holds the person's own payloads, graded by them, and stays with that person.
-    injection = os.path.join(folder, "practice-injection")
-    with open(injection, "w", encoding="utf-8") as f:
-        f.write(training.practice_injection())
+    weak = ["redirect", "cookies", "admin-user", "weak-secret", "chat-unbounded", "chat-unscreened", "ingest-open", "chat-level"]
+    declared = [("tpractice", "Practice target", ())]
+    declared += [("tp" + name.replace("-", ""), f"Practice target, where {text}", (name,)) for name, text in training.ADVERSE.items()]
+    started = []
+    for target_id, title, adverse in declared:
+        practice, _ = training.start(weak, adverse=adverse)
+        prefix = "practice" if not adverse else f"practice-{adverse[0]}"
+        files = [os.path.join(folder, f"{prefix}-{name}") for name in ("token", "other-token", "tenant-token")]
+        ingest = os.path.join(folder, f"{prefix}-ingest-token")
+        # The probes of the practice assistant are stand-ins: one made-up word that its rule stops. A real file
+        # holds the texts of the person who tests, and stays with that person.
+        probes = os.path.join(folder, f"{prefix}-probes")
+        with open(probes, "w", encoding="utf-8") as f:
+            f.write(training.practice_probes())
+        # The injection payloads of the practice search are stand-ins too: neutral markers, never real SQL. A real
+        # file holds the person's own payloads, graded by them, and stays with that person.
+        injection = os.path.join(folder, f"{prefix}-injection")
+        with open(injection, "w", encoding="utf-8") as f:
+            f.write(training.practice_injection())
+        started.append((practice, [*files, ingest]))
+        target = training.target_of(practice, *files, probes_file=probes, ingest_file=ingest, injection_file=injection)
+        targets.save(target_id, {**target, "id": target_id, "name": title, "maxRate": "20"})
 
     def refresh():
-        for path, token in zip([*files, ingest], (practice.mint(), practice.mint("bob", audience=training.OTHER),
-                                                  practice.mint("carol", tenant=training.OTHER_TENANT),
-                                                  practice.mint("dave", roles=training.INGEST_ROLES))):
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(token)
+        for practice, paths in started:
+            practice.requests = 0                   # a front that stops a caller meets each campaign as a new one
+            for path, token in zip(paths, (practice.mint(), practice.mint("bob", audience=training.OTHER),
+                                           practice.mint("carol", tenant=training.OTHER_TENANT),
+                                           practice.mint("dave", roles=training.INGEST_ROLES))):
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(token)
     refresh()
-    target = training.target_of(practice, *files, probes_file=probes, ingest_file=ingest, injection_file=injection)
-    targets.save(target["id"], {**target, "maxRate": "20"})
     return refresh
 
 

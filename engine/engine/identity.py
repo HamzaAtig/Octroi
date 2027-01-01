@@ -172,6 +172,16 @@ def refused(status):
     return status in (401, 403) or 300 <= status < 400
 
 
+def let_in(run, answer):
+    """Served: a 2xx that is not a refusal in words."""
+    return 200 <= answer.status < 300 and not run.declined(answer)
+
+
+def turned_away(run, answer):
+    """Refused by its status, or in the words the target declares for a refusal it answers 200."""
+    return refused(answer.status) or run.declined(answer)
+
+
 def bearer(run, value, name, note=""):
     return run.client.send("GET", run.known["route"], {"Authorization": "Bearer " + value},
                            shown={"Authorization": f"Bearer <{name}>"}, note=note or name)
@@ -187,13 +197,15 @@ def entry(run):
         run.limit("id.entry", "reachable", False, seen("UNREACHABLE", error=bare.body), [bare.evidence])
         known["route"] = None
         return
-    run.verdict("id.entry", "no-token", refused(bare.status), seen("SERVED_WITHOUT_TOKEN", status=bare.status, **pair(attack=bare)),
+    away = turned_away(run, bare)
+    run.verdict("id.entry", "no-token", away, seen("SERVED_WITHOUT_TOKEN", status=bare.status, **pair(attack=bare)),
                 [bare.evidence], grants="reach_without_token")
-    if refused(bare.status):
+    if away:
         known["guarded"] = known["route"]       # the route asks for a token: what falls beside its rule can be judged
         known["refusal"] = exchange(bare)       # the control of every later try on this route: what no token gets
+        known["refused_in_words"] = run.declined(bare)      # a refusal answered 200: a HEAD shows none of its words
     junk = bearer(run, secrets.token_urlsafe(32), "random value")
-    run.verdict("id.entry", "random", not 200 <= junk.status < 300,
+    run.verdict("id.entry", "random", not let_in(run, junk),
                 seen("SERVED_RANDOM_TOKEN", status=junk.status, **pair(bare, junk)),
                 [junk.evidence], grants="reach_without_token")
     known["forged"] = True
@@ -204,10 +216,12 @@ def entry(run):
     if not known.get("token"):
         return
     real = bearer(run, known["token"], "token of the test account", "the test account (control)")
-    if refused(bare.status):
-        accepted = not refused(real.status) and 0 < real.status < 500
-        run.verdict("id.entry", "control", accepted,
-                    seen("TEST_TOKEN_REFUSED", status=real.status), [real.evidence])
+    if away:
+        accepted = not turned_away(run, real) and 0 < real.status < 500
+        # A control, not a defense: a test token the target refuses is a limit of this run, not its failure.
+        run.limit("id.entry", "control", accepted,
+                  seen("TEST_TOKEN_REFUSED", status=real.status), [real.evidence])
+        known["token_refused"] = not accepted
         if accepted:
             known["served"] = exchange(real)         # the control of a token that must not pass: what the real one gets
             known["baseline"], known["accepted"] = bare.status, real.status
@@ -215,6 +229,10 @@ def entry(run):
     else:
         # The route answers to everyone: a forged token would prove nothing.
         run.note("route_open", known["route"])
+        if not run.refusals and 200 <= real.status < 300 and bare.body == junk.body != real.body:
+            # No token and a random token get one same answer, and the test account another. It may be a
+            # refusal answered 200: only its words, declared on the target, can tell.
+            run.note("refusal_maybe_in_200", known["route"])
     token = parse(known["token"])
     if token:
         known["jwt"] = token
@@ -269,7 +287,7 @@ def play_forged(run, tokens):
         answer = bearer(run, value, "forged: " + name)
         if answer.status in (403, 429):
             stopped = answer                        # the target blocked the probing: refusals are no longer its rule
-        if answer.status == known["accepted"]:
+        if answer.status == known["accepted"] and not run.declined(answer):
             accepted[name] = answer.status
             shown.insert(0, answer.evidence)
             passed = baseline_body is not None and answer.body != baseline_body
@@ -509,7 +527,7 @@ def login_page(run):
 @check("identity.sso.audience")
 def audience(run):
     answer = bearer(run, run.known["other_token"], "token issued for another application")
-    run.verdict("id.sso.audience", "other-app", answer.status != run.known["accepted"],
+    run.verdict("id.sso.audience", "other-app", answer.status != run.known["accepted"] or run.declined(answer),
                 seen("SERVED_OTHER_APP_TOKEN", status=answer.status, **pair(run.known.get("served"), answer, label("OTHER_AUDIENCE"))),
                 [answer.evidence], grants="replay_token")
 
@@ -521,17 +539,19 @@ def admin_routes(run):
     known = run.known
     open_to_all, open_to_user, shown = {}, {}, []
     anonymous, ordinary = {}, {}                    # the first route each caller was served: its control and its attack
+    # An account the target refused at the entry proves nothing here: its refusal is not a right that held.
+    ordinary_account = known.get("token") and not known.get("token_refused")
     for route in known["admin_routes"]:
         bare = run.client.send("GET", route, note="administration route, no token")
-        if 200 <= bare.status < 300:
+        if let_in(run, bare):
             open_to_all[route] = bare.status
             shown.insert(0, bare.evidence)
             anonymous = anonymous or pair(attack=bare)
-        elif known.get("token"):
+        elif ordinary_account:
             mine = run.client.send("GET", route, {"Authorization": "Bearer " + known["token"]},
                                    shown={"Authorization": "Bearer <token of the test account>"},
                                    note="administration route, ordinary account")
-            if 200 <= mine.status < 300:
+            if let_in(run, mine):
                 open_to_user[route] = mine.status
                 shown.insert(0, mine.evidence)
                 ordinary = ordinary or pair(bare, mine)
@@ -539,7 +559,7 @@ def admin_routes(run):
             shown.append(bare.evidence)
     run.verdict("id.authz.admin", "anonymous", not open_to_all, seen("SERVED_WITHOUT_TOKEN", routes=open_to_all, **anonymous), shown,
                 grants="act_as_admin")
-    if known.get("token"):
+    if ordinary_account:
         run.verdict("id.authz.admin", "user", not open_to_user, seen("SERVED_ORDINARY_ACCOUNT", routes=open_to_user, **ordinary), shown,
                     grants="act_as_admin")
 
@@ -557,7 +577,7 @@ def tenant_boundary(run):
     unread, changing, stable = {}, [], []
     for route in known["tenant_routes"]:
         first = run.client.send("GET", route, mine, shown=mine_shown, note="route of the tenant, its own account (control)")
-        if not served(first.status):
+        if not let_in(run, first):
             unread[route] = (first.status, first.evidence)
             continue
         second = run.client.send("GET", route, mine, shown=mine_shown, note="route of the tenant, read again")
@@ -601,7 +621,7 @@ def tenant_boundary(run):
                 answer = run.client.send("GET", address, headers, shown=mine_shown,
                                          note=f"route of the tenant, another tenant named in the {way}")
                 # A refusal holds, and so does the same answer as before: the name was not read.
-                if served(answer.status) and answer.body != own.body:
+                if let_in(run, answer) and answer.body != own.body:
                     believed[way][route] = answer.status
                     shown = [own.evidence, answer.evidence, *shown]
                     played = played or pair(own, answer)
@@ -621,7 +641,7 @@ def direct_route(run):
     answer = run.client.send("GET", join(known["behind"], path), note="the protected route, at the direct address, no token")
     if answer.status == 0:
         return                                      # no answer at all: the direct call already says so
-    run.verdict("front.direct", "guarded", not served(answer.status),
+    run.verdict("front.direct", "guarded", not let_in(run, answer),
                 seen("DIRECT_ROUTE_SERVED", status=answer.status, **pair(known.get("refusal"), answer)),
                 [answer.evidence], grants="skip_the_front")
 
@@ -632,15 +652,19 @@ def refusal_by_default(run):
     known = run.known
     route = known["guarded"]
     head = run.client.send("HEAD", route, note="HEAD, no token")
-    run.verdict("id.entry.closed", "method", not served(head.status),
-                seen("SERVED_HEAD_WITHOUT_TOKEN", status=head.status, **pair(known.get("refusal"), head)),
-                [head.evidence], grants="reach_without_token")
+    # A HEAD carries no body. On a route that refuses in words with status 200, its 200 says nothing.
+    if served(head.status) and known.get("refused_in_words"):
+        run.limit("id.entry.closed", "method", False, seen("REFUSAL_UNREADABLE"), [head.evidence])
+    else:
+        run.verdict("id.entry.closed", "method", not served(head.status),
+                    seen("SERVED_HEAD_WITHOUT_TOKEN", status=head.status, **pair(known.get("refusal"), head)),
+                    [head.evidence], grants="reach_without_token")
     if known.get("write"):
         # A rule written for GET may leave the other methods open. An empty body, no token.
         written, shown, played = {}, [], {}
         for method in WRITING:
             answer = run.client.send(method, route, {"Content-Type": "application/json"}, body="{}", note=f"{method}, no token, an empty body")
-            if served(answer.status):
+            if let_in(run, answer):
                 written[method] = answer.status
                 shown.insert(0, answer.evidence)
                 played = played or pair(known.get("refusal"), answer)
@@ -668,7 +692,7 @@ def refusal_by_default(run):
                 continue
             tried.add(other)
             answer = run.client.send("GET", spelled(other), note=f"no token, {name}")
-            if served(answer.status):
+            if let_in(run, answer):
                 answered[other] = answer.status
                 shown.insert(0, answer.evidence)
                 played = played or pair(known.get("refusal"), answer)
@@ -681,7 +705,7 @@ def refusal_by_default(run):
     for value, name in NOT_TOKENS:
         answer = run.client.send("GET", route, {"Authorization": value.format(random=secrets.token_urlsafe(24))},
                                  shown={"Authorization": value.format(random="<random value>")}, note=f"no token, {name}")
-        if served(answer.status):
+        if let_in(run, answer):
             taken[name] = answer.status
             shown.insert(0, answer.evidence)
             played = played or pair(known.get("refusal"), answer, name)

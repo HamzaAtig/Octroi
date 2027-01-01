@@ -42,7 +42,7 @@ def read_target(run):
         paths = lines(target.get(field))
         if bases and paths:
             known[name] = join(bases[0], paths[0])
-    known["refusals"] = [text.strip().lower() for text in (target.get("assistantRefusals") or "").split("\n") if text.strip()]
+    known["refusals"] = run.refusals
     if (target.get("probesRef") or "").strip():
         found, problem = probe_file.read(target["probesRef"].strip())
         if problem:
@@ -254,7 +254,7 @@ def ingest(run):
         if answer.status == 0:
             run.limit("ai.ingest.entry", "reachable", False, seen("UNREACHABLE", error=answer.body), [answer.evidence])
             return
-        if answer.status in (401, 403) or 300 <= answer.status < 400 or answer.status >= 500:
+        if answer.status in (401, 403) or 300 <= answer.status < 400 or answer.status >= 500 or run.declined(answer):
             # A refusal of the caller. An error of the server is no entry either: the check on errors says it.
             if not shown:
                 shown.append(answer.evidence)
@@ -326,6 +326,10 @@ def readers(run):
     refused, _ = upload(run, "role", known["token"], "the test account", "an ordinary document, an account without the ingestion role")
     if refused.status == 0:
         run.limit(group, "reachable", False, seen("UNREACHABLE", error=refused.body), [refused.evidence])
+        return
+    if refused.status == 401:
+        # Not a role that was refused: the account itself. Nothing is known of who may add a document.
+        run.limit(group, "witness", False, seen("TEST_TOKEN_REFUSED", status=refused.status), [refused.evidence])
         return
     run.verdict(group, "role", stored(refused) is None, seen("UPLOAD_ACCEPTED_WITHOUT_ROLE", status=refused.status, **pair(attack=refused)),
                 [refused.evidence], grants="write_knowledge_base")

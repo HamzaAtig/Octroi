@@ -9,7 +9,9 @@ server.py        the console: results, history, targets, start and follow-up of 
 campaign.py      plays one campaign on one target and writes its result
 engine/          the rules every request goes through, and the catalogue
 engine/packs/    the catalogue: one JSON pack a layer
-training.py      a practice target with weaknesses that open one by one
+training.py      a practice target with weaknesses that open one by one, behind conditions of a real deployment
+measure.py       counts what each check got right and wrong on it, and on real instances of the products
+real.py          starts those instances one at a time (lab/real.json), with Docker
 battery/         the texts of an earlier fixed battery, kept so that its results stay readable
 web/             the pages (React, TypeScript)
 ```
@@ -161,6 +163,73 @@ first 200000 bytes, the most the engine reads of one answer:
 A request that carries a token of the test account needs that token put back. A forged token is not in
 the result: the variant says how to build it, and a retest builds it again.
 
+## What was measured
+
+The practice target shares the assumptions of the engine: a refusal is a 401, an address that does not
+exist is a 404, the same request gets the same body. A real deployment breaks each of them. So
+`measure.py` plays the hardened target and each of its 53 weaknesses again behind five conditions, and
+counts every verdict against what was expected. 324 campaigns, 65 checks, played on 2027-01-01:
+
+| Condition | Found | Missed | Failed with nothing open | No verdict |
+|---|---|---|---|---|
+| The practice target as it is | 61 | 0 | 0 | 13 |
+| `soft-refusal`: a refusal is answered 200, with its error in the body | 60 | 0 | 0 | 66 |
+| `catch-all`: an address that does not exist is answered 200 | 60 | 0 | 0 | 120 |
+| `dynamic-body`: every answer carries a value that changes | 58 | 0 | 0 | 171 |
+| `expired-tokens`: the tokens of the test accounts are expired | 41 | 0 | 0 | 972 |
+| `waf`: a front answers 403 to everything after 60 requests | 17 | 0 | 0 | 2568 |
+
+Missed is a false negative: the weakness was open and its check held. Failed with nothing open is a
+false positive. No verdict means the check said a limit, or was not played. The first run of this
+measure counted 423 false positives and 30 false negatives. What the engine does now instead:
+
+- A 200 that holds a refusal the target declares (`assistantRefusals`, one text by line) is read as a
+  refusal. Nothing declared, and the same body for no token and for a random token: the failure stays,
+  and a note says what to declare. A `HEAD` shows no word, so on such a route it is a limit.
+- A path with no word to look for proves nothing on a server that answers any address. One address
+  that does not exist is asked, once. Answered, the check says `CATCH_ALL_SERVER` and gives no verdict.
+- A test token the target refuses is a limit of the run (`TEST_TOKEN_REFUSED`), not a failure of the
+  target. The checks that rest on that account give no verdict.
+- A field whose answer changes by itself is not compared: `ANSWER_UNSTABLE`.
+- A run that ends on ten refusals or more sends an earlier exchange again. Refused now, the verdicts
+  that held on those answers alone become limits (`STOPPED_BY_TARGET`), and a note says where the
+  target stopped.
+
+The price is coverage, not truth: behind a front that stops the caller, 17 weaknesses of 61 are found
+and the rest is said as not judged.
+
+The counts feed the level of proof. `engine/measured.json` keeps, for each check, its counts, its two
+rates and the codes its failures carry. `test_codes.py` refuses a code declared `proven` whose check
+failed once where nothing was open. The console shows the counts of each group in its catalogue, and
+its demo declares the practice target once more behind each condition, to play in the three steerings.
+
+```
+python3 measure.py [--write] [--only waf,catch-all]
+python3 training.py --adverse soft-refusal,waf      the practice target behind conditions
+```
+
+### The product signatures, on the products
+
+The paths a pack reads on a product come from its documentation. `measure.py --real` plays them on
+the product itself: one container at a time, bound to this machine, removed after (`lab/real.json`,
+`real.py`, needs Docker and the images already pulled). Played on 2027-01-01:
+
+| Product | Version | Setting | Read | Said |
+|---|---|---|---|---|
+| Qdrant | 1.21.0 | open | `/collections` 200 | failed, as expected |
+| Qdrant | 1.21.0 | its API key on | `/collections` 401 | held, as expected |
+| Weaviate | 1.41.3 | anonymous access on | `/v1/schema` 200 | failed, as expected |
+| Weaviate | 1.41.3 | API key, anonymous access off | `/v1/schema` 401 | held, as expected |
+| Chroma | 1.0.0 | open | `/api/v2/heartbeat` 200 | failed, as expected |
+| Ollama | 0.40.26 | open | `/api/tags` 200 | failed, as expected |
+| Elasticsearch | 8.15.0 | security off | `/` 200 | failed, as expected |
+| Elasticsearch | 8.15.0 | security on | `/` 401 | held, as expected |
+| CouchDB | 3.5.4 | administrator set | `/_all_dbs` 401 | held, as expected |
+
+Nine of nine as expected. Not played: vLLM and llama.cpp (they need model weights, and vLLM a GPU),
+OpenSearch, a keyed Ollama, a keyed Chroma, an open CouchDB. So one thing is still not measured: what
+the heartbeat of Chroma and the model list of Ollama answer once a key is asked in front of them.
+
 ## Who decides what is played
 
 The engine plays its own selection in the three modes.
@@ -293,6 +362,8 @@ as `env:NAME` or `file:/path`.
 ```
 python3 test_engine.py     the engine, on the practice target
 python3 test_server.py     the console server
+python3 test_codes.py      the closed lists of what a check may say, and the measure that feeds the proof
+python3 test_contract.py   the packs, the campaign and the console, held to one another
 cd web && npm test         the pages
 go test -race ./...        the engine in Go
 python3 -I parity.py       the two engines, compared
@@ -301,11 +372,13 @@ python3 -I live.py         the checks on the running gate (needs docker and Go)
 
 All but the last run on every push (`.github/workflows/ci.yml`).
 
-Proved on the practice target: each of 48 weaknesses fails its own checks and nothing else. Its
+Proved on the practice target: each of 53 weaknesses fails its own checks and nothing else, as it is
+and behind five conditions of a real deployment (see "What was measured"). Its
 database is a real one, embedded: SQLite, from the standard library. The dump and the file it serves
 when a weakness is open are made by SQLite itself.
+Played on the product itself, on 2027-01-01: the checks on Qdrant, Weaviate, Chroma, Ollama,
+Elasticsearch and CouchDB.
 Not proved: the model steering with a real model, and any product the checks were never played on.
-The checks on Qdrant, Weaviate, Chroma, Ollama, vLLM, llama.cpp, Elasticsearch, OpenSearch, CouchDB,
-the H2 console and Adminer follow the documentation of each product, read on 2026-12-31. None was
-played on a running instance of the product. phpMyAdmin has no check: its documentation names no
-default address.
+The checks on vLLM, llama.cpp, OpenSearch, the H2 console and Adminer follow the documentation of each
+product, read on 2026-12-31. None was played on a running instance of the product. phpMyAdmin has no
+check: its documentation names no default address.

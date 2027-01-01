@@ -229,7 +229,7 @@ def fired(run, point, payload, control):
 def injection(run):
     points, payloads = run.known["injection_points"], run.known["injection_payloads"]
     reached, failed_control, stopped, played = {}, {}, None, {}
-    proof = []
+    proof, unstable = [], {}
     for point in points:
         base = inject(run, point, NEUTRAL, f"a neutral value in {point['field']}", False)
         if blocked(base.status):
@@ -240,7 +240,18 @@ def injection(run):
             proof.append(base.evidence)
             continue
         control = {"status": base.status, "body": base.body, "ms": run.client.evidence[-1]["ms"]}
+        steady = True
+        if any(payload["kind"] == "boolean" for payload in payloads):
+            # A boolean payload is read by comparing bodies. The neutral value is asked again: on a field
+            # whose answer changes by itself, two bodies that differ show nothing.
+            again = inject(run, point, NEUTRAL, f"a neutral value in {point['field']}, read again", False)
+            steady = again.status == base.status and again.body == base.body
+            if not steady:
+                unstable[f"{point['method']} {point['path']} {point['field']}"] = again.status
+                proof.append(again.evidence)
         for payload in payloads:
+            if payload["kind"] == "boolean" and not steady:
+                continue
             hit, block = fired(run, point, payload, control)
             if block is not None:
                 stopped = stopped or block
@@ -255,6 +266,10 @@ def injection(run):
     if failed_control:
         run.limit("app.injection", "control", False,
                   seen("INJECTION_CONTROL_FAILED", points=failed_control), proof[:4])
+    if unstable:
+        run.limit("app.injection", "unstable", False, seen("ANSWER_UNSTABLE", routes=sorted(unstable)), proof[:4])
+        if not reached:
+            return                      # a kind could not be read: the field is not held, the limit says why
     if stopped is not None and not reached:
         # A block is not a clean check. The field is not held; it is stopped, and said so, to replay it slower.
         run.limit("app.injection", "stopped", True,

@@ -497,6 +497,10 @@
     "stopped": {
      "en": "the target stopped the probing",
      "fr": "la cible a arrêté le sondage"
+    },
+    "unstable": {
+     "en": "each declared field gives the same answer to the same value",
+     "fr": "chaque champ déclaré donne la même réponse à la même valeur"
     }
    }
   }

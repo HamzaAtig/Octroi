@@ -100,6 +100,12 @@ export default function Catalogue() {
                             {t("catalogue.last.held", { held, total: checks.length })}
                           </StateWord>}
                     </div>
+                    {suite === "campaign" && (
+                      <p className="mt-2 text-xs text-lab-ink2">
+                        <span className="text-lab-muted">{t("catalogue.measured")} : </span>
+                        {group.measured ? t("catalogue.measured.text", { ...group.measured }) : t("catalogue.measured.none")}
+                      </p>
+                    )}
                     {checks.length > 0 && (
                       <details className="mt-2">
                         <summary className="cursor-pointer text-xs text-lab-ink2 hover:text-lab-ink">{t("catalogue.checks", { n: checks.length })}</summary>

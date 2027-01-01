@@ -20,6 +20,8 @@ KEPT_HEADERS = ("server", "x-powered-by", "www-authenticate", "location", "conte
                 "access-control-allow-credentials", "vary",
                 "via", "x-application-context", "x-content-type-options", "referrer-policy", "permissions-policy", "allow")
 BODY_KEPT = 600
+BLOCKED = (403, 429)                    # what a target answers once it stopped the caller
+BLOCKED_TAIL = 10                       # a run that ends on this many of them is looked at again
 BODY_READ = 200000                      # the most that is read of one answer: its size and digest are of that much
 # What an answer may hold that must not be copied into a result file: a value next to a name that says
 # it is a secret, and anything shaped like a signed token. The name is kept, the value is not.
@@ -317,12 +319,55 @@ class Run:
         self.forced = {}                # check id -> who asked for it (human, llm) though the engine would leave it aside
         self.decisions = []             # who decided what, as codes and counts: the trace of the steering
         self.accounts_read = set()      # the test accounts whose secret was already asked for
+        # How the target words a refusal it answers with status 200, as the person declared it.
+        self.refusals = [text.strip().lower() for text in (target.get("assistantRefusals") or "").split("\n") if text.strip()]
+        self.settled = False
         self.started = time.time()
         for row in target.get("services") or []:
             self.known.setdefault(row.get("kind"), row.get("url"))      # the first address of each kind
         for layer in self.layers:
             if layer in PREPARE:
                 PREPARE[layer](self)
+
+    def declined(self, answer):
+        """Whether a 2xx answer is a refusal in words: it holds one of the texts the target declares."""
+        return 200 <= answer.status < 300 and any(text in answer.body.lower() for text in self.refusals)
+
+    def settle(self):
+        """A target that stops the caller answers 403 or 429 to everything from then on. A check played
+        after that held nothing: it was not answered. When the run ends on such answers, an exchange that
+        was answered before is sent again. Refused now, the held verdicts that rest only on those answers
+        become limits, and the result says where the target stopped."""
+        if self.settled:
+            return
+        self.settled = True
+        records = self.client.evidence
+        tail = 0
+        while tail < len(records) and records[-1 - tail]["status"] in BLOCKED:
+            tail += 1
+        if tail < BLOCKED_TAIL or tail == len(records):
+            return                      # no such end, or nothing else was ever answered: that is the rule of the target
+        first = len(records) - tail
+        before = next((r for r in records[:first] if r["method"] == "GET" and not r["sent"] and not r["sentBody"]
+                       and r["status"] and r["status"] not in BLOCKED and "<" not in r["url"]), None)
+        if before is None:
+            return                      # no exchange to confirm with
+        try:
+            again = self.client.send("GET", before["url"], note="an exchange answered before, sent again (control)")
+        except OutOfScope:
+            return
+        if again.status not in BLOCKED:
+            return
+        blocked, kept = {r["id"] for r in records[first:]}, []
+        for verdict in self.verdicts:
+            if verdict["ok"] and verdict["evidence"] and set(verdict["evidence"]) <= blocked:
+                detail = seen("STOPPED_BY_TARGET", status=again.status, probe=tail)
+                self.limits.append({"finding": verdict["finding"], "name": verdict["name"], "held": True,
+                                    "detail": self.client.clean(detail)[:900], "evidence": verdict["evidence"], **self.observed(detail)})
+            else:
+                kept.append(verdict)
+        self.verdicts = kept
+        self.note("stopped_by_target", records[first]["id"])
 
     def note(self, code, about=""):
         self.notes.append({"code": code, "about": self.client.clean(about)[:200]})
@@ -415,6 +460,7 @@ class Run:
         return chains.build(self)
 
     def result(self, steering):
+        self.settle()
         passed = sum(v["ok"] for v in self.verdicts)
         # The headline: attacks proven, signals to confirm, and what was declared or is a mere posture.
         # passed/total stays below, for the inside. coverage: what was played of what applied to the target.

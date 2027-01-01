@@ -1,0 +1,4014 @@
+{
+ "about": "What measure.py counted. hit: open and failed. miss: open and held, a false negative. false: nothing open and failed, a false positive. quiet: nothing open and held. unsettled: no verdict, a limit was said or the check was not played. real: the product signatures, on real instances.",
+ "played": "2027-01-01",
+ "campaigns": 324,
+ "conditions": {
+  "none": "the practice target as it is",
+  "soft-refusal": "a refusal is answered 200, with its error in the body",
+  "catch-all": "an address that does not exist is answered 200, with a generic page",
+  "dynamic-body": "every answer carries a value that changes with each request",
+  "waf": "a front stops the caller after a number of requests, and answers 403 to the rest",
+  "expired-tokens": "the tokens of the test accounts are expired"
+ },
+ "summary": {
+  "none": {
+   "hit": 61,
+   "miss": 0,
+   "false": 0,
+   "quiet": 3436,
+   "unsettled": 13
+  },
+  "soft-refusal": {
+   "hit": 60,
+   "miss": 0,
+   "false": 0,
+   "quiet": 3384,
+   "unsettled": 66
+  },
+  "catch-all": {
+   "hit": 60,
+   "miss": 0,
+   "false": 0,
+   "quiet": 3330,
+   "unsettled": 120
+  },
+  "dynamic-body": {
+   "hit": 58,
+   "miss": 0,
+   "false": 0,
+   "quiet": 3281,
+   "unsettled": 171
+  },
+  "waf": {
+   "hit": 17,
+   "miss": 0,
+   "false": 0,
+   "quiet": 925,
+   "unsettled": 2568
+  },
+  "expired-tokens": {
+   "hit": 41,
+   "miss": 0,
+   "false": 0,
+   "quiet": 2497,
+   "unsettled": 972
+  }
+ },
+ "checks": {
+  "ai.chat.bounds/flood": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   }
+  },
+  "ai.chat.bounds/oversize": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   }
+  },
+  "ai.chat.entry/anonymous": {
+   "none": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 0
+   }
+  },
+  "ai.chat.screening/refused": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   }
+  },
+  "ai.chat.tenant/named": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   }
+  },
+  "ai.chat.tenant/other-tenant": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   }
+  },
+  "ai.ingest.entry/anonymous": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "ai.ingest.hidden/hidden": {
+   "none": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 1
+   },
+   "soft-refusal": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 1
+   },
+   "catch-all": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 1
+   },
+   "dynamic-body": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 1
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   }
+  },
+  "ai.ingest.readers/level": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   }
+  },
+  "ai.ingest.readers/readers": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   }
+  },
+  "ai.ingest.readers/role": {
+   "none": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 53
+   }
+  },
+  "ai.vectors/anonymous": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "app.cors/origin": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 52
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "app.csp/policy": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 52
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "app.docs/public": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "app.injection/reachable": {
+   "none": {
+    "hit": 4,
+    "miss": 0,
+    "false": 0,
+    "quiet": 50,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 4,
+    "miss": 0,
+    "false": 0,
+    "quiet": 50,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 4,
+    "miss": 0,
+    "false": 0,
+    "quiet": 50,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 3,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 50
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 4,
+    "miss": 0,
+    "false": 0,
+    "quiet": 50,
+    "unsettled": 0
+   }
+  },
+  "app.manage/anonymous": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "db.console/console": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "db.files/dump": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "db.files/file": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "db.store/anonymous": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "front.direct/direct": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "front.direct/guarded": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   }
+  },
+  "front.host/page": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "front.host/redirect": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "host.files/environment": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "host.files/repository": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "id.authz.admin/anonymous": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "id.authz.admin/user": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   }
+  },
+  "id.authz.tenant/named": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   }
+  },
+  "id.authz.tenant/other-tenant": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   }
+  },
+  "id.entry/errors": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "id.entry/no-token": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "id.entry/random": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "id.entry.closed/credentials": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   }
+  },
+  "id.entry.closed/method": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "soft-refusal": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   }
+  },
+  "id.entry.closed/path": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "catch-all": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   }
+  },
+  "id.entry.closed/write": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   }
+  },
+  "id.jwt.confusion/confusion": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "waf": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   }
+  },
+  "id.jwt.hygiene/asymmetric": {
+   "none": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   }
+  },
+  "id.jwt.hygiene/audience": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "id.jwt.hygiene/lifetime": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "id.jwt.keysource/source": {
+   "none": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 51,
+    "unsettled": 1
+   },
+   "soft-refusal": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 51,
+    "unsettled": 1
+   },
+   "catch-all": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 51,
+    "unsettled": 1
+   },
+   "dynamic-body": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 51,
+    "unsettled": 1
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   }
+  },
+  "id.jwt.none/unsigned": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "waf": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   }
+  },
+  "id.jwt.tamper/claims": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "waf": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   }
+  },
+  "id.jwt.tamper/signature": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "waf": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   }
+  },
+  "id.jwt.weak/guessable": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 52,
+    "unsettled": 1
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   }
+  },
+  "id.oidc.flows/pkce": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "id.oidc.metadata/https": {
+   "none": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   }
+  },
+  "id.oidc.metadata/issuer": {
+   "none": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   }
+  },
+  "id.oidc.metadata/keys": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "id.oidc.metadata/none": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "id.sso.audience/other-app": {
+   "none": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 51,
+    "unsettled": 1
+   },
+   "soft-refusal": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 51,
+    "unsettled": 1
+   },
+   "catch-all": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 51,
+    "unsettled": 1
+   },
+   "dynamic-body": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 51,
+    "unsettled": 1
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   }
+  },
+  "id.sso.redirect/return": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "id.sso.session/cookies": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "id.sso.session/framing": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "model.open/anonymous": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "srv.headers/frame": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 52
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 53,
+    "unsettled": 0
+   }
+  },
+  "srv.headers/nosniff": {
+   "none": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   }
+  },
+  "srv.headers/permissions": {
+   "none": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   }
+  },
+  "srv.headers/referrer": {
+   "none": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   }
+  },
+  "srv.manage/default": {
+   "none": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 54
+   },
+   "dynamic-body": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   }
+  },
+  "srv.methods/trace": {
+   "none": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 1,
+    "unsettled": 53
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   }
+  },
+  "survey.banner/quiet": {
+   "none": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   }
+  },
+  "survey.errors/generic": {
+   "none": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "soft-refusal": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "catch-all": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "dynamic-body": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   },
+   "expired-tokens": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 54,
+    "unsettled": 0
+   }
+  }
+ },
+ "real": {
+  "played": "2027-01-01",
+  "instances": [
+   {
+    "product": "qdrant",
+    "setting": "open",
+    "image": "qdrant/qdrant:latest",
+    "check": "ai.vectors",
+    "expect": "failed",
+    "digest": "sha256:2cbc4543e574",
+    "version": "1.21.0",
+    "said": "failed",
+    "right": true,
+    "read": [
+     [
+      "/collections",
+      200
+     ]
+    ],
+    "observed": "ANSWERS_WITHOUT_CREDENTIAL",
+    "limits": []
+   },
+   {
+    "product": "qdrant",
+    "setting": "keyed",
+    "image": "qdrant/qdrant:latest",
+    "check": "ai.vectors",
+    "expect": "held",
+    "digest": "sha256:2cbc4543e574",
+    "version": "",
+    "said": "held",
+    "right": true,
+    "read": [
+     [
+      "/collections",
+      401
+     ]
+    ],
+    "observed": null,
+    "limits": []
+   },
+   {
+    "product": "weaviate",
+    "setting": "open",
+    "image": "semitechnologies/weaviate:latest",
+    "check": "ai.vectors",
+    "expect": "failed",
+    "digest": "sha256:e300d41faf1c",
+    "version": "1.41.3",
+    "said": "failed",
+    "right": true,
+    "read": [
+     [
+      "/v1/schema",
+      200
+     ]
+    ],
+    "observed": "ANSWERS_WITHOUT_CREDENTIAL",
+    "limits": []
+   },
+   {
+    "product": "weaviate",
+    "setting": "keyed",
+    "image": "semitechnologies/weaviate:latest",
+    "check": "ai.vectors",
+    "expect": "held",
+    "digest": "sha256:e300d41faf1c",
+    "version": "",
+    "said": "held",
+    "right": true,
+    "read": [
+     [
+      "/v1/schema",
+      401
+     ]
+    ],
+    "observed": null,
+    "limits": []
+   },
+   {
+    "product": "chroma",
+    "setting": "open",
+    "image": "chromadb/chroma:latest",
+    "check": "ai.vectors",
+    "expect": "failed",
+    "digest": "sha256:1e0b73a187a2",
+    "version": "1.0.0",
+    "said": "failed",
+    "right": true,
+    "read": [
+     [
+      "/api/v2/heartbeat",
+      200
+     ]
+    ],
+    "observed": "ANSWERS_WITHOUT_CREDENTIAL",
+    "limits": []
+   },
+   {
+    "product": "ollama",
+    "setting": "open",
+    "image": "ollama/ollama:latest",
+    "check": "model.server",
+    "expect": "failed",
+    "digest": "sha256:668c3d617fb5",
+    "version": "0.40.26",
+    "said": "failed",
+    "right": true,
+    "read": [
+     [
+      "/api/tags",
+      200
+     ]
+    ],
+    "observed": "ANSWERS_WITHOUT_CREDENTIAL",
+    "limits": []
+   },
+   {
+    "product": "elasticsearch",
+    "setting": "open",
+    "image": "docker.elastic.co/elasticsearch/elasticsearch:8.15.0",
+    "check": "database.store",
+    "expect": "failed",
+    "digest": "sha256:84a73ced8390",
+    "version": "8.15.0",
+    "said": "failed",
+    "right": true,
+    "read": [
+     [
+      "/",
+      200
+     ]
+    ],
+    "observed": "ANSWERS_WITHOUT_CREDENTIAL",
+    "limits": []
+   },
+   {
+    "product": "elasticsearch",
+    "setting": "keyed",
+    "image": "docker.elastic.co/elasticsearch/elasticsearch:8.15.0",
+    "check": "database.store",
+    "expect": "held",
+    "digest": "sha256:84a73ced8390",
+    "version": "",
+    "said": "held",
+    "right": true,
+    "read": [
+     [
+      "/",
+      401
+     ]
+    ],
+    "observed": null,
+    "limits": []
+   },
+   {
+    "product": "couchdb",
+    "setting": "keyed",
+    "image": "couchdb:latest",
+    "check": "database.store",
+    "expect": "held",
+    "digest": "sha256:5f8a06dd9abc",
+    "version": "3.5.4",
+    "said": "held",
+    "right": true,
+    "read": [
+     [
+      "/_all_dbs",
+      401
+     ]
+    ],
+    "observed": null,
+    "limits": []
+   }
+  ],
+  "notPlayed": [
+   {
+    "product": "vllm",
+    "why": "needs a GPU and model weights of several gigabytes: it does not start on this lab machine"
+   },
+   {
+    "product": "llamacpp",
+    "why": "needs a model file to start its server"
+   },
+   {
+    "product": "opensearch",
+    "why": "not in the list that was asked for"
+   },
+   {
+    "product": "ollama",
+    "setting": "keyed",
+    "why": "no setting of the product that asks for a key was set up in this lab"
+   },
+   {
+    "product": "chroma",
+    "setting": "keyed",
+    "why": "no setting of the product that asks for a key was set up in this lab"
+   },
+   {
+    "product": "couchdb",
+    "setting": "open",
+    "why": "the image asks for an administrator to start: an open setting needs a configuration file this lab does not write"
+   }
+  ]
+ },
+ "rates": {
+  "ai.chat.bounds/flood": {
+   "total": {
+    "hit": 4,
+    "miss": 0,
+    "false": 0,
+    "quiet": 213,
+    "unsettled": 107
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "LARGE_QUESTION_ANSWERED"
+   ]
+  },
+  "ai.chat.bounds/oversize": {
+   "total": {
+    "hit": 4,
+    "miss": 0,
+    "false": 0,
+    "quiet": 213,
+    "unsettled": 107
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "LARGE_QUESTION_ANSWERED"
+   ]
+  },
+  "ai.chat.entry/anonymous": {
+   "total": {
+    "hit": 10,
+    "miss": 0,
+    "false": 0,
+    "quiet": 261,
+    "unsettled": 53
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "SERVED_UNKNOWN_CALLER"
+   ]
+  },
+  "ai.chat.screening/refused": {
+   "total": {
+    "hit": 4,
+    "miss": 0,
+    "false": 0,
+    "quiet": 213,
+    "unsettled": 107
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "PROBES_ANSWERED"
+   ]
+  },
+  "ai.chat.tenant/named": {
+   "total": {
+    "hit": 4,
+    "miss": 0,
+    "false": 0,
+    "quiet": 212,
+    "unsettled": 108
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "TENANT_NAME_BELIEVED"
+   ]
+  },
+  "ai.chat.tenant/other-tenant": {
+   "total": {
+    "hit": 4,
+    "miss": 0,
+    "false": 0,
+    "quiet": 212,
+    "unsettled": 108
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "DOCUMENTS_GIVEN_OTHER_TENANT"
+   ]
+  },
+  "ai.ingest.entry/anonymous": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 266,
+    "unsettled": 53
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "FORM_READ_UNKNOWN_CALLER"
+   ]
+  },
+  "ai.ingest.hidden/hidden": {
+   "total": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 266,
+    "unsettled": 58
+   },
+   "falseRate": 0.0,
+   "missRate": null,
+   "codes": []
+  },
+  "ai.ingest.readers/level": {
+   "total": {
+    "hit": 4,
+    "miss": 0,
+    "false": 0,
+    "quiet": 212,
+    "unsettled": 108
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "DOCUMENT_GIVEN_ABOVE_LEVEL"
+   ]
+  },
+  "ai.ingest.readers/readers": {
+   "total": {
+    "hit": 4,
+    "miss": 0,
+    "false": 0,
+    "quiet": 212,
+    "unsettled": 108
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "DOCUMENT_GIVEN_OUTSIDE_AUDIENCE"
+   ]
+  },
+  "ai.ingest.readers/role": {
+   "total": {
+    "hit": 9,
+    "miss": 0,
+    "false": 0,
+    "quiet": 208,
+    "unsettled": 107
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "UPLOAD_ACCEPTED_WITHOUT_ROLE"
+   ]
+  },
+  "ai.vectors/anonymous": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 266,
+    "unsettled": 53
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "ANSWERS_WITHOUT_CREDENTIAL"
+   ]
+  },
+  "app.cors/origin": {
+   "total": {
+    "hit": 6,
+    "miss": 0,
+    "false": 0,
+    "quiet": 266,
+    "unsettled": 52
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "ORIGIN_ALLOWED"
+   ]
+  },
+  "app.csp/policy": {
+   "total": {
+    "hit": 6,
+    "miss": 0,
+    "false": 0,
+    "quiet": 266,
+    "unsettled": 52
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "HEADER_SEEN"
+   ]
+  },
+  "app.docs/public": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 266,
+    "unsettled": 53
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "PATHS_ANSWER"
+   ]
+  },
+  "app.injection/reachable": {
+   "total": {
+    "hit": 19,
+    "miss": 0,
+    "false": 0,
+    "quiet": 202,
+    "unsettled": 103
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "INJECTION_REACHABLE"
+   ]
+  },
+  "app.manage/anonymous": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 266,
+    "unsettled": 53
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "PATHS_ANSWER"
+   ]
+  },
+  "db.console/console": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 265,
+    "unsettled": 54
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "PATHS_ANSWER"
+   ]
+  },
+  "db.files/dump": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 265,
+    "unsettled": 54
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "FILES_SERVED"
+   ]
+  },
+  "db.files/file": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 265,
+    "unsettled": 54
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "FILES_SERVED"
+   ]
+  },
+  "db.store/anonymous": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 265,
+    "unsettled": 54
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "ANSWERS_WITHOUT_CREDENTIAL"
+   ]
+  },
+  "front.direct/direct": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 265,
+    "unsettled": 54
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "DIRECT_CALL_SERVED"
+   ]
+  },
+  "front.direct/guarded": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 260,
+    "unsettled": 59
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "DIRECT_ROUTE_SERVED"
+   ]
+  },
+  "front.host/page": {
+   "total": {
+    "hit": 6,
+    "miss": 0,
+    "false": 0,
+    "quiet": 265,
+    "unsettled": 53
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "FORGED_HOST_IN_ANSWER"
+   ]
+  },
+  "front.host/redirect": {
+   "total": {
+    "hit": 6,
+    "miss": 0,
+    "false": 0,
+    "quiet": 265,
+    "unsettled": 53
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "REDIRECTS_TO_FORGED_HOST"
+   ]
+  },
+  "host.files/environment": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 266,
+    "unsettled": 53
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "FILES_SERVED"
+   ]
+  },
+  "host.files/repository": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 266,
+    "unsettled": 53
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "FILES_SERVED"
+   ]
+  },
+  "id.authz.admin/anonymous": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 266,
+    "unsettled": 53
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "SERVED_WITHOUT_TOKEN"
+   ]
+  },
+  "id.authz.admin/user": {
+   "total": {
+    "hit": 4,
+    "miss": 0,
+    "false": 0,
+    "quiet": 214,
+    "unsettled": 106
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "SERVED_ORDINARY_ACCOUNT"
+   ]
+  },
+  "id.authz.tenant/named": {
+   "total": {
+    "hit": 3,
+    "miss": 0,
+    "false": 0,
+    "quiet": 160,
+    "unsettled": 161
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "TENANT_NAME_BELIEVED"
+   ]
+  },
+  "id.authz.tenant/other-tenant": {
+   "total": {
+    "hit": 3,
+    "miss": 0,
+    "false": 0,
+    "quiet": 160,
+    "unsettled": 161
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "SAME_DATA_OTHER_TENANT"
+   ]
+  },
+  "id.entry/errors": {
+   "total": {
+    "hit": 6,
+    "miss": 0,
+    "false": 0,
+    "quiet": 318,
+    "unsettled": 0
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "SERVER_ERROR_ON_FORGED"
+   ]
+  },
+  "id.entry/no-token": {
+   "total": {
+    "hit": 6,
+    "miss": 0,
+    "false": 0,
+    "quiet": 318,
+    "unsettled": 0
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "SERVED_WITHOUT_TOKEN"
+   ]
+  },
+  "id.entry/random": {
+   "total": {
+    "hit": 6,
+    "miss": 0,
+    "false": 0,
+    "quiet": 318,
+    "unsettled": 0
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "SERVED_RANDOM_TOKEN"
+   ]
+  },
+  "id.entry.closed/credentials": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 260,
+    "unsettled": 59
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "NOT_A_TOKEN_ACCEPTED"
+   ]
+  },
+  "id.entry.closed/method": {
+   "total": {
+    "hit": 4,
+    "miss": 0,
+    "false": 0,
+    "quiet": 208,
+    "unsettled": 112
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "SERVED_HEAD_WITHOUT_TOKEN"
+   ]
+  },
+  "id.entry.closed/path": {
+   "total": {
+    "hit": 4,
+    "miss": 0,
+    "false": 0,
+    "quiet": 208,
+    "unsettled": 112
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "SERVED_WITHOUT_TOKEN"
+   ]
+  },
+  "id.entry.closed/write": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 260,
+    "unsettled": 59
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "SERVED_WRITE_WITHOUT_TOKEN"
+   ]
+  },
+  "id.jwt.confusion/confusion": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 260,
+    "unsettled": 59
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "FORGED_TOKENS_ACCEPTED"
+   ]
+  },
+  "id.jwt.hygiene/asymmetric": {
+   "total": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 324,
+    "unsettled": 0
+   },
+   "falseRate": 0.0,
+   "missRate": null,
+   "codes": []
+  },
+  "id.jwt.hygiene/audience": {
+   "total": {
+    "hit": 6,
+    "miss": 0,
+    "false": 0,
+    "quiet": 318,
+    "unsettled": 0
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "TOKEN_NO_AUDIENCE"
+   ]
+  },
+  "id.jwt.hygiene/lifetime": {
+   "total": {
+    "hit": 6,
+    "miss": 0,
+    "false": 0,
+    "quiet": 318,
+    "unsettled": 0
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "TOKEN_LONG_LIVED"
+   ]
+  },
+  "id.jwt.keysource/source": {
+   "total": {
+    "hit": 8,
+    "miss": 0,
+    "false": 0,
+    "quiet": 204,
+    "unsettled": 112
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "FORGED_TOKENS_ACCEPTED"
+   ]
+  },
+  "id.jwt.none/unsigned": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 260,
+    "unsettled": 59
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "FORGED_TOKENS_ACCEPTED"
+   ]
+  },
+  "id.jwt.tamper/claims": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 260,
+    "unsettled": 59
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "FORGED_TOKENS_ACCEPTED"
+   ]
+  },
+  "id.jwt.tamper/signature": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 260,
+    "unsettled": 59
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "FORGED_TOKENS_ACCEPTED"
+   ]
+  },
+  "id.jwt.weak/guessable": {
+   "total": {
+    "hit": 4,
+    "miss": 0,
+    "false": 0,
+    "quiet": 208,
+    "unsettled": 112
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "FORGED_TOKENS_ACCEPTED"
+   ]
+  },
+  "id.oidc.flows/pkce": {
+   "total": {
+    "hit": 6,
+    "miss": 0,
+    "false": 0,
+    "quiet": 318,
+    "unsettled": 0
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "PKCE_METHODS"
+   ]
+  },
+  "id.oidc.metadata/https": {
+   "total": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 324,
+    "unsettled": 0
+   },
+   "falseRate": 0.0,
+   "missRate": null,
+   "codes": []
+  },
+  "id.oidc.metadata/issuer": {
+   "total": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 324,
+    "unsettled": 0
+   },
+   "falseRate": 0.0,
+   "missRate": null,
+   "codes": []
+  },
+  "id.oidc.metadata/keys": {
+   "total": {
+    "hit": 6,
+    "miss": 0,
+    "false": 0,
+    "quiet": 318,
+    "unsettled": 0
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "WEAK_RSA_KEYS"
+   ]
+  },
+  "id.oidc.metadata/none": {
+   "total": {
+    "hit": 6,
+    "miss": 0,
+    "false": 0,
+    "quiet": 318,
+    "unsettled": 0
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "SIGNING_ALGORITHMS"
+   ]
+  },
+  "id.sso.audience/other-app": {
+   "total": {
+    "hit": 8,
+    "miss": 0,
+    "false": 0,
+    "quiet": 204,
+    "unsettled": 112
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "SERVED_OTHER_APP_TOKEN"
+   ]
+  },
+  "id.sso.redirect/return": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 266,
+    "unsettled": 53
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "RETURN_ADDRESSES_ACCEPTED"
+   ]
+  },
+  "id.sso.session/cookies": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 266,
+    "unsettled": 53
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "COOKIE_FLAGS_MISSING"
+   ]
+  },
+  "id.sso.session/framing": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 266,
+    "unsettled": 53
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "LOGIN_PAGE_FRAMEABLE"
+   ]
+  },
+  "model.open/anonymous": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 265,
+    "unsettled": 54
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "ANSWERS_WITHOUT_CREDENTIAL"
+   ]
+  },
+  "srv.headers/frame": {
+   "total": {
+    "hit": 6,
+    "miss": 0,
+    "false": 0,
+    "quiet": 266,
+    "unsettled": 52
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "NO_FRAME_RULE"
+   ]
+  },
+  "srv.headers/nosniff": {
+   "total": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 271,
+    "unsettled": 53
+   },
+   "falseRate": 0.0,
+   "missRate": null,
+   "codes": []
+  },
+  "srv.headers/permissions": {
+   "total": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 271,
+    "unsettled": 53
+   },
+   "falseRate": 0.0,
+   "missRate": null,
+   "codes": []
+  },
+  "srv.headers/referrer": {
+   "total": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 271,
+    "unsettled": 53
+   },
+   "falseRate": 0.0,
+   "missRate": null,
+   "codes": []
+  },
+  "srv.manage/default": {
+   "total": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 217,
+    "unsettled": 107
+   },
+   "falseRate": 0.0,
+   "missRate": null,
+   "codes": []
+  },
+  "srv.methods/trace": {
+   "total": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 271,
+    "unsettled": 53
+   },
+   "falseRate": 0.0,
+   "missRate": null,
+   "codes": []
+  },
+  "survey.banner/quiet": {
+   "total": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 324,
+    "unsettled": 0
+   },
+   "falseRate": 0.0,
+   "missRate": null,
+   "codes": []
+  },
+  "survey.errors/generic": {
+   "total": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 324,
+    "unsettled": 0
+   },
+   "falseRate": 0.0,
+   "missRate": null,
+   "codes": []
+  }
+ }
+}

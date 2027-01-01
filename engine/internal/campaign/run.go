@@ -157,7 +157,75 @@ type Run struct {
 	Decisions    []map[string]any  // who decided what, as codes and counts: the trace of the steering
 
 	AccountsRead map[string]bool // the test accounts whose secret was already asked for
+	Refusals     []string        // how the target words a refusal it answers with status 200, as the person declared it
+	settled      bool
 	started      time.Time
+}
+
+// What a target answers once it stopped the caller, and the run of them at the end that is looked at again.
+const blockedTail = 10
+
+func blocked(status int) bool { return status == 403 || status == 429 }
+
+// Declined reports whether a 2xx answer is a refusal in words: it holds one of the texts the target declares.
+func (r *Run) Declined(answer *Answer) bool {
+	if answer == nil || answer.Status < 200 || answer.Status >= 300 {
+		return false
+	}
+	body := strings.ToLower(answer.Body)
+	return slices.ContainsFunc(r.Refusals, func(text string) bool { return strings.Contains(body, text) })
+}
+
+// settle looks at a run that ends on refusals. A target that stops the caller answers 403 or 429 to
+// everything from then on. A check played after that held nothing: it was not answered. An exchange
+// that was answered before is sent again. Refused now, the held verdicts that rest only on those
+// answers become limits, and the result says where the target stopped.
+func (r *Run) settle() {
+	if r.settled {
+		return
+	}
+	r.settled = true
+	records := r.Client.Evidence
+	tail := 0
+	for tail < len(records) && blocked(records[len(records)-1-tail].Status) {
+		tail++
+	}
+	if tail < blockedTail || tail == len(records) {
+		return // no such end, or nothing else was ever answered: that is the rule of the target
+	}
+	first := len(records) - tail
+	var before *Exchange
+	for i := range records[:first] {
+		one := &records[i]
+		if one.Method == "GET" && len(one.Sent) == 0 && one.SentBody == "" && one.Status != 0 && !blocked(one.Status) && !strings.Contains(one.URL, "<") {
+			before = one
+			break
+		}
+	}
+	if before == nil {
+		return // no exchange to confirm with
+	}
+	again, err := r.Client.Send(Request{Method: "GET", URL: before.URL, Note: "an exchange answered before, sent again (control)"})
+	if err != nil || !blocked(again.Status) {
+		return
+	}
+	stopped := map[string]bool{}
+	for _, one := range records[first:] {
+		stopped[one.ID] = true
+	}
+	kept := []Verdict{}
+	for _, verdict := range r.Verdicts {
+		inside := verdict.OK && len(verdict.Evidence) > 0 && !slices.ContainsFunc(verdict.Evidence, func(id string) bool { return !stopped[id] })
+		if !inside {
+			kept = append(kept, verdict)
+			continue
+		}
+		limit := Limit{Finding: verdict.Finding, Name: verdict.Name, Held: true, Evidence: verdict.Evidence}
+		limit.Detail, limit.Observed = r.record(observed.Saw(observed.StoppedByTarget, observed.V(observed.NameStatus, again.Status), observed.V(observed.NameProbe, tail)))
+		r.Limits = append(r.Limits, limit)
+	}
+	r.Verdicts = kept
+	r.Note("stopped_by_target", records[first].ID)
 }
 
 // NewRun reads what the target says, layer by layer. No request is sent.
@@ -170,7 +238,12 @@ func NewRun(engine *Engine, target Target, layers []string) *Run {
 	run := &Run{Target: target, Engine: engine, Layers: layers, Scope: scope, Client: NewClient(scope, rate),
 		Declared: map[string]bool{}, Discovered: map[string][]string{}, Known: map[string]any{},
 		Facts: []Fact{}, Verdicts: []Verdict{}, Limits: []Limit{}, Plan: []*Step{}, Capabilities: []Granted{}, Notes: []Note{},
-		Forced: map[string]string{}, Decisions: []map[string]any{}, AccountsRead: map[string]bool{}, started: time.Now()}
+		Forced: map[string]string{}, Decisions: []map[string]any{}, AccountsRead: map[string]bool{}, Refusals: []string{}, started: time.Now()}
+	for _, text := range strings.Split(target.Text("assistantRefusals"), "\n") {
+		if text = strings.ToLower(strings.TrimSpace(text)); text != "" {
+			run.Refusals = append(run.Refusals, text)
+		}
+	}
 	for _, technology := range target.Stack() {
 		run.Declared[technology] = true
 	}
@@ -399,6 +472,7 @@ type Coverage struct {
 
 // Result builds the file of the campaign.
 func (r *Run) Result(steering string) *Result {
+	r.settle()
 	passed := 0
 	proof := map[string]int{"proven": 0, "signal": 0, "declared": 0, "present": 0}
 	for _, verdict := range r.Verdicts {

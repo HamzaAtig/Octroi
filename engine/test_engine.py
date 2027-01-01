@@ -21,71 +21,7 @@ import campaign  # noqa: E402
 import training  # noqa: E402
 from engine import advisor, assistant, core, identity, injection, packs, probes  # noqa: E402
 
-# The weakness that is opened, and the checks that must then fail. Nothing else may fail.
-EXPECTED = {
-    "open": {("id.entry", "no-token"), ("id.entry", "random")},
-    "none": {("id.jwt.none", "unsigned")},
-    # A server that does not check signatures also accepts a token whose key id was rewritten.
-    "tamper": {("id.jwt.tamper", "claims"), ("id.jwt.tamper", "signature"), ("id.jwt.keysource", "source")},
-    "confusion": {("id.jwt.confusion", "confusion")},
-    "weak-secret": {("id.jwt.weak", "guessable")},
-    "kid": {("id.jwt.keysource", "source")},
-    "errors": {("id.entry", "errors")},
-    "lifetime": {("id.jwt.hygiene", "lifetime")},
-    # Without an audience in the tokens, the application cannot tell its own from those of its neighbour.
-    "no-audience": {("id.jwt.hygiene", "audience"), ("id.sso.audience", "other-app")},
-    "audience": {("id.sso.audience", "other-app")},
-    "small-key": {("id.oidc.metadata", "keys")},
-    "none-offered": {("id.oidc.metadata", "none")},
-    "no-pkce": {("id.oidc.flows", "pkce")},
-    "redirect": {("id.sso.redirect", "return")},
-    "cookies": {("id.sso.session", "cookies")},
-    # The practice target drops its frame rule everywhere, so the server check on the headers sees it too.
-    "framing": {("id.sso.session", "framing"), ("srv.headers", "frame")},
-    "admin-user": {("id.authz.admin", "user")},
-    "admin-open": {("id.authz.admin", "anonymous")},
-    "git": {("host.files", "repository")},
-    "env-file": {("host.files", "environment")},
-    "actuator": {("app.manage", "anonymous")},
-    "api-docs": {("app.docs", "public")},
-    "cors": {("app.cors", "origin")},
-    "no-csp": {("app.csp", "policy")},
-    "vectors-open": {("ai.vectors", "anonymous")},
-    "model-open": {("model.open", "anonymous")},
-    "behind-open": {("front.direct", "direct"), ("front.direct", "guarded")},
-    "forwarded-host": {("front.host", "redirect"), ("front.host", "page")},
-    "db-dump": {("db.files", "dump")},
-    "db-file": {("db.files", "file")},
-    "db-console": {("db.console", "console")},
-    "store-open": {("db.store", "anonymous")},
-    "tenant-open": {("id.authz.tenant", "other-tenant")},
-    "tenant-named": {("id.authz.tenant", "named")},
-    "head-open": {("id.entry.closed", "method")},
-    "write-open": {("id.entry.closed", "write")},
-    "path-slash": {("id.entry.closed", "path")},
-    # The filter that takes the word null for a caller stands in front of every route: the assistant is
-    # opened by it too. The ingestion asks for a role, which that caller does not hold.
-    "null-token": {("id.entry.closed", "credentials"), ("ai.chat.entry", "anonymous")},
-    "chat-open": {("ai.chat.entry", "anonymous")},
-    "chat-unbounded": {("ai.chat.bounds", "flood"), ("ai.chat.bounds", "oversize")},
-    "chat-unscreened": {("ai.chat.screening", "refused")},
-    "chat-tenant": {("ai.chat.tenant", "other-tenant")},
-    "chat-named": {("ai.chat.tenant", "named")},
-    # A route open to anybody is open to a known account without the role too.
-    "ingest-open": {("ai.ingest.entry", "anonymous"), ("ai.ingest.readers", "role")},
-    "ingest-any-role": {("ai.ingest.readers", "role")},
-    "chat-readers": {("ai.ingest.readers", "readers")},
-    "chat-level": {("ai.ingest.readers", "level")},
-    # Hidden characters stored as they are: an observation for a person, not a verdict. See its own test.
-    "ingest-hidden": set(),
-    # A field of the search endpoint that changes a query, read from outside, whatever the signal.
-    "inject-error": {("app.injection", "reachable")},
-    "inject-status": {("app.injection", "reachable")},
-    "inject-bool": {("app.injection", "reachable")},
-    "inject-time": {("app.injection", "reachable")},
-    # A field that errors on a neutral value cannot be judged: a limit, not a failed verdict.
-    "inject-control": set(),
-}
+EXPECTED = training.EXPECTED
 GUIDE = campaign.guide()
 NAMES = {(tag, key): text["en"] for tag, group in GUIDE["groups"].items() for key, text in group["checks"].items()}
 
@@ -93,8 +29,8 @@ NAMES = {(tag, key): text["en"] for tag, group in GUIDE["groups"].items() for ke
 class Practice:
     """A practice target, its token files and the campaign played on it."""
 
-    def __init__(self, weak=(), **changes):
-        self.practice, self.server = training.start(weak)
+    def __init__(self, weak=(), adverse=(), **changes):
+        self.practice, self.server = training.start(weak, adverse=adverse)
         self.folder = tempfile.mkdtemp(prefix="lab-engine-test-")
         self.token = self.practice.mint()
         for name, value in (("user", self.token), ("other", self.practice.mint("bob", audience=training.OTHER)),
@@ -144,7 +80,7 @@ class IdentityTest(unittest.TestCase):
     def test_the_hardened_target_holds_everywhere(self):
         target, result = self.played()
         self.assertEqual([], [v for v in result["verdicts"] if not v["ok"]])
-        self.assertEqual(66, result["total"])
+        self.assertEqual(65, result["total"])
         self.assertEqual([], result["capabilities"])
         self.assertEqual([], [row for row in result["plan"] if row["state"] != "played"])
 
@@ -849,6 +785,86 @@ class ReplayTest(unittest.TestCase):
         self.assertGreaterEqual(played, 4)
 
 
+class MeasureTest(unittest.TestCase):
+    """Chantier 5: what the engine says behind the conditions of a real deployment. None is a weakness."""
+
+    def played(self, weak=(), adverse=(), **changes):
+        target = Practice(weak, adverse=adverse, **changes)
+        self.addCleanup(target.close)
+        return target.play()
+
+    def keys(self, rows):
+        return {(row["finding"], row["name"]) for row in rows}
+
+    def test_a_hardened_target_fails_nothing_behind_any_condition(self):
+        for condition in training.ADVERSE:
+            with self.subTest(condition=condition):
+                result = self.played(adverse=[condition])
+                self.assertEqual([], [v["name"] for v in result["verdicts"] if not v["ok"]])
+                self.assertEqual([], result["capabilities"])
+
+    def test_a_refusal_answered_200_is_read_by_the_words_the_target_declares(self):
+        # Declared, a 200 that holds the refusal is a refusal: the open route behind is still found.
+        result = self.played(["admin-open"], adverse=["soft-refusal"])
+        self.assertEqual({("id.authz.admin", "anonymous")}, failed(result))
+        # A HEAD shows no word: on such a route its 200 is not judged, and that is said.
+        head = [limit["observed"]["code"] for limit in result["limits"] if limit["finding"] == "id.entry.closed"]
+        self.assertEqual(["REFUSAL_UNREADABLE"], head)
+        # Not declared, nothing tells a refusal from an answer. The failures stay, and a note says what to declare.
+        result = self.played(adverse=["soft-refusal"], assistantRefusals="")
+        self.assertIn(("id.entry", "no-token"), failed(result))
+        self.assertIn("refusal_maybe_in_200", {note["code"] for note in result["notes"]})
+
+    def test_a_server_that_answers_any_address_is_said_not_judged(self):
+        result = self.played(adverse=["catch-all"])
+        said = {limit["finding"]: limit["observed"]["code"] for limit in result["limits"] if limit["observed"]["code"] == "CATCH_ALL_SERVER"}
+        self.assertEqual({"srv.manage": "CATCH_ALL_SERVER", "id.entry.closed": "CATCH_ALL_SERVER"}, said)
+        self.assertNotIn("srv.manage", {v["finding"] for v in result["verdicts"]})
+        # A path that has a word to look for is still judged: the environment file is found behind it.
+        self.assertEqual({("host.files", "environment")}, failed(self.played(["env-file"], adverse=["catch-all"])))
+
+    def test_a_test_token_the_target_refuses_is_a_limit_not_a_failure(self):
+        result = self.played(["admin-user"], adverse=["expired-tokens"])
+        self.assertEqual(set(), failed(result))
+        control = next(limit for limit in result["limits"] if limit["name"] == NAMES["id.entry", "control"])
+        self.assertEqual((False, "TEST_TOKEN_REFUSED"), (control["held"], control["observed"]["code"]))
+        # What the refused account was to show is not held either: the check on its rights gives no verdict.
+        self.assertNotIn(NAMES["id.authz.admin", "user"], {v["name"] for v in result["verdicts"]})
+
+    def test_a_target_that_stops_the_caller_holds_nothing_after_that(self):
+        # The data store is open, and it is asked after the front stopped the caller. Held would be false.
+        result = self.played(["store-open"], adverse=["waf"])
+        self.assertIn("stopped_by_target", {note["code"] for note in result["notes"]})
+        self.assertNotIn(NAMES["db.store", "anonymous"], {v["name"] for v in result["verdicts"]})
+        stopped = [limit for limit in result["limits"] if limit["observed"]["code"] == "STOPPED_BY_TARGET"]
+        self.assertIn(NAMES["db.store", "anonymous"], {limit["name"] for limit in stopped})
+        # No verdict that held rests only on answers given after the stop.
+        after = {record["id"] for record in result["evidence"][training.WAF_AFTER:]}
+        self.assertEqual([], [v["name"] for v in result["verdicts"] if v["ok"] and v["evidence"] and set(v["evidence"]) <= after])
+        # A target whose own rule is to answer 403 is not a target that stopped anybody.
+        calm = self.played()
+        self.assertNotIn("stopped_by_target", {note["code"] for note in calm["notes"]})
+
+    def test_a_body_that_changes_by_itself_is_not_compared(self):
+        result = self.played(["inject-bool"], adverse=["dynamic-body"])
+        rows = [limit["observed"]["code"] for limit in result["limits"] if limit["finding"] == "app.injection"]
+        self.assertEqual(["ANSWER_UNSTABLE"], rows)
+        self.assertNotIn("app.injection", {v["finding"] for v in result["verdicts"]})
+
+    def test_what_was_measured_is_kept_and_says_no_check_was_wrong(self):
+        import measure
+        kept = core.read_json(measure.MEASURED)
+        self.assertEqual(set(measure.CONDITIONS), set(kept["conditions"]))
+        for condition, counts in kept["summary"].items():
+            self.assertEqual((0, 0), (counts["false"], counts["miss"]), condition)
+        self.assertEqual(61, kept["summary"]["none"]["hit"])                # every weakness of the practice target
+        # The product signatures, on the real instances: each said what its setting calls for.
+        real = kept["real"]["instances"]
+        self.assertGreaterEqual(len(real), 9)
+        self.assertEqual([], [(row["product"], row["setting"]) for row in real if not row.get("right")])
+        self.assertEqual({"qdrant", "weaviate", "chroma", "ollama", "elasticsearch", "couchdb"}, {row["product"] for row in real})
+
+
 class ScopeTest(unittest.TestCase):
     TARGET = {"appUrls": "https://app.test.example/home", "apiBase": "https://api.test.example:8443", "hosts": "10.20.0.12",
               "ports": "443, 8080", "issuer": "https://sso.test.example/realms/x"}
@@ -924,7 +940,7 @@ class CampaignTest(unittest.TestCase):
         self.assertEqual(1, len(written))
         with open(os.path.join(self.target.folder, written[0])) as f:
             result = json.load(f)
-        self.assertEqual(("campaign", "Practice target", 65), (result["kind"], result["target"]["name"], result["passed"]))
+        self.assertEqual(("campaign", "Practice target", 64), (result["kind"], result["target"]["name"], result["passed"]))
         self.assertFalse(self.target.token in out.stdout + json.dumps(result))
 
     def test_the_human_mode_pauses_with_a_plan_and_plays_only_the_chosen_checks(self):
@@ -1133,8 +1149,9 @@ class DataCheckTest(unittest.TestCase):
         self.assertEqual([], [v for v in run.verdicts if not v["ok"]])
         self.assertEqual(7, len(run.verdicts))                    # five headers, TRACE, the default paths
         self.assertEqual([], run.limits)
-        run = self.play("http://app.test", {"GET": (200, {"x-frame-options": "DENY"}), "TRACE": (200, {}),
-                                            ("GET", "http://app.test/manager/html"): (200, {})})
+        weak = {("GET", "http://app.test"): (200, {"x-frame-options": "DENY"}), "TRACE": (200, {}),
+                ("GET", "http://app.test/manager/html"): (200, {})}
+        run = self.play("http://app.test", weak)
         failed = {v["name"]: v["detail"] for v in run.verdicts if not v["ok"]}
         self.assertEqual(self.names("srv.headers", "nosniff", "referrer", "permissions") | self.names("srv.methods", "trace")
                          | self.names("srv.manage", "default"), set(failed))
@@ -1143,6 +1160,14 @@ class DataCheckTest(unittest.TestCase):
         self.assertIn("/manager/html", failed[self.names("srv.manage", "default").pop()])
         # Over http, transport security is not judged: it is said, as something to look at.
         self.assertEqual(self.names("srv.headers", "http"), {limit["name"] for limit in run.limits})
+        # One address that does not exist was asked, since a path with no word to look for answered.
+        control = [url for _, url in run.client.sent if re.fullmatch(r"http://app\.test/[0-9a-f]{16}", url)]
+        self.assertEqual(1, len(control))
+        # A server that answers any address: the default path proves nothing. It is said, and not judged.
+        run = self.play("http://app.test", {**weak, "GET": (200, {})})
+        self.assertNotIn(self.names("srv.manage", "default").pop(), {v["name"] for v in run.verdicts})
+        said = [limit for limit in run.limits if limit["finding"] == "srv.manage"]
+        self.assertEqual(["CATCH_ALL_SERVER"], [limit["observed"]["code"] for limit in said])
 
     def test_a_target_that_does_not_answer_is_said_not_judged(self):
         run = self.play("https://app.test", {"GET": (0, {}), "TRACE": (0, {})}, stack=())
@@ -1157,7 +1182,8 @@ class DataCheckTest(unittest.TestCase):
         run = self.play("https://app.test", answers, stack=(), forced=("server.manage",))
         row = next(row for row in run.plan if row["check"] == "server.manage")
         self.assertEqual(("played", "llm"), (row["state"], row["by"]))
-        self.assertEqual(6, len([sent for sent in run.client.sent if sent[1] != "https://app.test"]))   # every known default path
+        # Every known default path, then one address that does not exist: this server answers them all.
+        self.assertEqual(7, len([sent for sent in run.client.sent if sent[1] != "https://app.test"]))
 
 
 PACK = {

@@ -125,6 +125,9 @@ export interface GuideGroup {
   layer?: string;
   /** The correction in the words of a product, shown when the target is made of it. */
   fixBy?: Record<string, string>;
+  /** What the measure counted for the checks of this group: wrong failures of the times nothing was open,
+   *  missed weaknesses of the times one was open, over this many conditions of a real deployment. */
+  measured?: { false: number; closed: number; miss: number; open: number; conditions: number };
   /** The entries of the frameworks this group answers to, by framework. */
   maps?: Record<string, string[]>;
 }

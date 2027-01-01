@@ -26,6 +26,8 @@ rules     each writes one verdict (key) or one observation (limit) of the group.
 unreachable  the observation written, alone, when the target did not answer.
 
 Only the methods below are allowed: a check written as data reads, it never changes the target."""
+import secrets
+
 from .core import OBSERVED, OutOfScope, PackError, exchange, lines, replayable, seen
 
 METHODS = ("GET", "HEAD", "OPTIONS", "TRACE")
@@ -171,6 +173,7 @@ def runner(entry):
             if answer.status == 0 and "unreachable" in entry:
                 run.limit(group, entry["unreachable"], False, seen("UNREACHABLE", error=answer.body), [answer.evidence])
                 return
+        absent = None                           # the answer to an address that does not exist, asked when needed
         for rule in entry["rules"]:
             if rule.get("when") and (rule["when"] == "https") != secure:
                 continue
@@ -184,7 +187,8 @@ def runner(entry):
                 ok = any(header_holds(answer.headers, condition) for condition in rule["any"])
                 default = ""
             elif "statusIs" in rule or "statusNot" in rule:
-                inside = in_class(answer.status, rule.get("statusIs", rule.get("statusNot")))
+                # A 2xx that holds a refusal the target declares is a refusal, whatever its status says.
+                inside = in_class(403 if run.declined(answer) else answer.status, rule.get("statusIs", rule.get("statusNot")))
                 ok = inside if "statusIs" in rule else not inside
                 values = {"status": answer.status, "method": request["method"]}
                 default = "STATUS_RECEIVED"
@@ -194,8 +198,23 @@ def runner(entry):
             elif "noAnswer" in rule:
                 answered = {path: a.status for path, a in answers if in_class(a.status, rule["noAnswer"])
                             and counts(a.body, words_of.get(path, ("", "")))}
+                # A path with no word to look for proves nothing on a server that answers any address. One
+                # address that does not exist is asked, once, when such a path answered.
+                wordless = [path for path in answered if not words_of[path][0]]
+                if wordless and absent is None:
+                    try:
+                        absent = run.client.send(request["method"], join(base, "/" + secrets.token_hex(8)), sent,
+                                                 note="an address that does not exist (control)")
+                    except OutOfScope:
+                        absent = False
+                if wordless and absent and in_class(absent.status, rule["noAnswer"]):
+                    run.limit(group, rule.get("key") or rule["limit"], False, seen("CATCH_ALL_SERVER", status=absent.status), [absent.evidence])
+                    answered = {path: status for path, status in answered.items() if path not in wordless}
+                    if not answered:
+                        continue                # nothing left to judge: the limit says why
                 ok = not answered
-                shown = [a.evidence for path, a in answers if path in answered][:4]
+                # What answered, or what was read when nothing did: a held verdict shows what it rests on.
+                shown = [a.evidence for path, a in answers if path in answered][:4] or [a.evidence for _, a in answers][:4]
                 hits = [a for path, a in answers if path in answered][:4]
                 values = {"paths": answered} if answered else {}
                 default = "PATHS_ANSWER"
