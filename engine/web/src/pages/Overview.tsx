@@ -4,7 +4,10 @@ import { byFamily, bySeverity, useGuide } from "../lib/guide";
 import { useData } from "../lib/useData";
 import { dateTime } from "../lib/format";
 import { POSTURE_TONE, postureOf, stoppedOf } from "../lib/posture";
-import type { Overview as OverviewData } from "../lib/types";
+import { headlineOf, liftOf } from "../lib/finding";
+import type { MessageKey } from "../lib/messages";
+import type { Limit, Overview as OverviewData } from "../lib/types";
+import { Seen } from "../components/Seen";
 import { ChecksChart, FailuresChart } from "../components/charts";
 import { Button, Failed, FamilyTable, Loading, Mark, Notice, PageHeader, Panel, SeverityBadge, Stat, StateWord, SubjectText, TONE_TEXT } from "../components/ui";
 
@@ -33,6 +36,17 @@ export default function Overview() {
   const posture = postureOf(run.failed, run.worst, stoppedOf(run), run.total);
   const tone = POSTURE_TONE[posture];
   const openLimits = run.limits.filter((m) => !m.held);
+  const head = headlineOf(run);
+  const campaign = run.kind === "campaign";
+  const proofOf = (path: string) => `/runs/${run.id}/findings/${encodeURIComponent(path)}`;
+  // One line for each thing that was seen in place of a verdict, with the groups it was seen in.
+  const reasons = openLimits.reduce<{ key: string; first: Limit; groups: string[] }[]>((rows, limit) => {
+    const key = limit.observed?.code ?? limit.finding + limit.name;
+    const row = rows.find((one) => one.key === key);
+    if (!row) rows.push({ key, first: limit, groups: [limit.finding] });
+    else if (!row.groups.includes(limit.finding)) row.groups.push(limit.finding);
+    return rows;
+  }, []);
   const priorities = bySeverity(guide, run.verdicts).slice(0, 3);
   const trend = data?.trend ?? [];
   const anyFailure = trend.some((r) => r.failed > 0);
@@ -53,21 +67,30 @@ export default function Overview() {
         <Link to="/launch"><Button tone="primary">{t("nav.launch")}</Button></Link>
       </PageHeader>
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
-        <div className="col-span-2 bg-lab-surface border border-lab-border rounded-md px-4 py-3">
-          <div className="text-xs text-lab-muted">{t("overview.level")}</div>
-          <div className={`mt-1 flex items-center gap-2 text-2xl font-semibold ${TONE_TEXT[tone]}`}>
-            <Mark kind={posture === "protected" ? "check" : posture === "watch" ? "triangle" : "diamond"} tone={tone} size={18} />
-            {t(`posture.${posture}`)}
-          </div>
-          <p className="mt-1 text-lab-ink2">{t(`posture.${posture}.text`)}</p>
-        </div>
-        <Stat label={t("overview.controls")} value={run.passed} hint={`${t("common.of")} ${run.total}`} />
-        <Stat label={t("overview.tofix")} value={run.failed} />
-        <Stat label={t("overview.limits")} value={openLimits.length} hint={t("overview.limits.hint")} />
+      {/* The headline is three counts and what they are counts of. Never a score. */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-3">
+        <Stat label={t("overview.proven")} value={head.proven} hint={t("overview.proven.hint")} />
+        <Stat label={t("overview.signal")} value={head.signal} hint={t("overview.signal.hint")} />
+        <Stat label={t(campaign ? "overview.open" : "overview.limits")} value={head.open + head.cut}
+              hint={!campaign ? t("overview.known.hint") : head.cut > 0 ? t("overview.open.cut", { open: head.open, cut: head.cut }) : t("overview.open.hint")} />
+        <Stat label={t("overview.played")} value={`${head.played}/${head.applicable}`} hint={t("overview.played.hint")} />
       </div>
 
-      <div className="mb-4 text-lab-muted">{t(run.kind === "campaign" ? "posture.caveat.campaign" : "posture.caveat")}</div>
+      <div className="mb-4 bg-lab-surface border border-lab-border rounded-md px-4 py-3">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="text-xs text-lab-muted">{t("overview.level")}</span>
+          <span className={`inline-flex items-center gap-1.5 font-semibold ${TONE_TEXT[tone]}`}>
+            <Mark kind={posture === "protected" ? "check" : posture === "watch" ? "triangle" : "diamond"} tone={tone} size={12} />
+            {t(`posture.${posture}`)}
+          </span>
+          <span className="text-lab-ink2">{t(`posture.${posture}.text`)}</span>
+        </div>
+        <p className="mt-1.5 text-lab-ink2">
+          {t("decider.figures", { passed: run.passed, total: run.total, failed: run.failed, limits: openLimits.length })}
+          {head.other > 0 && ` ${t("report.posture", { declared: run.proof.declared, present: run.proof.present })}`}
+        </p>
+        <p className="mt-1.5 text-lab-muted">{t(campaign ? "posture.caveat.campaign" : "posture.caveat")}</p>
+      </div>
 
       <div className="grid lg:grid-cols-3 gap-4 mb-4">
         <Panel title={t("overview.priorities")} className="lg:col-span-2">
@@ -83,8 +106,14 @@ export default function Overview() {
                       <span className="font-medium text-lab-ink">{group.title}</span>
                       <SeverityBadge severity={group.severity} />
                     </div>
-                    <div className="text-lab-ink2">{guide.check(v.name)}</div>
+                    <div className="text-lab-ink2">
+                      {guide.check(v.name)}
+                      {v.proof && <span className="text-lab-muted"> · {t(`account.proof.${v.proof}` as MessageKey)}</span>}
+                    </div>
                     <p className="mt-1 text-lab-muted">{group.fix}</p>
+                    <Link to={proofOf(v.finding)} className="mt-1 inline-block text-xs underline decoration-lab-border text-lab-ink2 hover:text-lab-ink">
+                      {t("overview.proof.see")}
+                    </Link>
                   </li>
                 );
               })}
@@ -110,6 +139,40 @@ export default function Overview() {
           </div>
         </Panel>
       </div>
+
+      {campaign && (
+        <Panel title={t("overview.open.title")} className="mb-4">
+          {reasons.length === 0 && head.cut === 0 ? <StateWord kind="check" tone="success">{t("overview.open.none")}</StateWord> : (
+            <ul className="space-y-3">
+              {head.cut > 0 && (
+                <li className="border-l-2 border-lab-warn pl-3">
+                  <div className="text-lab-ink">{t("overview.open.cutline", { n: head.cut })}</div>
+                  <p className="mt-1 text-lab-ink2">{t("advice.stopped")}</p>
+                </li>
+              )}
+              {reasons.map(({ key, first, groups }) => {
+                const lift = liftOf(first.observed?.code);
+                return (
+                  <li key={key} className="border-l-2 border-lab-warn pl-3">
+                    <Seen row={first} />
+                    <div className="mt-1 text-xs text-lab-muted">
+                      {groups.map((tag, index) => (
+                        <span key={tag}>{index > 0 && " · "}
+                          <Link to={proofOf(tag)} className="underline decoration-lab-border hover:text-lab-ink">{guide.group(tag).title}</Link>
+                        </span>
+                      ))}
+                    </div>
+                    {lift ? <p className="mt-1 text-lab-ink2">{t(lift)}</p>
+                          : guide.group(first.finding).limits && (
+                            <p className="mt-1 text-lab-ink2"><span className="text-lab-muted">{t("finding.limits")} : </span>{guide.group(first.finding).limits}</p>
+                          )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Panel>
+      )}
 
       <Panel title={t("ledger.title")} hint={t("ledger.hint")} className="mb-4">
         {(data?.ledger ?? []).length === 0 ? <p className="text-lab-muted">{t("ledger.none")}</p> : (

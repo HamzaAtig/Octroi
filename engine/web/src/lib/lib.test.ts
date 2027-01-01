@@ -4,6 +4,7 @@ import { translate } from "./prefs";
 import { postureOf, unjudgedOf } from "./posture";
 import { buildGuide, byFamily, bySeverity } from "./guide";
 import { answers, asideByReason, byLayer, methods, timing, tried } from "./account";
+import { findingOf, headlineOf, liftOf, sidesOf } from "./finding";
 import type { Exchange, Guides, RunDetail } from "./types";
 
 describe("messages", () => {
@@ -237,6 +238,36 @@ describe("the account of a campaign", () => {
   it("measures the pace against the declared profile, and the answer time on the answers only", () => {
     expect(timing(run)).toEqual({ seconds: 4, requests: 8, rate: 2, declared: 5, capShare: 4, median: 6, p95: 12 });
     expect(timing({ ...run, duration: null }).rate).toBeNull();
+  });
+  it("gives the headline as counts and what they are counts of, never a score", () => {
+    // One check said a limit with no verdict, one was cut by the target: both are not conclusive.
+    expect(headlineOf(run)).toEqual({ proven: 1, signal: 0, other: 0, open: 1, cut: 1, played: 3, applicable: 5 });
+    expect(headlineOf({ ...run, proof: { proven: 0, signal: 2, declared: 3, present: 1 } }).other).toBe(4);
+  });
+  it("splits a verdict in its attack and its control, and keeps the rest as the verdict", () => {
+    const shot = (id: string, status: number) => ({ label: "EXCHANGE", with: { id, status, bytes: 17, sha256: "ab12" } });
+    const verdict = { observed: { code: "FORGED_TOKENS_ACCEPTED", values: { sent: 51, control: shot("e3", 401), attack: [shot("e1", 200), shot("e9", 200)] } },
+                      evidence: ["e1", "e3"] };
+    const sides = sidesOf(verdict, run.campaign!.evidence);
+    // An exchange the run did not keep is left out: nothing is drawn that cannot be shown.
+    expect(sides.attack.map((side) => [side.exchange.id, side.shot?.sha256])).toEqual([["e1", "ab12"]]);
+    expect(sides.control.map((side) => [side.exchange.id, side.exchange.status])).toEqual([["e3", 401]]);
+    expect(sides.rest).toEqual({ code: "FORGED_TOKENS_ACCEPTED", values: { sent: 51 } });
+    // A verdict that names no attack shows the exchanges it kept, without its control.
+    const read = sidesOf({ observed: { code: "PATHS_ANSWER", values: { control: shot("e2", 401) } }, evidence: ["e2", "e4"] }, run.campaign!.evidence);
+    expect(read.attack.map((side) => side.exchange.id)).toEqual(["e4"]);
+    // A verdict read on one answer has no control: the page says so, it invents none.
+    expect(sidesOf({ observed: { code: "KEYS_LISTED", values: { listed: ["heapdump"] } }, evidence: ["e1"] }, run.campaign!.evidence).control).toEqual([]);
+    expect(sidesOf({ observed: null }, []).rest).toBeNull();
+  });
+  it("gathers what a run holds about one group, and what would lift a limit", () => {
+    const weak = findingOf(run, "id.jwt.weak");
+    expect([weak.failed.length, weak.held.length, weak.open.length, weak.cut, weak.layer]).toEqual([1, 1, 0, 0, "identity"]);
+    expect([findingOf(run, "front.direct").open.length, findingOf(run, "host.files").said.length, findingOf(run, "db.store").cut]).toEqual([1, 1, 1]);
+    expect(liftOf("STOPPED_BY_TARGET")).toBe("advice.stopped");
+    // A code with no known condition shows none.
+    expect(liftOf("CATCH_ALL_SERVER")).toBeUndefined();
+    expect(liftOf(null)).toBeUndefined();
   });
   it("says what a group tried from what its checks saw, and why checks were left aside", () => {
     expect(tried(run)).toEqual([{ group: "id.jwt.weak", sent: 51, control: true }, { group: "host.files", sent: 0, control: true }]);

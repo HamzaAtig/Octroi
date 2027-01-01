@@ -496,6 +496,30 @@ the menu.
 Not written: the account as a file from the command line, and the time spent by layer (an exchange keeps
 how long its answer took, not when it was sent).
 
+## The verdict in counts, and the proof side by side
+
+The first page of the console is the verdict of the latest run. It opens on counts, never on a score:
+what is proven exposed, what is a signal a person confirms first, what was not conclusive, and the
+coverage as checks played over checks that apply. The level of protection comes after, with the other
+failures: those read from the target and those of posture. A run the target stopped is never said
+protected.
+
+Not conclusive is a verdict of its own. The page lists each thing that was seen in place of a verdict,
+the controls it was seen in, and what would lift it when the console knows: an address to have allowed,
+a refusal text to declare, a token to renew, an https address to declare. When it knows none, it shows
+what the check does not say, and calls it that.
+
+Each failure opens its finding (`/runs/<id>/findings/<group>`): three columns. The attack, with the
+exchange that made the control fail. The control exchange, the neutral request the attack is compared
+with. The verdict: the code of the closed list, its values, and its level of proof. A verdict read on
+one answer has no control exchange, and the page says so. A reading of what the target shows is called
+a reading, not an attack. Under the columns: why it matters, the fix, the fix in the words of the
+declared products, what the failure gives, the references and the frameworks, then what held in the
+same control.
+
+What it does not do: a retest plays every failure of a run again, not one finding alone. The lab
+battery keeps no exchange, so its findings show the verdict without the two sides.
+
 ## Memory across runs
 
 - "Play again what failed", on a report, starts a retest: the groups that failed are played again on

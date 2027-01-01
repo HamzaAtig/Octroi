@@ -15,6 +15,7 @@ const Launch = lazy(() => import("./pages/Launch"));
 const History = lazy(() => import("./pages/History"));
 const RunReport = lazy(() => import("./pages/RunReport"));
 const CampaignAccount = lazy(() => import("./pages/CampaignAccount"));
+const Finding = lazy(() => import("./pages/Finding"));
 const LatestRun = lazy(() => import("./pages/RunReport").then((page) => ({ default: page.LatestRun })));
 const References = lazy(() => import("./pages/References"));
 const Catalogue = lazy(() => import("./pages/Catalogue"));
@@ -73,6 +74,7 @@ export default function App() {
               <Route path="/runs/latest" element={<LatestRun />} />
               <Route path="/runs/:id" element={<RunReport />} />
               <Route path="/runs/:id/account" element={<CampaignAccount />} />
+              <Route path="/runs/:id/findings/:tag" element={<Finding />} />
               <Route path="/remediation" element={<Remediation />} />
               <Route path="/targets" element={<Targets />} />
               <Route path="/catalogue" element={<Catalogue />} />

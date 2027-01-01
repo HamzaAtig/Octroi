@@ -9,7 +9,8 @@ import { useData } from "../lib/useData";
 import { dateTime, duration } from "../lib/format";
 import { POSTURE_TONE, postureOf, rank, stoppedOf, unjudgedOf } from "../lib/posture";
 import type { MessageKey } from "../lib/messages";
-import type { Chain, CheckRef, RunDetail, RunPage } from "../lib/types";
+import type { Chain, CheckRef, Limit, RunDetail, RunPage } from "../lib/types";
+import { liftOf } from "../lib/finding";
 import { said, useStack } from "../lib/stack";
 import Exchanges from "../components/Exchanges";
 import Trace from "../components/Trace";
@@ -32,11 +33,8 @@ export function LatestRun() {
 
 
 /** A limit that says the check could not be played has its own advice: the fix of the group is for a
- *  failure, and nothing failed. Keyed by what was seen. */
-const ADVICE: Record<string, MessageKey> = {
-  UNREACHABLE: "advice.unreachable", CERT_AUTHORITY_UNKNOWN: "advice.authority", OLD_PROTOCOL_NOT_OFFERED: "advice.not_offered",
-};
-const advice = (code?: string): MessageKey | undefined => (code ? ADVICE[code] : undefined);
+ *  failure, and nothing failed. Keyed by what was seen. A limit that held asks for nothing. */
+const advice = (limit: Limit): MessageKey | undefined => (limit.held ? undefined : liftOf(limit.observed?.code));
 
 export function References({ guide, tag }: { guide: Guide; tag: string }) {
   const refs = guide.group(tag).read.map((id) => guide.reference(id)).filter((r): r is { title: string; url: string } => Boolean(r));
@@ -455,6 +453,8 @@ function Team({ run, guide }: { run: RunDetail; guide: Guide }) {
                   <div className="flex flex-wrap items-center gap-2 mb-2">
                     <span className="font-medium text-lab-ink">{group.title}</span>
                     <SeverityBadge severity={group.severity} />
+                    <Link to={`/runs/${run.id}/findings/${encodeURIComponent(first.finding)}`}
+                          className="text-xs underline decoration-lab-border text-lab-ink2 hover:text-lab-ink print:hidden">{t("overview.proof.see")}</Link>
                   </div>
                   <dl className="space-y-2">
                     <Field label={t("team.failed")}>
@@ -500,7 +500,7 @@ function Team({ run, guide }: { run: RunDetail; guide: Guide }) {
                   <dl className="space-y-2">
                     <Field label={t("architect.result")}>{t(m.held ? "team.limit.stopped" : "team.limit.open")}</Field>
                     <Field label={t("team.observed")}><Seen row={m} /></Field>
-                    <Field label={t("team.fix")}><span className="text-lab-ink">{advice(m.observed?.code) ? t(advice(m.observed?.code)!) : group.limits ?? group.fix}</span></Field>
+                    <Field label={t("team.fix")}><span className="text-lab-ink">{advice(m) ? t(advice(m)!) : group.limits ?? group.fix}</span></Field>
                     {run.campaign && <Field label={t("team.proof")}><Exchanges ids={m.evidence} evidence={evidence} /></Field>}
                     <Field label={t("team.read")}><References guide={guide} tag={m.finding} /></Field>
                     <Frameworks guide={guide} tag={m.finding} />

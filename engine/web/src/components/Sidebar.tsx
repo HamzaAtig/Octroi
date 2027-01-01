@@ -31,7 +31,7 @@ const groups: { title: MessageKey; items: Item[] }[] = [
 function BrandMark() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
-         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-lab-ink">
+         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-lab-ink">
       <path d="M12 3 L20 6 V12 C20 16.5 16.6 19.8 12 21 C7.4 19.8 4 16.5 4 12 V6 Z" />
       <path d="M8.5 12 L11 14.5 L15.5 9.5" />
     </svg>
@@ -60,11 +60,11 @@ export default function Sidebar({ running }: { running: boolean }) {
   const { t, lang, setLang, theme, setTheme } = usePrefs();
   return (
     <aside className="w-56 shrink-0 bg-lab-surface border-r border-lab-border flex flex-col h-screen sticky top-0">
-      <div className="flex items-center gap-2.5 px-4 h-14 border-b border-lab-border">
+      <div className="flex items-start gap-2.5 px-4 py-3 border-b border-lab-border">
         <BrandMark />
         <div className="min-w-0 leading-tight">
           <div className="font-semibold text-lab-ink tracking-tight">{t("app.name")}</div>
-          <div className="text-[11px] text-lab-muted truncate">{t("app.tagline")}</div>
+          <div className="mt-0.5 text-[11px] leading-snug text-lab-muted">{t("app.tagline")}</div>
         </div>
       </div>
 
