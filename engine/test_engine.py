@@ -838,6 +838,7 @@ class MeasureTest(unittest.TestCase):
         self.assertNotIn(NAMES["db.store", "anonymous"], {v["name"] for v in result["verdicts"]})
         stopped = [limit for limit in result["limits"] if limit["observed"]["code"] == "STOPPED_BY_TARGET"]
         self.assertIn(NAMES["db.store", "anonymous"], {limit["name"] for limit in stopped})
+        self.assertEqual({False}, {limit["held"] for limit in stopped})         # not judged is not held
         # No verdict that held rests only on answers given after the stop.
         after = {record["id"] for record in result["evidence"][training.WAF_AFTER:]}
         self.assertEqual([], [v["name"] for v in result["verdicts"] if v["ok"] and v["evidence"] and set(v["evidence"]) <= after])

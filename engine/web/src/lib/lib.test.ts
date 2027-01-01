@@ -22,6 +22,9 @@ describe("messages", () => {
 describe("posture", () => {
   it("follows the worst severity among the failed checks", () => {
     expect(postureOf(0, null)).toBe("protected");
+    // Nothing failed, and the target stopped the caller: that is not a protection that was shown.
+    expect(postureOf(0, null, true)).toBe("inconclusive");
+    expect(postureOf(1, "high", true)).toBe("exposed");
     expect(postureOf(2, "low")).toBe("watch");
     expect(postureOf(2, "medium")).toBe("watch");
     expect(postureOf(1, "high")).toBe("exposed");

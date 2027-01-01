@@ -7,7 +7,7 @@ import { usePrefs, type Role } from "../lib/prefs";
 import { byFamily, bySeverity, useGuide, type Guide } from "../lib/guide";
 import { useData } from "../lib/useData";
 import { dateTime, duration } from "../lib/format";
-import { POSTURE_TONE, postureOf, rank } from "../lib/posture";
+import { POSTURE_TONE, postureOf, rank, stoppedOf } from "../lib/posture";
 import type { MessageKey } from "../lib/messages";
 import type { CheckRef, RunDetail, RunPage } from "../lib/types";
 import { said, useStack } from "../lib/stack";
@@ -91,9 +91,11 @@ function ChangeList({ title, items, kind, tone, guide }: {
 
 function Decider({ run, guide }: { run: RunDetail; guide: Guide }) {
   const { t, lang } = usePrefs();
-  const posture = postureOf(run.failed, run.worst);
+  const stopped = stoppedOf(run);
+  const posture = postureOf(run.failed, run.worst, stopped);
   const tone = POSTURE_TONE[posture];
   const open = run.limits.filter((m) => !m.held);
+  const notJudged = run.limits.filter((m) => m.observed?.code === "STOPPED_BY_TARGET").length;
   const failed = bySeverity(guide, run.verdicts);
   // One line per family of control that failed, not one per check: a decision is taken on a risk.
   const risks = [...new Set(failed.map((v) => v.finding))];
@@ -107,6 +109,7 @@ function Decider({ run, guide }: { run: RunDetail; guide: Guide }) {
           {t(`posture.${posture}`)}
         </div>
         <p className="mt-1 text-lab-ink">{t(`posture.${posture}.text`)}</p>
+        {stopped && <p className="mt-1 text-lab-ink">{t("report.stopped", { n: notJudged })}</p>}
         <div className="mt-3 flex flex-wrap gap-6">
           <div><div className="text-2xl font-semibold text-lab-ink">{run.proof.proven}</div><div className="text-sm text-lab-muted">{t("report.proven")}</div></div>
           <div><div className="text-2xl font-semibold text-lab-ink">{run.proof.signal}</div><div className="text-sm text-lab-muted">{t("report.signal")}</div></div>

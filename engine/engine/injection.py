@@ -272,7 +272,7 @@ def injection(run):
             return                      # a kind could not be read: the field is not held, the limit says why
     if stopped is not None and not reached:
         # A block is not a clean check. The field is not held; it is stopped, and said so, to replay it slower.
-        run.limit("app.injection", "stopped", True,
+        run.limit("app.injection", "stopped", False,
                   seen("STOPPED_BY_TARGET", status=stopped.status, probe=len(points)), [stopped.evidence])
         return
     run.verdict("app.injection", "reachable", not reached,

@@ -220,7 +220,8 @@ func (r *Run) settle() {
 			kept = append(kept, verdict)
 			continue
 		}
-		limit := Limit{Finding: verdict.Finding, Name: verdict.Name, Held: true, Evidence: verdict.Evidence}
+		// Not judged is not held: the limit is open, for a person to look at.
+		limit := Limit{Finding: verdict.Finding, Name: verdict.Name, Held: false, Evidence: verdict.Evidence}
 		limit.Detail, limit.Observed = r.record(observed.Saw(observed.StoppedByTarget, observed.V(observed.NameStatus, again.Status), observed.V(observed.NameProbe, tail)))
 		r.Limits = append(r.Limits, limit)
 	}

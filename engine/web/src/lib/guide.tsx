@@ -53,6 +53,7 @@ export function buildGuide(guides: Guides | null, lang: Lang, failed = false): G
       read: base?.read ?? [],
       layer: base?.layer ?? "",
       fixBy: text?.fixBy ?? base?.fixBy ?? {},
+      measured: base?.measured,             // counts, not words: the same in every language
     };
   };
   const tags = Object.keys(en?.groups ?? {});

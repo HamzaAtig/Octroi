@@ -3,7 +3,7 @@ import { usePrefs } from "../lib/prefs";
 import { byFamily, bySeverity, useGuide } from "../lib/guide";
 import { useData } from "../lib/useData";
 import { dateTime } from "../lib/format";
-import { POSTURE_TONE, postureOf } from "../lib/posture";
+import { POSTURE_TONE, postureOf, stoppedOf } from "../lib/posture";
 import type { Overview as OverviewData } from "../lib/types";
 import { ChecksChart, FailuresChart } from "../components/charts";
 import { Button, Failed, FamilyTable, Loading, Mark, Notice, PageHeader, Panel, SeverityBadge, Stat, StateWord, SubjectText, TONE_TEXT } from "../components/ui";
@@ -30,7 +30,7 @@ export default function Overview() {
     );
   }
 
-  const posture = postureOf(run.failed, run.worst);
+  const posture = postureOf(run.failed, run.worst, stoppedOf(run));
   const tone = POSTURE_TONE[posture];
   const openLimits = run.limits.filter((m) => !m.held);
   const priorities = bySeverity(guide, run.verdicts).slice(0, 3);

@@ -362,7 +362,8 @@ class Run:
         for verdict in self.verdicts:
             if verdict["ok"] and verdict["evidence"] and set(verdict["evidence"]) <= blocked:
                 detail = seen("STOPPED_BY_TARGET", status=again.status, probe=tail)
-                self.limits.append({"finding": verdict["finding"], "name": verdict["name"], "held": True,
+                # Not judged is not held: the limit is open, for a person to look at.
+                self.limits.append({"finding": verdict["finding"], "name": verdict["name"], "held": False,
                                     "detail": self.client.clean(detail)[:900], "evidence": verdict["evidence"], **self.observed(detail)})
             else:
                 kept.append(verdict)

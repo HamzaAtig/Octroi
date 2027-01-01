@@ -306,7 +306,7 @@ def judge(run, group, key, tokens):
     accepted, confirmed, shown, stopped = play_forged(run, tokens)
     if not accepted and stopped is not None:
         # A block is not a refusal. The forge is not held; it is stopped, and said so, to replay it slower.
-        run.limit(group, "stopped", True, seen("STOPPED_BY_TARGET", status=stopped.status, probe=len(tokens)), [stopped.evidence])
+        run.limit(group, "stopped", False, seen("STOPPED_BY_TARGET", status=stopped.status, probe=len(tokens)), [stopped.evidence])
         return
     ok = not accepted
     name, hit = run.known["forge_hit"] or (None, None)

@@ -198,8 +198,8 @@ measure counted 423 false positives and 30 false negatives. What the engine does
   target. The checks that rest on that account give no verdict.
 - A field whose answer changes by itself is not compared: `ANSWER_UNSTABLE`.
 - A run that ends on ten refusals or more sends an earlier exchange again. Refused now, the verdicts
-  that held on those answers alone become limits (`STOPPED_BY_TARGET`), and a note says where the
-  target stopped.
+  that held on those answers alone become open limits (`STOPPED_BY_TARGET`), and a note says where the
+  target stopped. With no failure, the report then reads "Not conclusive", not "Protected".
 
 The price is coverage, not truth: behind a front that stops the caller, 17 weaknesses of 61 are found
 and the rest is said as not judged.
