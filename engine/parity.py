@@ -29,11 +29,16 @@ from engine import core  # noqa: E402
 # The weaknesses of the layers the Go engine plays today.
 PORTED_WEAK = ["banner", "stacktrace", "headers", "trace", "manager", "git", "env-file", "actuator", "api-docs", "cors", "no-csp",
                "vectors-open", "model-open", "behind-open", "forwarded-host", "db-dump", "db-file", "db-console", "store-open"]
-RANDOM = re.compile(r"/[0-9a-f]{16}\b")
+RANDOM = re.compile(r"([/-])[0-9a-f]{12,}\b")
 FACTS = ("banner_", "error_", "decoy_")
+# The checks of kind code the Go engine plays today.
+PLAYED_CODE = {"survey.banner", "survey.errors",
+               "identity.entry", "identity.issuer", "identity.oidc.metadata", "identity.oidc.flows",
+               "identity.jwt.hygiene", "identity.sso.audience", "identity.authz.admin", "identity.authz.tenant",
+               "identity.entry.closed", "identity.entry.errors"}
 # The checks of kind code the Go engine does not play yet. A check that waits for what one of them finds
 # cannot be compared either, so their groups are left out. The Go tests hold the same list (checks_test.go).
-WAITS = {entry["id"] for entry in core.CHECKS if entry["kind"] == "code" and entry["id"] not in ("survey.banner", "survey.errors")}
+WAITS = {entry["id"] for entry in core.CHECKS if entry["kind"] == "code" and entry["id"] not in PLAYED_CODE}
 
 
 class Practice:
@@ -84,9 +89,9 @@ def played(command, targets, results, options, choose=None):
 
 def exchange(record):
     silent = record["status"] == 0
-    return {"method": record["method"], "url": RANDOM.sub("/<random>", record["url"]), "note": record["note"], "sent": record["sent"],
+    return {"method": record["method"], "url": RANDOM.sub(r"\1<random>", record["url"]), "note": record["note"], "sent": record["sent"],
             "sentBody": record["sentBody"], "status": record["status"], "headers": record["headers"],
-            "body": "<no answer>" if silent else RANDOM.sub("/<random>", record["body"])}
+            "body": "<no answer>" if silent else RANDOM.sub(r"\1<random>", record["body"])}
 
 
 def view(result, groups):

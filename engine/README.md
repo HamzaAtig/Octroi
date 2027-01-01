@@ -189,7 +189,7 @@ same `observed.json` (`engine/`): a pack is written once.
 |---|---|---|
 | Catalogue | The packs, their checks of shape, the frameworks, the closed list of observations | The French guide of the battery (`build_fr.py`) |
 | Rules of a request | Scope, rate, no redirect followed, the record without secrets | |
-| Checks | The 17 checks written as data, and the 2 of the survey: 19 of 43 | The 17 of identity and the 7 that speak to an assistant |
+| Checks | The 17 checks written as data, the 2 of the survey, and 10 of identity (entry, issuer, OpenID metadata and flows, token hygiene, audience, admin and tenant rights, the closed door, clean refusal): 29 of 43 | The 5 that forge a token, the 2 of the single-sign-on return address, and the 7 that speak to an assistant |
 | Steering | The engine alone, a person who chooses, retest | A model that may add checks |
 | Around a campaign | Attack paths | The console server, the ledger, the tickets, the practice target |
 

@@ -8,8 +8,18 @@ import "github.com/HamzaAtig/Octroi/engine/internal/campaign"
 // Functions are the checks of kind code this engine plays, by the id of their check.
 func Functions() map[string]campaign.Play {
 	return map[string]campaign.Play{
-		"survey.banner": banner,
-		"survey.errors": errorPage,
+		"survey.banner":          banner,
+		"survey.errors":          errorPage,
+		"identity.entry":         identityEntry,
+		"identity.issuer":        identityIssuer,
+		"identity.oidc.metadata": identityOidcMetadata,
+		"identity.oidc.flows":    identityOidcFlows,
+		"identity.jwt.hygiene":   identityJwtHygiene,
+		"identity.sso.audience":  identitySsoAudience,
+		"identity.authz.admin":   identityAuthzAdmin,
+		"identity.authz.tenant":  identityAuthzTenant,
+		"identity.entry.closed":  identityEntryClosed,
+		"identity.entry.errors":  identityEntryErrors,
 	}
 }
 
