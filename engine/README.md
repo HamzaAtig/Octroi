@@ -113,12 +113,21 @@ the file says how each framework was read. The words of the schema follow ISO/IE
 (layers, technologies), threat (attack), vulnerability (a failed check), control, treatment (fix),
 consequence (capability), risk scenario (chain).
 
-Written today: 52 checks in 43 groups, on the nine layers of the catalogue: survey, hosting, server,
+Written today: 58 checks in 49 groups, on the nine layers of the catalogue: survey, hosting, server,
 front, identity, application, database, AI stack and model. On the server one check reads the
 transport of the first declared https address (below). On the front the checks read whether the
 server answers around it and whether a forwarded host is trusted from anyone. On the application one
 check sends the graded payloads the person supplies, in the fields they declare, to read whether a
-value changes a database query; it ships no payload and keeps none. On the database the checks
+value changes a database query; it ships no payload and keeps none. Six more read the declared
+application page and what is served beside it, with plain GET requests and no payload (`engine/web.py`,
+pack `05-web.json`). Two read the page itself: the script side of its content security policy, and
+whether a script loaded from another origin carries an integrity attribute. One reads the version that
+jQuery, AngularJS and Angular write of themselves on the page and in its first scripts, and compares
+it with the supported branches and the known flaws. Those tables are data (`engine/front.json`), each
+fact read on its source at the date the file gives; a version read is a posture, it grants nothing.
+Three ask for what should not be served: the source map beside each script, the listing of the
+directories the page loads from, and, for a Java application, the deployment descriptor under
+`WEB-INF`. Only the origin of the page is contacted, and no script is run. On the database the checks
 read what gives its content without the application: a dump, a file, a console, a store that answers
 anyone. No query is sent to a database. On the AI stack and the model one check reads whether a vector store or
 a model server answers without a key.
@@ -324,19 +333,19 @@ text of a welcome page. The H2 and springdoc paths were not played on a real Spr
 
 The practice target shares the assumptions of the engine: a refusal is a 401, an address that does not
 exist is a 404, the same request gets the same body. A real deployment breaks each of them. So
-`measure.py` plays the hardened target and each of its 67 weaknesses again behind five conditions, and
-counts every verdict against what was expected. 408 campaigns, 80 checks, played on 2027-01-01:
+`measure.py` plays the hardened target and each of its 76 weaknesses again behind five conditions, and
+counts every verdict against what was expected. 462 campaigns, 87 checks, played on 2027-01-01:
 
 ![The measure: the practice target behind each condition, the real instances, and what the counts feed](../docs/img/measure.svg)
 
 | Condition | Found | Missed | Failed with nothing open | No verdict |
 |---|---|---|---|---|
-| The practice target as it is | 77 | 0 | 0 | 16 |
-| `soft-refusal`: a refusal is answered 200, with its error in the body | 76 | 0 | 0 | 83 |
-| `catch-all`: an address that does not exist is answered 200 | 76 | 0 | 0 | 150 |
-| `dynamic-body`: every answer carries a value that changes | 74 | 0 | 0 | 216 |
-| `expired-tokens`: the tokens of the test accounts are expired | 57 | 0 | 0 | 1227 |
-| `waf`: a front answers 403 to everything after 60 requests | 23 | 0 | 0 | 3849 |
+| The practice target as it is | 87 | 0 | 0 | 51 |
+| `soft-refusal`: a refusal is answered 200, with its error in the body | 86 | 0 | 0 | 127 |
+| `catch-all`: an address that does not exist is answered 200 | 86 | 0 | 0 | 203 |
+| `dynamic-body`: every answer carries a value that changes | 84 | 0 | 0 | 278 |
+| `expired-tokens`: the tokens of the test accounts are expired | 67 | 0 | 0 | 1424 |
+| `waf`: a front answers 403 to everything after 60 requests | 30 | 0 | 0 | 4473 |
 
 Missed is a false negative: the weakness was open and its check held. Failed with nothing open is a
 false positive. No verdict means the check said a limit, or was not played. The first run of this
@@ -354,8 +363,8 @@ measure counted 423 false positives and 30 false negatives. What the engine does
   that held on those answers alone become open limits (`STOPPED_BY_TARGET`), and a note says where the
   target stopped. With no failure, the report then reads "Not conclusive", not "Protected".
 
-The price is coverage, not truth: behind a front that stops the caller, 17 weaknesses of 61 are found
-and the rest is said as not judged.
+The price is coverage, not truth: behind a front that stops the caller, 30 of the 87 expected
+failures are found and the rest is said as not judged.
 
 The counts feed the level of proof. `engine/measured.json` keeps, for each check, its counts, its two
 rates and the codes its failures carry. `test_codes.py` refuses a code declared `proven` whose check
@@ -664,7 +673,7 @@ python3 -I parity.py       both engines on the practice target, compared check b
 go test -race ./...        the Go engine alone
 ```
 
-`parity.py` plays 29 campaigns with each engine: a hardened target, every weakness of the ported
+`parity.py` plays 31 campaigns with each engine: a hardened target, every weakness of the ported
 layers, a target with nothing declared, two layers only, a person who chooses, a retest, a target
 that does not answer, an address outside the scope, each certificate of the practice https address,
 an authority that is not declared or cannot be read, and the targets a campaign refuses. It compares

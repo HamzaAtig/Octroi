@@ -8,7 +8,8 @@ package data
 
 import "embed"
 
-// Files is the catalogue as shipped: packs/*.json, frameworks.json, observed.json and secrets.json.
+// Files is the catalogue as shipped: packs/*.json, frameworks.json, observed.json, secrets.json and
+// front.json.
 //
-//go:embed packs/*.json frameworks.json observed.json secrets.json
+//go:embed packs/*.json frameworks.json observed.json secrets.json front.json
 var Files embed.FS

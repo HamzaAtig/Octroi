@@ -28,19 +28,22 @@ from engine import core  # noqa: E402
 
 # The weaknesses of the layers the Go engine plays today.
 PORTED_WEAK = ["banner", "stacktrace", "headers", "trace", "manager", "liberty-console", "liberty-connector", "metrics", "git", "env-file", "key-file", "actuator", "actuator-index", "config-server", "config-crypto",
-               "boot-admin", "api-docs", "cors", "no-csp",
+               "boot-admin", "api-docs", "cors", "no-csp", "csp-weak", "sri-missing",
+               "jquery-eol", "angularjs", "angular-old", "source-map", "dir-listing", "web-inf",
                "vectors-open", "model-open", "behind-open", "forwarded-host", "db-dump", "db-file", "db-console", "store-open"]
 # The weaknesses of identity the ported checks read: each names its control, its attack and its variant.
 IDENTITY_WEAK = ["admin-user", "admin-open", "tenant-open", "tenant-named", "head-open", "write-open", "path-slash", "null-token",
                  "audience", "lifetime", "no-audience", "small-key", "none-offered", "no-pkce", "errors"]
 RANDOM = re.compile(r"([/-])[0-9a-f]{12,}\b")
-FACTS = ("banner_", "error_", "decoy_")
+FACTS = ("banner_", "error_", "decoy_", "library_")
 EXCHANGE_ID = re.compile(r"\be\d+:(?= status \d+, \d+ bytes, sha256 )")
 # The checks of kind code the Go engine plays today.
 PLAYED_CODE = {"survey.banner", "survey.errors",
                "identity.entry", "identity.issuer", "identity.oidc.metadata", "identity.oidc.flows",
                "identity.jwt.hygiene", "identity.sso.audience", "identity.authz.admin", "identity.authz.tenant",
-               "identity.entry.closed", "identity.entry.errors", "front.direct.route", "server.tls"}
+               "identity.entry.closed", "identity.entry.errors", "front.direct.route", "server.tls",
+               "application.web.csp", "application.web.sri", "application.web.libraries", "application.web.maps",
+               "application.web.listing"}
 # The checks of kind code the Go engine does not play yet. A check that waits for what one of them finds
 # cannot be compared either, so their groups are left out. The Go tests hold the same list (checks_test.go).
 WAITS = {entry["id"] for entry in core.CHECKS if entry["kind"] == "code" and entry["id"] not in PLAYED_CODE}

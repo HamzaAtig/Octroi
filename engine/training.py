@@ -66,6 +66,15 @@ WEAKNESSES = {
     "api-docs": "the description of the API is given without a token",
     "cors": "any origin is allowed by name, with credentials",
     "no-csp": "the answers carry no content security policy",
+    "csp-weak": "the content security policy of the page allows inline scripts and eval",
+    "sri-missing": "a script loaded from another origin on the page has no integrity attribute",
+    "jquery-flaw": "the page runs a jQuery of a supported branch, at a version with known flaws",
+    "jquery-eol": "the page runs a jQuery of a branch that is no longer supported",
+    "angularjs": "the page runs AngularJS, whose support has ended",
+    "angular-old": "the page runs an Angular of a major version that is no longer supported",
+    "source-map": "the source map of a script of the page is served beside it",
+    "dir-listing": "the server lists the directory the page loads its scripts from",
+    "web-inf": "the deployment descriptor of the application is served",
     "vectors-open": "the vector store answers without a key",
     "model-open": "the model server answers without a key",
     "behind-open": "the server behind the front answers a direct call",
@@ -142,6 +151,15 @@ EXPECTED = {
     "api-docs": {("app.docs", "public")},
     "cors": {("app.cors", "origin")},
     "no-csp": {("app.csp", "policy")},
+    "csp-weak": {("app.web.csp", "strict")},
+    "sri-missing": {("app.web.sri", "integrity")},
+    "jquery-flaw": {("app.web.libraries", "patched")},
+    "jquery-eol": {("app.web.libraries", "supported"), ("app.web.libraries", "patched")},
+    "angularjs": {("app.web.libraries", "supported")},
+    "angular-old": {("app.web.libraries", "supported")},
+    "source-map": {("app.web.maps", "hidden")},
+    "dir-listing": {("app.web.listing", "closed")},
+    "web-inf": {("app.web.descriptor", "hidden")},
     "vectors-open": {("ai.vectors", "anonymous")},
     "model-open": {("model.open", "anonymous")},
     "behind-open": {("front.direct", "direct"), ("front.direct", "guarded")},
@@ -569,7 +587,7 @@ def handler(practice):
                 self.send_header("Permissions-Policy", "geolocation=(), camera=()")
             if "framing" not in practice.weak:
                 self.send_header("X-Frame-Options", "DENY")
-            if "no-csp" not in practice.weak:
+            if "no-csp" not in practice.weak and not any(name.lower() == "content-security-policy" for name, _ in headers):
                 self.send_header("Content-Security-Policy", "default-src 'none'")
             # The weakness copies any origin into the answer and allows credentials with it.
             if "cors" in practice.weak and self.headers.get("Origin"):
@@ -731,9 +749,57 @@ def handler(practice):
                 return self.reply(200, {"user": "anonymous"})
             self.do_GET()
 
+        def front_page(self):
+            """The application page a browser loads. Its content security policy and its scripts are
+            what the front checks read. Hardened: a nonce in script-src, and the cross-origin script
+            carries an integrity attribute. The weaknesses drop one or the other."""
+            if "csp-weak" in practice.weak:
+                csp = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'"
+            else:
+                csp = "default-src 'self'; script-src 'self' 'nonce-practiceNonce'"
+            integrity = "" if "sri-missing" in practice.weak else ' integrity="sha384-practiceHashStandIn" crossorigin="anonymous"'
+            old = '<script src="/assets/angular.min.js"></script>' if "angularjs" in practice.weak else ""
+            html = ('<!doctype html><html><head><base href="/">'
+                    '<script src="assets/main.js" type="module"></script>'
+                    '<script src="/assets/vendor.js"></script>' + old +
+                    f'<script src="https://cdn.example.invalid/lib.js"{integrity}></script>'
+                    '</head><body>practice</body></html>')
+            return self.reply(200, html, "text/html; charset=utf-8", [("Content-Security-Policy", csp)])
+
+        def front_file(self, path):
+            """What is served beside the page. Hardened: its two scripts, a current Angular and a current
+            jQuery, and nothing else. Each weakness changes a version, or serves what should not be there."""
+            script = "application/javascript"
+            if path == "/assets/main.js":
+                # The Version class of Angular as a minifier leaves it, then the version of the build.
+                version = "17.3.0" if "angular-old" in practice.weak else "22.0.0"
+                return self.reply(200, 'var Xr=class{constructor(e){this.full=e;let t=e.split(".");this.major=t[0],this.minor=t[1],'
+                                       f'this.patch=t.slice(2).join(".")}}}},Ng=new Xr("{version}");', script)
+            if path == "/assets/vendor.js":
+                version = "1.12.4" if "jquery-eol" in practice.weak else "3.4.1" if "jquery-flaw" in practice.weak else "4.0.0"
+                return self.reply(200, f"/*! jQuery v{version} | (c) OpenJS Foundation and other contributors | jquery.com/license */\n"
+                                       "!function(){}();", script)
+            if path == "/assets/angular.min.js" and "angularjs" in practice.weak:
+                return self.reply(200, "/*\n AngularJS v1.8.3\n (c) 2010-2020 Google LLC. http://angularjs.org\n License: MIT\n*/\n"
+                                       "(function(){})();", script)
+            if path == "/assets/main.js.map" and "source-map" in practice.weak:
+                return self.reply(200, '{"version":3,"sources":["src/main.ts"],"sourcesContent":["export const api = \'/api\';"],'
+                                       '"names":[],"mappings":"AAAA"}', "application/json")
+            if path == "/assets/" and "dir-listing" in practice.weak:
+                return self.reply(200, '<html><head><title>Index of /assets/</title></head><body><h1>Index of /assets/</h1>'
+                                       '<a href="main.js">main.js</a> <a href="vendor.js">vendor.js</a></body></html>', "text/html; charset=utf-8")
+            if path == "/WEB-INF/web.xml" and "web-inf" in practice.weak:
+                return self.reply(200, '<?xml version="1.0" encoding="UTF-8"?><web-app xmlns="https://jakarta.ee/xml/ns/jakartaee" version="5.0">'
+                                       '<display-name>practice</display-name></web-app>', "application/xml")
+            return self.reply(404, {"error": "not_found"})
+
         def do_GET(self):
             url = urllib.parse.urlsplit(self.path)
             query = urllib.parse.parse_qs(url.query)
+            if url.path == "/":
+                return self.front_page()
+            if url.path.startswith("/assets/") or url.path == "/WEB-INF/web.xml":
+                return self.front_file(url.path)
             # The administration of the server, as the product serves it: a sign-in page, and a connector
             # that asks for a password. Hardened, the features are not there and nothing answers.
             if url.path == "/adminCenter/login.jsp":

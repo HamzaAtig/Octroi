@@ -109,6 +109,22 @@ const (
 	CertSignatureWeak            Code = "CERT_SIGNATURE_WEAK"
 	CertSelfSigned               Code = "CERT_SELF_SIGNED"
 	CertAuthorityUnknown         Code = "CERT_AUTHORITY_UNKNOWN"
+	CspScriptSrcWeak             Code = "CSP_SCRIPT_SRC_WEAK"
+	CspScriptSrcStrict           Code = "CSP_SCRIPT_SRC_STRICT"
+	CspScriptsUnrestricted       Code = "CSP_SCRIPTS_UNRESTRICTED"
+	ScriptWithoutIntegrity       Code = "SCRIPT_WITHOUT_INTEGRITY"
+	ScriptsIntegritySeen         Code = "SCRIPTS_INTEGRITY_SEEN"
+	NoCrossOriginScript          Code = "NO_CROSS_ORIGIN_SCRIPT"
+	LibraryUnsupported           Code = "LIBRARY_UNSUPPORTED"
+	LibrariesSupported           Code = "LIBRARIES_SUPPORTED"
+	LibraryKnownFlaws            Code = "LIBRARY_KNOWN_FLAWS"
+	LibrariesPatched             Code = "LIBRARIES_PATCHED"
+	LibraryNotRead               Code = "LIBRARY_NOT_READ"
+	NoPageScript                 Code = "NO_PAGE_SCRIPT"
+	SourceMapServed              Code = "SOURCE_MAP_SERVED"
+	NoSourceMap                  Code = "NO_SOURCE_MAP"
+	DirectoryListed              Code = "DIRECTORY_LISTED"
+	NoDirectoryListed            Code = "NO_DIRECTORY_LISTED"
 )
 
 // The names of the values.
@@ -168,6 +184,10 @@ const (
 	NameBits       Name = "bits"
 	NameSubject    Name = "subject"
 	NameIssuer     Name = "issuer"
+	NameAllows     Name = "allows"
+	NameScripts    Name = "scripts"
+	NameLibraries  Name = "libraries"
+	NameFlaws      Name = "flaws"
 )
 
 // The labels.

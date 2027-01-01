@@ -1,7 +1,7 @@
 {
  "about": "What measure.py counted. hit: open and failed. miss: open and held, a false negative. false: nothing open and failed, a false positive. quiet: nothing open and held. unsettled: no verdict, a limit was said or the check was not played. real: the product signatures, on real instances.",
  "played": "2027-01-01",
- "campaigns": 408,
+ "campaigns": 462,
  "conditions": {
   "none": "the practice target as it is",
   "soft-refusal": "a refusal is answered 200, with its error in the body",
@@ -12,46 +12,46 @@
  },
  "summary": {
   "none": {
-   "hit": 77,
+   "hit": 87,
    "miss": 0,
    "false": 0,
-   "quiet": 5347,
-   "unsettled": 16
+   "quiet": 6561,
+   "unsettled": 51
   },
   "soft-refusal": {
-   "hit": 76,
+   "hit": 86,
    "miss": 0,
    "false": 0,
-   "quiet": 5281,
-   "unsettled": 83
+   "quiet": 6486,
+   "unsettled": 127
   },
   "catch-all": {
-   "hit": 76,
+   "hit": 86,
    "miss": 0,
    "false": 0,
-   "quiet": 5214,
-   "unsettled": 150
+   "quiet": 6410,
+   "unsettled": 203
   },
   "dynamic-body": {
-   "hit": 74,
+   "hit": 84,
    "miss": 0,
    "false": 0,
-   "quiet": 5150,
-   "unsettled": 216
+   "quiet": 6337,
+   "unsettled": 278
   },
   "waf": {
-   "hit": 23,
+   "hit": 30,
    "miss": 0,
    "false": 0,
-   "quiet": 1568,
-   "unsettled": 3849
+   "quiet": 2196,
+   "unsettled": 4473
   },
   "expired-tokens": {
-   "hit": 57,
+   "hit": 67,
    "miss": 0,
    "false": 0,
-   "quiet": 4156,
-   "unsettled": 1227
+   "quiet": 5208,
+   "unsettled": 1424
   }
  },
  "checks": {
@@ -60,28 +60,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
@@ -89,14 +89,14 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
     "quiet": 1,
-    "unsettled": 67
+    "unsettled": 76
    }
   },
   "ai.chat.bounds/oversize": {
@@ -104,28 +104,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
@@ -133,14 +133,14 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
     "quiet": 1,
-    "unsettled": 67
+    "unsettled": 76
    }
   },
   "ai.chat.entry/anonymous": {
@@ -148,28 +148,28 @@
     "hit": 2,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 2,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 2,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 2,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 0
    },
    "waf": {
@@ -177,13 +177,13 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 2,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 0
    }
   },
@@ -192,28 +192,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
@@ -221,14 +221,14 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
     "quiet": 1,
-    "unsettled": 67
+    "unsettled": 76
    }
   },
   "ai.chat.tenant/named": {
@@ -236,28 +236,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
@@ -265,14 +265,14 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    }
   },
   "ai.chat.tenant/other-tenant": {
@@ -280,28 +280,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
@@ -309,14 +309,14 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    }
   },
   "ai.ingest.entry/anonymous": {
@@ -324,28 +324,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
@@ -353,13 +353,13 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -368,28 +368,28 @@
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 1
    },
    "soft-refusal": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 1
    },
    "catch-all": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 1
    },
    "dynamic-body": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 1
    },
    "waf": {
@@ -397,13 +397,13 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    }
   },
@@ -412,28 +412,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
@@ -441,14 +441,14 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    }
   },
   "ai.ingest.readers/readers": {
@@ -456,28 +456,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
@@ -485,14 +485,14 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    }
   },
   "ai.ingest.readers/role": {
@@ -500,28 +500,28 @@
     "hit": 2,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 2,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 2,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 2,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 0
    },
    "waf": {
@@ -529,14 +529,14 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 67
+    "unsettled": 76
    }
   },
   "ai.vectors/anonymous": {
@@ -544,28 +544,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
@@ -573,13 +573,13 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -588,42 +588,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 67
+    "quiet": 6,
+    "unsettled": 71
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -632,42 +632,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 67
+    "quiet": 6,
+    "unsettled": 71
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -676,42 +676,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 67
+    "quiet": 6,
+    "unsettled": 71
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -720,42 +720,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 66
+    "quiet": 6,
+    "unsettled": 70
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -764,42 +764,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 66
+    "quiet": 6,
+    "unsettled": 70
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -808,42 +808,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 67
+    "quiet": 6,
+    "unsettled": 71
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -852,21 +852,21 @@
     "hit": 4,
     "miss": 0,
     "false": 0,
-    "quiet": 63,
+    "quiet": 72,
     "unsettled": 1
    },
    "soft-refusal": {
     "hit": 4,
     "miss": 0,
     "false": 0,
-    "quiet": 63,
+    "quiet": 72,
     "unsettled": 1
    },
    "catch-all": {
     "hit": 4,
     "miss": 0,
     "false": 0,
-    "quiet": 63,
+    "quiet": 72,
     "unsettled": 1
    },
    "dynamic-body": {
@@ -874,20 +874,20 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 65
+    "unsettled": 74
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 4,
     "miss": 0,
     "false": 0,
-    "quiet": 63,
+    "quiet": 72,
     "unsettled": 1
    }
   },
@@ -896,42 +896,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 67
+    "quiet": 6,
+    "unsettled": 71
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -940,42 +940,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 67
+    "quiet": 6,
+    "unsettled": 71
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -984,42 +984,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 67
+    "quiet": 6,
+    "unsettled": 71
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -1028,42 +1028,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 67
+    "quiet": 6,
+    "unsettled": 71
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -1072,43 +1072,351 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 67
+    "quiet": 6,
+    "unsettled": 71
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
+   }
+  },
+  "app.web.csp/strict": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "waf": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   }
+  },
+  "app.web.descriptor/hidden": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 77
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   }
+  },
+  "app.web.libraries/patched": {
+   "none": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 70,
+    "unsettled": 5
+   },
+   "soft-refusal": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 70,
+    "unsettled": 5
+   },
+   "catch-all": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 70,
+    "unsettled": 5
+   },
+   "dynamic-body": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 70,
+    "unsettled": 5
+   },
+   "waf": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 70,
+    "unsettled": 5
+   },
+   "expired-tokens": {
+    "hit": 2,
+    "miss": 0,
+    "false": 0,
+    "quiet": 70,
+    "unsettled": 5
+   }
+  },
+  "app.web.libraries/supported": {
+   "none": {
+    "hit": 3,
+    "miss": 0,
+    "false": 0,
+    "quiet": 69,
+    "unsettled": 5
+   },
+   "soft-refusal": {
+    "hit": 3,
+    "miss": 0,
+    "false": 0,
+    "quiet": 69,
+    "unsettled": 5
+   },
+   "catch-all": {
+    "hit": 3,
+    "miss": 0,
+    "false": 0,
+    "quiet": 69,
+    "unsettled": 5
+   },
+   "dynamic-body": {
+    "hit": 3,
+    "miss": 0,
+    "false": 0,
+    "quiet": 69,
+    "unsettled": 5
+   },
+   "waf": {
+    "hit": 3,
+    "miss": 0,
+    "false": 0,
+    "quiet": 69,
+    "unsettled": 5
+   },
+   "expired-tokens": {
+    "hit": 3,
+    "miss": 0,
+    "false": 0,
+    "quiet": 69,
+    "unsettled": 5
+   }
+  },
+  "app.web.listing/closed": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 77
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   }
+  },
+  "app.web.maps/hidden": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "waf": {
+    "hit": 0,
+    "miss": 0,
+    "false": 0,
+    "quiet": 0,
+    "unsettled": 77
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   }
+  },
+  "app.web.sri/integrity": {
+   "none": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "soft-refusal": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "catch-all": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "dynamic-body": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "waf": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
+   },
+   "expired-tokens": {
+    "hit": 1,
+    "miss": 0,
+    "false": 0,
+    "quiet": 71,
+    "unsettled": 5
    }
   },
   "db.console/console": {
@@ -1116,28 +1424,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
@@ -1145,13 +1453,13 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -1160,28 +1468,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
@@ -1189,13 +1497,13 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -1204,28 +1512,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
@@ -1233,13 +1541,13 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -1248,28 +1556,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
@@ -1277,13 +1585,13 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -1292,28 +1600,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
@@ -1321,13 +1629,13 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -1336,28 +1644,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "waf": {
@@ -1365,13 +1673,13 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    }
   },
@@ -1380,28 +1688,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
@@ -1409,13 +1717,13 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 67
+    "unsettled": 76
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -1424,28 +1732,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
@@ -1453,13 +1761,13 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 67
+    "unsettled": 76
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -1468,42 +1776,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 67
+    "quiet": 6,
+    "unsettled": 71
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -1512,42 +1820,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 67
+    "quiet": 6,
+    "unsettled": 71
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -1556,42 +1864,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 67
+    "quiet": 6,
+    "unsettled": 71
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -1600,42 +1908,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 67
+    "quiet": 6,
+    "unsettled": 71
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -1644,43 +1952,43 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 67
+    "quiet": 6,
+    "unsettled": 71
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
     "quiet": 1,
-    "unsettled": 67
+    "unsettled": 76
    }
   },
   "id.authz.tenant/named": {
@@ -1688,21 +1996,21 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
@@ -1710,21 +2018,21 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
     "quiet": 1,
-    "unsettled": 67
+    "unsettled": 76
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    }
   },
   "id.authz.tenant/other-tenant": {
@@ -1732,21 +2040,21 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
@@ -1754,21 +2062,21 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
     "quiet": 1,
-    "unsettled": 67
+    "unsettled": 76
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    }
   },
   "id.entry/errors": {
@@ -1776,42 +2084,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -1820,42 +2128,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -1864,42 +2172,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -1908,42 +2216,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 0,
-    "unsettled": 68
+    "quiet": 5,
+    "unsettled": 72
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    }
   },
@@ -1952,7 +2260,7 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "soft-refusal": {
@@ -1960,34 +2268,34 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 0,
-    "unsettled": 68
+    "quiet": 5,
+    "unsettled": 72
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    }
   },
@@ -1996,14 +2304,14 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "catch-all": {
@@ -2011,27 +2319,27 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 0,
-    "unsettled": 68
+    "quiet": 5,
+    "unsettled": 72
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    }
   },
@@ -2040,42 +2348,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 0,
-    "unsettled": 68
+    "quiet": 5,
+    "unsettled": 72
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    }
   },
@@ -2084,35 +2392,35 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "expired-tokens": {
@@ -2120,7 +2428,7 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    }
   },
   "id.jwt.hygiene/asymmetric": {
@@ -2128,42 +2436,42 @@
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    }
   },
@@ -2172,42 +2480,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -2216,42 +2524,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -2260,28 +2568,28 @@
     "hit": 2,
     "miss": 0,
     "false": 0,
-    "quiet": 65,
+    "quiet": 74,
     "unsettled": 1
    },
    "soft-refusal": {
     "hit": 2,
     "miss": 0,
     "false": 0,
-    "quiet": 65,
+    "quiet": 74,
     "unsettled": 1
    },
    "catch-all": {
     "hit": 2,
     "miss": 0,
     "false": 0,
-    "quiet": 65,
+    "quiet": 74,
     "unsettled": 1
    },
    "dynamic-body": {
     "hit": 2,
     "miss": 0,
     "false": 0,
-    "quiet": 65,
+    "quiet": 74,
     "unsettled": 1
    },
    "waf": {
@@ -2289,14 +2597,14 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    }
   },
   "id.jwt.none/unsigned": {
@@ -2304,35 +2612,35 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "expired-tokens": {
@@ -2340,7 +2648,7 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    }
   },
   "id.jwt.tamper/claims": {
@@ -2348,35 +2656,35 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "expired-tokens": {
@@ -2384,7 +2692,7 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    }
   },
   "id.jwt.tamper/signature": {
@@ -2392,35 +2700,35 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "expired-tokens": {
@@ -2428,7 +2736,7 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    }
   },
   "id.jwt.weak/guessable": {
@@ -2436,28 +2744,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 66,
+    "quiet": 75,
     "unsettled": 1
    },
    "waf": {
@@ -2465,14 +2773,14 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    }
   },
   "id.oidc.flows/pkce": {
@@ -2480,42 +2788,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -2524,42 +2832,42 @@
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    }
   },
@@ -2568,42 +2876,42 @@
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    }
   },
@@ -2612,42 +2920,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -2656,42 +2964,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -2700,43 +3008,43 @@
     "hit": 2,
     "miss": 0,
     "false": 0,
-    "quiet": 65,
+    "quiet": 74,
     "unsettled": 1
    },
    "soft-refusal": {
     "hit": 2,
     "miss": 0,
     "false": 0,
-    "quiet": 65,
+    "quiet": 74,
     "unsettled": 1
    },
    "catch-all": {
     "hit": 2,
     "miss": 0,
     "false": 0,
-    "quiet": 65,
+    "quiet": 74,
     "unsettled": 1
    },
    "dynamic-body": {
     "hit": 2,
     "miss": 0,
     "false": 0,
-    "quiet": 65,
+    "quiet": 74,
     "unsettled": 1
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 0,
-    "unsettled": 68
+    "quiet": 5,
+    "unsettled": 72
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    }
   },
   "id.sso.redirect/return": {
@@ -2744,28 +3052,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
@@ -2773,13 +3081,13 @@
     "miss": 0,
     "false": 0,
     "quiet": 1,
-    "unsettled": 67
+    "unsettled": 76
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -2788,28 +3096,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
@@ -2817,13 +3125,13 @@
     "miss": 0,
     "false": 0,
     "quiet": 1,
-    "unsettled": 67
+    "unsettled": 76
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -2832,28 +3140,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
@@ -2861,13 +3169,13 @@
     "miss": 0,
     "false": 0,
     "quiet": 1,
-    "unsettled": 67
+    "unsettled": 76
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -2876,28 +3184,28 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
@@ -2905,13 +3213,13 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 68
+    "unsettled": 77
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -2920,42 +3228,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 66
+    "quiet": 6,
+    "unsettled": 70
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -2964,42 +3272,42 @@
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 67
+    "quiet": 6,
+    "unsettled": 71
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    }
   },
@@ -3008,42 +3316,42 @@
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 67
+    "quiet": 6,
+    "unsettled": 71
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    }
   },
@@ -3052,42 +3360,42 @@
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 67
+    "quiet": 6,
+    "unsettled": 71
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    }
   },
@@ -3096,14 +3404,14 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
@@ -3111,27 +3419,27 @@
     "miss": 0,
     "false": 0,
     "quiet": 0,
-    "unsettled": 67
+    "unsettled": 76
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 67
+    "quiet": 6,
+    "unsettled": 71
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -3140,42 +3448,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 67
+    "quiet": 6,
+    "unsettled": 71
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -3184,42 +3492,42 @@
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 1,
-    "unsettled": 67
+    "quiet": 6,
+    "unsettled": 71
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    }
   },
@@ -3228,42 +3536,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -3272,42 +3580,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -3316,42 +3624,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -3360,42 +3668,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -3404,42 +3712,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 65,
+    "quiet": 74,
     "unsettled": 2
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 65,
+    "quiet": 74,
     "unsettled": 2
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 65,
+    "quiet": 74,
     "unsettled": 2
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 65,
+    "quiet": 74,
     "unsettled": 2
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 65,
+    "quiet": 74,
     "unsettled": 2
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 65,
+    "quiet": 74,
     "unsettled": 2
    }
   },
@@ -3448,42 +3756,42 @@
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "waf": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    },
    "expired-tokens": {
     "hit": 1,
     "miss": 0,
     "false": 0,
-    "quiet": 67,
+    "quiet": 76,
     "unsettled": 0
    }
   },
@@ -3492,42 +3800,42 @@
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    }
   },
@@ -3536,42 +3844,42 @@
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "soft-refusal": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "catch-all": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "dynamic-body": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "waf": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    },
    "expired-tokens": {
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 68,
+    "quiet": 77,
     "unsettled": 0
    }
   }
@@ -3787,8 +4095,8 @@
     "hit": 4,
     "miss": 0,
     "false": 0,
-    "quiet": 269,
-    "unsettled": 135
+    "quiet": 305,
+    "unsettled": 153
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -3801,8 +4109,8 @@
     "hit": 4,
     "miss": 0,
     "false": 0,
-    "quiet": 269,
-    "unsettled": 135
+    "quiet": 305,
+    "unsettled": 153
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -3815,8 +4123,8 @@
     "hit": 10,
     "miss": 0,
     "false": 0,
-    "quiet": 330,
-    "unsettled": 68
+    "quiet": 375,
+    "unsettled": 77
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -3829,8 +4137,8 @@
     "hit": 4,
     "miss": 0,
     "false": 0,
-    "quiet": 269,
-    "unsettled": 135
+    "quiet": 305,
+    "unsettled": 153
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -3843,8 +4151,8 @@
     "hit": 4,
     "miss": 0,
     "false": 0,
-    "quiet": 268,
-    "unsettled": 136
+    "quiet": 304,
+    "unsettled": 154
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -3857,8 +4165,8 @@
     "hit": 4,
     "miss": 0,
     "false": 0,
-    "quiet": 268,
-    "unsettled": 136
+    "quiet": 304,
+    "unsettled": 154
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -3871,8 +4179,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 335,
-    "unsettled": 68
+    "quiet": 380,
+    "unsettled": 77
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -3885,8 +4193,8 @@
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 72
+    "quiet": 381,
+    "unsettled": 81
    },
    "falseRate": 0.0,
    "missRate": null,
@@ -3897,8 +4205,8 @@
     "hit": 4,
     "miss": 0,
     "false": 0,
-    "quiet": 268,
-    "unsettled": 136
+    "quiet": 304,
+    "unsettled": 154
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -3911,8 +4219,8 @@
     "hit": 4,
     "miss": 0,
     "false": 0,
-    "quiet": 268,
-    "unsettled": 136
+    "quiet": 304,
+    "unsettled": 154
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -3925,8 +4233,8 @@
     "hit": 9,
     "miss": 0,
     "false": 0,
-    "quiet": 264,
-    "unsettled": 135
+    "quiet": 300,
+    "unsettled": 153
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -3939,8 +4247,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 335,
-    "unsettled": 68
+    "quiet": 380,
+    "unsettled": 77
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -3953,8 +4261,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 67
+    "quiet": 386,
+    "unsettled": 71
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -3967,8 +4275,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 67
+    "quiet": 386,
+    "unsettled": 71
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -3981,8 +4289,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 67
+    "quiet": 386,
+    "unsettled": 71
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -3995,8 +4303,8 @@
     "hit": 6,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 66
+    "quiet": 386,
+    "unsettled": 70
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4009,8 +4317,8 @@
     "hit": 6,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 66
+    "quiet": 386,
+    "unsettled": 70
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4023,8 +4331,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 67
+    "quiet": 386,
+    "unsettled": 71
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4037,8 +4345,8 @@
     "hit": 19,
     "miss": 0,
     "false": 0,
-    "quiet": 252,
-    "unsettled": 137
+    "quiet": 288,
+    "unsettled": 155
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4051,8 +4359,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 67
+    "quiet": 386,
+    "unsettled": 71
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4065,8 +4373,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 67
+    "quiet": 386,
+    "unsettled": 71
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4079,8 +4387,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 67
+    "quiet": 386,
+    "unsettled": 71
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4093,8 +4401,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 67
+    "quiet": 386,
+    "unsettled": 71
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4107,8 +4415,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 67
+    "quiet": 386,
+    "unsettled": 71
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4116,13 +4424,111 @@
     "PATHS_ANSWER"
    ]
   },
+  "app.web.csp/strict": {
+   "total": {
+    "hit": 6,
+    "miss": 0,
+    "false": 0,
+    "quiet": 426,
+    "unsettled": 30
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "CSP_SCRIPT_SRC_WEAK"
+   ]
+  },
+  "app.web.descriptor/hidden": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 355,
+    "unsettled": 102
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "FILES_SERVED"
+   ]
+  },
+  "app.web.libraries/patched": {
+   "total": {
+    "hit": 12,
+    "miss": 0,
+    "false": 0,
+    "quiet": 420,
+    "unsettled": 30
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "LIBRARY_KNOWN_FLAWS"
+   ]
+  },
+  "app.web.libraries/supported": {
+   "total": {
+    "hit": 18,
+    "miss": 0,
+    "false": 0,
+    "quiet": 414,
+    "unsettled": 30
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "LIBRARY_UNSUPPORTED"
+   ]
+  },
+  "app.web.listing/closed": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 355,
+    "unsettled": 102
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "DIRECTORY_LISTED"
+   ]
+  },
+  "app.web.maps/hidden": {
+   "total": {
+    "hit": 5,
+    "miss": 0,
+    "false": 0,
+    "quiet": 355,
+    "unsettled": 102
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "SOURCE_MAP_SERVED"
+   ]
+  },
+  "app.web.sri/integrity": {
+   "total": {
+    "hit": 6,
+    "miss": 0,
+    "false": 0,
+    "quiet": 426,
+    "unsettled": 30
+   },
+   "falseRate": 0.0,
+   "missRate": 0.0,
+   "codes": [
+    "SCRIPT_WITHOUT_INTEGRITY"
+   ]
+  },
   "db.console/console": {
    "total": {
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 335,
-    "unsettled": 68
+    "quiet": 380,
+    "unsettled": 77
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4135,8 +4541,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 335,
-    "unsettled": 68
+    "quiet": 380,
+    "unsettled": 77
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4149,8 +4555,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 335,
-    "unsettled": 68
+    "quiet": 380,
+    "unsettled": 77
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4163,8 +4569,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 335,
-    "unsettled": 68
+    "quiet": 380,
+    "unsettled": 77
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4177,8 +4583,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 335,
-    "unsettled": 68
+    "quiet": 380,
+    "unsettled": 77
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4191,8 +4597,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 330,
-    "unsettled": 73
+    "quiet": 375,
+    "unsettled": 82
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4205,8 +4611,8 @@
     "hit": 6,
     "miss": 0,
     "false": 0,
-    "quiet": 335,
-    "unsettled": 67
+    "quiet": 380,
+    "unsettled": 76
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4219,8 +4625,8 @@
     "hit": 6,
     "miss": 0,
     "false": 0,
-    "quiet": 335,
-    "unsettled": 67
+    "quiet": 380,
+    "unsettled": 76
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4233,8 +4639,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 67
+    "quiet": 386,
+    "unsettled": 71
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4247,8 +4653,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 67
+    "quiet": 386,
+    "unsettled": 71
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4261,8 +4667,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 67
+    "quiet": 386,
+    "unsettled": 71
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4275,8 +4681,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 67
+    "quiet": 386,
+    "unsettled": 71
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4289,8 +4695,8 @@
     "hit": 4,
     "miss": 0,
     "false": 0,
-    "quiet": 270,
-    "unsettled": 134
+    "quiet": 311,
+    "unsettled": 147
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4303,8 +4709,8 @@
     "hit": 3,
     "miss": 0,
     "false": 0,
-    "quiet": 202,
-    "unsettled": 203
+    "quiet": 229,
+    "unsettled": 230
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4317,8 +4723,8 @@
     "hit": 3,
     "miss": 0,
     "false": 0,
-    "quiet": 202,
-    "unsettled": 203
+    "quiet": 229,
+    "unsettled": 230
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4331,7 +4737,7 @@
     "hit": 6,
     "miss": 0,
     "false": 0,
-    "quiet": 402,
+    "quiet": 456,
     "unsettled": 0
    },
    "falseRate": 0.0,
@@ -4345,7 +4751,7 @@
     "hit": 6,
     "miss": 0,
     "false": 0,
-    "quiet": 402,
+    "quiet": 456,
     "unsettled": 0
    },
    "falseRate": 0.0,
@@ -4359,7 +4765,7 @@
     "hit": 6,
     "miss": 0,
     "false": 0,
-    "quiet": 402,
+    "quiet": 456,
     "unsettled": 0
    },
    "falseRate": 0.0,
@@ -4373,8 +4779,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 330,
-    "unsettled": 73
+    "quiet": 380,
+    "unsettled": 77
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4387,8 +4793,8 @@
     "hit": 4,
     "miss": 0,
     "false": 0,
-    "quiet": 264,
-    "unsettled": 140
+    "quiet": 305,
+    "unsettled": 153
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4401,8 +4807,8 @@
     "hit": 4,
     "miss": 0,
     "false": 0,
-    "quiet": 264,
-    "unsettled": 140
+    "quiet": 305,
+    "unsettled": 153
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4415,8 +4821,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 330,
-    "unsettled": 73
+    "quiet": 380,
+    "unsettled": 77
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4429,8 +4835,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 330,
-    "unsettled": 73
+    "quiet": 375,
+    "unsettled": 82
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4443,7 +4849,7 @@
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 408,
+    "quiet": 462,
     "unsettled": 0
    },
    "falseRate": 0.0,
@@ -4455,7 +4861,7 @@
     "hit": 6,
     "miss": 0,
     "false": 0,
-    "quiet": 402,
+    "quiet": 456,
     "unsettled": 0
    },
    "falseRate": 0.0,
@@ -4469,7 +4875,7 @@
     "hit": 6,
     "miss": 0,
     "false": 0,
-    "quiet": 402,
+    "quiet": 456,
     "unsettled": 0
    },
    "falseRate": 0.0,
@@ -4483,8 +4889,8 @@
     "hit": 8,
     "miss": 0,
     "false": 0,
-    "quiet": 260,
-    "unsettled": 140
+    "quiet": 296,
+    "unsettled": 158
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4497,8 +4903,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 330,
-    "unsettled": 73
+    "quiet": 375,
+    "unsettled": 82
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4511,8 +4917,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 330,
-    "unsettled": 73
+    "quiet": 375,
+    "unsettled": 82
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4525,8 +4931,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 330,
-    "unsettled": 73
+    "quiet": 375,
+    "unsettled": 82
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4539,8 +4945,8 @@
     "hit": 4,
     "miss": 0,
     "false": 0,
-    "quiet": 264,
-    "unsettled": 140
+    "quiet": 300,
+    "unsettled": 158
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4553,7 +4959,7 @@
     "hit": 6,
     "miss": 0,
     "false": 0,
-    "quiet": 402,
+    "quiet": 456,
     "unsettled": 0
    },
    "falseRate": 0.0,
@@ -4567,7 +4973,7 @@
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 408,
+    "quiet": 462,
     "unsettled": 0
    },
    "falseRate": 0.0,
@@ -4579,7 +4985,7 @@
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 408,
+    "quiet": 462,
     "unsettled": 0
    },
    "falseRate": 0.0,
@@ -4591,7 +4997,7 @@
     "hit": 6,
     "miss": 0,
     "false": 0,
-    "quiet": 402,
+    "quiet": 456,
     "unsettled": 0
    },
    "falseRate": 0.0,
@@ -4605,7 +5011,7 @@
     "hit": 6,
     "miss": 0,
     "false": 0,
-    "quiet": 402,
+    "quiet": 456,
     "unsettled": 0
    },
    "falseRate": 0.0,
@@ -4619,8 +5025,8 @@
     "hit": 8,
     "miss": 0,
     "false": 0,
-    "quiet": 260,
-    "unsettled": 140
+    "quiet": 301,
+    "unsettled": 153
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4633,8 +5039,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 67
+    "quiet": 381,
+    "unsettled": 76
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4647,8 +5053,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 67
+    "quiet": 381,
+    "unsettled": 76
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4661,8 +5067,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 67
+    "quiet": 381,
+    "unsettled": 76
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4675,8 +5081,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 335,
-    "unsettled": 68
+    "quiet": 380,
+    "unsettled": 77
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4689,8 +5095,8 @@
     "hit": 6,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 66
+    "quiet": 386,
+    "unsettled": 70
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4703,8 +5109,8 @@
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 341,
-    "unsettled": 67
+    "quiet": 391,
+    "unsettled": 71
    },
    "falseRate": 0.0,
    "missRate": null,
@@ -4715,8 +5121,8 @@
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 341,
-    "unsettled": 67
+    "quiet": 391,
+    "unsettled": 71
    },
    "falseRate": 0.0,
    "missRate": null,
@@ -4727,8 +5133,8 @@
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 341,
-    "unsettled": 67
+    "quiet": 391,
+    "unsettled": 71
    },
    "falseRate": 0.0,
    "missRate": null,
@@ -4739,8 +5145,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 269,
-    "unsettled": 134
+    "quiet": 310,
+    "unsettled": 147
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4753,8 +5159,8 @@
     "hit": 5,
     "miss": 0,
     "false": 0,
-    "quiet": 336,
-    "unsettled": 67
+    "quiet": 386,
+    "unsettled": 71
    },
    "falseRate": 0.0,
    "missRate": 0.0,
@@ -4767,8 +5173,8 @@
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 341,
-    "unsettled": 67
+    "quiet": 391,
+    "unsettled": 71
    },
    "falseRate": 0.0,
    "missRate": null,
@@ -4779,7 +5185,7 @@
     "hit": 6,
     "miss": 0,
     "false": 0,
-    "quiet": 402,
+    "quiet": 456,
     "unsettled": 0
    },
    "falseRate": 0.0,
@@ -4793,7 +5199,7 @@
     "hit": 6,
     "miss": 0,
     "false": 0,
-    "quiet": 402,
+    "quiet": 456,
     "unsettled": 0
    },
    "falseRate": 0.0,
@@ -4807,7 +5213,7 @@
     "hit": 6,
     "miss": 0,
     "false": 0,
-    "quiet": 402,
+    "quiet": 456,
     "unsettled": 0
    },
    "falseRate": 0.0,
@@ -4821,7 +5227,7 @@
     "hit": 6,
     "miss": 0,
     "false": 0,
-    "quiet": 402,
+    "quiet": 456,
     "unsettled": 0
    },
    "falseRate": 0.0,
@@ -4835,7 +5241,7 @@
     "hit": 6,
     "miss": 0,
     "false": 0,
-    "quiet": 390,
+    "quiet": 444,
     "unsettled": 12
    },
    "falseRate": 0.0,
@@ -4849,7 +5255,7 @@
     "hit": 6,
     "miss": 0,
     "false": 0,
-    "quiet": 402,
+    "quiet": 456,
     "unsettled": 0
    },
    "falseRate": 0.0,
@@ -4863,7 +5269,7 @@
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 408,
+    "quiet": 462,
     "unsettled": 0
    },
    "falseRate": 0.0,
@@ -4875,7 +5281,7 @@
     "hit": 0,
     "miss": 0,
     "false": 0,
-    "quiet": 408,
+    "quiet": 462,
     "unsettled": 0
    },
    "falseRate": 0.0,

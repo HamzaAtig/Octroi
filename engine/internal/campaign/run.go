@@ -163,9 +163,31 @@ type Run struct {
 	Decisions    []map[string]any  // who decided what, as codes and counts: the trace of the steering
 
 	AccountsRead map[string]bool // the test accounts whose secret was already asked for
+	Page         *Page           // the application page, once a check read it
 	Refusals     []string        // how the target words a refusal it answers with status 200, as the person declared it
 	settled      bool
 	started      time.Time
+}
+
+// Page is the application page as it was read, once, for the checks that read it.
+type Page struct {
+	URL      string
+	Status   int // 0: nothing came back, and Body says why
+	Body     string
+	Headers  map[string]string
+	Evidence string
+	Said     bool // why the page cannot be judged was already said
+	// Scripts are the first scripts of the page's own origin, once a check read them.
+	Scripts     []Script
+	ScriptsRead bool
+}
+
+// Script is one script of the application page as it was read.
+type Script struct {
+	URL      string
+	Status   int
+	Body     string
+	Evidence string
 }
 
 // What a target answers once it stopped the caller, and the run of them at the end that is looked at again.

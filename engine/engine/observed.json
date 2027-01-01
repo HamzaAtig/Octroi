@@ -442,6 +442,77 @@
   "CERT_AUTHORITY_UNKNOWN": {
    "en": "Certificate authority not known here",
    "fr": "Autorité de certification inconnue ici"
+  },
+  "CSP_SCRIPT_SRC_WEAK": {
+   "en": "Content security policy allows inline scripts or eval",
+   "fr": "La politique de sécurité du contenu autorise les scripts en ligne ou eval",
+   "proof": "present"
+  },
+  "CSP_SCRIPT_SRC_STRICT": {
+   "en": "Content security policy restricts where scripts load from",
+   "fr": "La politique de sécurité du contenu restreint d'où les scripts se chargent"
+  },
+  "CSP_SCRIPTS_UNRESTRICTED": {
+   "en": "Content security policy sets no rule for scripts",
+   "fr": "La politique de sécurité du contenu ne fixe aucune règle pour les scripts",
+   "proof": "present"
+  },
+  "SCRIPT_WITHOUT_INTEGRITY": {
+   "en": "A script from another origin carries no integrity attribute",
+   "fr": "Un script d'une autre origine ne porte pas d'attribut d'intégrité",
+   "proof": "present"
+  },
+  "SCRIPTS_INTEGRITY_SEEN": {
+   "en": "Every cross-origin script carries an integrity attribute",
+   "fr": "Chaque script d'une autre origine porte un attribut d'intégrité"
+  },
+  "NO_CROSS_ORIGIN_SCRIPT": {
+   "en": "No script from another origin on the page",
+   "fr": "Aucun script d'une autre origine sur la page"
+  },
+  "LIBRARY_UNSUPPORTED": {
+   "en": "Library of a branch no longer supported",
+   "fr": "Bibliothèque d'une branche qui n'est plus maintenue",
+   "proof": "present"
+  },
+  "LIBRARIES_SUPPORTED": {
+   "en": "Every library read is of a supported branch",
+   "fr": "Chaque bibliothèque lue est d'une branche maintenue"
+  },
+  "LIBRARY_KNOWN_FLAWS": {
+   "en": "Library version with known flaws",
+   "fr": "Version de bibliothèque avec des failles connues",
+   "proof": "present"
+  },
+  "LIBRARIES_PATCHED": {
+   "en": "No library read has a known flaw",
+   "fr": "Aucune bibliothèque lue n'a de faille connue"
+  },
+  "LIBRARY_NOT_READ": {
+   "en": "No known library version read on the page",
+   "fr": "Aucune version de bibliothèque connue lue sur la page"
+  },
+  "NO_PAGE_SCRIPT": {
+   "en": "No script of its own origin on the page",
+   "fr": "Aucun script de sa propre origine sur la page"
+  },
+  "SOURCE_MAP_SERVED": {
+   "en": "Source maps served",
+   "fr": "Cartes de source servies",
+   "proof": "proven"
+  },
+  "NO_SOURCE_MAP": {
+   "en": "No source map served",
+   "fr": "Aucune carte de source servie"
+  },
+  "DIRECTORY_LISTED": {
+   "en": "Directories listed by the server",
+   "fr": "Répertoires listés par le serveur",
+   "proof": "signal"
+  },
+  "NO_DIRECTORY_LISTED": {
+   "en": "No directory listed",
+   "fr": "Aucun répertoire listé"
   }
  },
  "values": {
@@ -664,6 +735,22 @@
   "issuer": {
    "en": "issuer",
    "fr": "émetteur"
+  },
+  "allows": {
+   "en": "allows",
+   "fr": "autorise"
+  },
+  "scripts": {
+   "en": "scripts",
+   "fr": "scripts"
+  },
+  "libraries": {
+   "en": "libraries",
+   "fr": "bibliothèques"
+  },
+  "flaws": {
+   "en": "flaws",
+   "fr": "failles"
   }
  },
  "labels": {

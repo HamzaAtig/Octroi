@@ -96,6 +96,22 @@
     "en": "XML external entities, exposed service descriptions, signature of messages.",
     "fr": "Entités XML externes, descriptions de service exposées, signature des messages."
    }
+  },
+  {
+   "id": "angular",
+   "label": "Angular",
+   "adds": {
+    "en": "Version and support of the framework, content security policy of the page, source maps left on the server.",
+    "fr": "Version et maintenance du framework, politique de sécurité du contenu de la page, cartes de source laissées sur le serveur."
+   }
+  },
+  {
+   "id": "angularjs",
+   "label": "AngularJS",
+   "adds": {
+    "en": "A framework whose support has ended: its version is read, and the content security policy of the page.",
+    "fr": "Un framework dont la maintenance est terminée : sa version est lue, ainsi que la politique de sécurité du contenu de la page."
+   }
   }
  ],
  "references": {
@@ -1086,7 +1102,9 @@
    ],
    "selectedBy": [
     "jsp",
-    "jquery"
+    "jquery",
+    "angular",
+    "angularjs"
    ],
    "kind": "http",
    "unreachable": "reachable",

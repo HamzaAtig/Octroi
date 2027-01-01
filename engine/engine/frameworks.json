@@ -176,7 +176,7 @@
    "title": "OWASP Top 10:2025",
    "short": "OWASP Top 10",
    "url": "https://top10.owasp.org/",
-   "checked": "2026-12-31. 2025 is the current edition. Each category page was opened. 2027-01-01: A05:2025 Injection page opened (injection fell from rank 3 to 5 in the 2025 edition).",
+   "checked": "2026-12-31. 2025 is the current edition. Each category page was opened. 2027-01-01: A05:2025 Injection page opened (injection fell from rank 3 to 5 in the 2025 edition). 2027-01-01: the list of the ten categories read again, A03:2025 and A08:2025 among them.",
    "entries": {
     "A01:2025": {
      "title": "Broken Access Control",
@@ -190,6 +190,9 @@
      "title": "Security Misconfiguration",
      "url": "https://top10.owasp.org/2025/A02_2025-Security_Misconfiguration/"
     },
+    "A08:2025": {
+     "title": "Software or Data Integrity Failures"
+    },
     "A07:2025": {
      "title": "Authentication Failures",
      "url": "https://top10.owasp.org/2025/A07_2025-Authentication_Failures/"
@@ -197,6 +200,10 @@
     "A05:2025": {
      "title": "Injection",
      "url": "https://top10.owasp.org/2025/A05_2025-Injection/"
+    },
+    "A03:2025": {
+     "title": "Software Supply Chain Failures",
+     "url": "https://top10.owasp.org/2025/A03_2025-Software_Supply_Chain_Failures/"
     }
    }
   },
@@ -236,7 +243,7 @@
    "title": "MITRE Common Weakness Enumeration",
    "short": "CWE",
    "url": "https://cwe.mitre.org/",
-   "checked": "2026-12-31. Each title was read on its page of cwe.mitre.org (CWE 5.1, pages dated 2026-12-16). Some entries are classes that MITRE discourages for naming one vulnerability (200, 285, 345, 693), and 862 is a class MITRE allows with review: here they name the family a control answers to. 2027-01-01: CWE-89 read on its page of cwe.mitre.org. 2027-01-01: CWE-327 read on its page of cwe.mitre.org. 2027-01-01: CWE-528 and CWE-522 read on their pages of cwe.mitre.org.",
+   "checked": "2026-12-31. Each title was read on its page of cwe.mitre.org (CWE 5.1, pages dated 2026-12-16). Some entries are classes that MITRE discourages for naming one vulnerability (200, 285, 345, 693), and 862 is a class MITRE allows with review: here they name the family a control answers to. 2027-01-01: CWE-89 read on its page of cwe.mitre.org. 2027-01-01: CWE-327 read on its page of cwe.mitre.org. 2027-01-01: CWE-528 and CWE-522 read on their pages of cwe.mitre.org. 2027-01-01: CWE-353, CWE-829, CWE-540, CWE-548, CWE-1104 and CWE-1395 read on their pages of cwe.mitre.org.",
    "entries": {
     "CWE-1004": {
      "title": "Sensitive Cookie Without 'HttpOnly' Flag",
@@ -334,6 +341,14 @@
      "title": "Protection Mechanism Failure",
      "url": "https://cwe.mitre.org/data/definitions/693.html"
     },
+    "CWE-353": {
+     "title": "Missing Support for Integrity Check",
+     "url": "https://cwe.mitre.org/data/definitions/353.html"
+    },
+    "CWE-829": {
+     "title": "Inclusion of Functionality from Untrusted Control Sphere",
+     "url": "https://cwe.mitre.org/data/definitions/829.html"
+    },
     "CWE-942": {
      "title": "Permissive Cross-domain Security Policy with Untrusted Domains",
      "url": "https://cwe.mitre.org/data/definitions/942.html"
@@ -373,6 +388,22 @@
     "CWE-522": {
      "title": "Insufficiently Protected Credentials",
      "url": "https://cwe.mitre.org/data/definitions/522.html"
+    },
+    "CWE-540": {
+     "title": "Inclusion of Sensitive Information in Source Code",
+     "url": "https://cwe.mitre.org/data/definitions/540.html"
+    },
+    "CWE-548": {
+     "title": "Exposure of Information Through Directory Listing",
+     "url": "https://cwe.mitre.org/data/definitions/548.html"
+    },
+    "CWE-1104": {
+     "title": "Use of Unmaintained Third Party Components",
+     "url": "https://cwe.mitre.org/data/definitions/1104.html"
+    },
+    "CWE-1395": {
+     "title": "Dependency on Vulnerable Third-Party Component",
+     "url": "https://cwe.mitre.org/data/definitions/1395.html"
     }
    }
   },
@@ -380,7 +411,7 @@
    "title": "OWASP Web Security Testing Guide",
    "short": "WSTG",
    "url": "https://wstg.owasp.org/",
-   "checked": "2026-12-31. Each title was read on its page of wstg.owasp.org. The guide renumbers its tests between versions and asks for versioned identifiers, so an entry names its version: v4.2, the stable one, or latest where v4.2 has no such test. An entry of latest can move: read it again before citing it elsewhere. No test of v4.2 covers a direct call to the server behind a gateway or a firewall: a group about it cites none. 2027-01-01: WSTG-v42-INPV-05 read on wstg.owasp.org (v4.2). 2027-01-01: WSTG-v42-CRYP-01 read on wstg.owasp.org (v4.2).",
+   "checked": "2026-12-31. Each title was read on its page of wstg.owasp.org. The guide renumbers its tests between versions and asks for versioned identifiers, so an entry names its version: v4.2, the stable one, or latest where v4.2 has no such test. An entry of latest can move: read it again before citing it elsewhere. No test of v4.2 covers a direct call to the server behind a gateway or a firewall: a group about it cites none. 2027-01-01: WSTG-v42-INPV-05 read on wstg.owasp.org (v4.2). 2027-01-01: WSTG-v42-CRYP-01 read on wstg.owasp.org (v4.2). 2027-01-01: WSTG-v42-INFO-05 and WSTG-v42-INFO-08 read on wstg.owasp.org (v4.2).",
    "entries": {
     "WSTG-latest-ATHZ-05": {
      "title": "OAuth Weaknesses",
@@ -446,6 +477,16 @@
      "title": "Testing for Weak Transport Layer Security",
      "label": "WSTG 4.2 CRYP-01",
      "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/09-Testing_for_Weak_Cryptography/01-Testing_for_Weak_Transport_Layer_Security"
+    },
+    "WSTG-v42-INFO-05": {
+     "title": "Review Webpage Content for Information Leakage",
+     "label": "WSTG 4.2 INFO-05",
+     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/01-Information_Gathering/05-Review_Webpage_Content_for_Information_Leakage"
+    },
+    "WSTG-v42-INFO-08": {
+     "title": "Fingerprint Web Application Framework",
+     "label": "WSTG 4.2 INFO-08",
+     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/01-Information_Gathering/08-Fingerprint_Web_Application_Framework"
     }
    }
   },

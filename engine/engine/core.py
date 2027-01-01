@@ -337,9 +337,10 @@ CATALOGUE = None            # the packs as one, once installed
 
 
 def prepare(layer):
-    """Registers what a layer reads from the target before any request is sent."""
+    """Registers what a layer reads from the target before any request is sent. Several modules may
+    read for the same layer: each is kept, in the order they were written, and none replaces another."""
     def register(function):
-        PREPARE[layer] = function
+        PREPARE.setdefault(layer, []).append(function)
         return function
     return register
 
@@ -515,6 +516,7 @@ class Run:
         self.declared = set(target.get("stack", []))
         self.discovered = {}            # technology id -> evidence ids
         self.known = {}                 # what the checks need: route, token, issuer metadata...
+        self.page = {}                  # the application page read once (url, body, evidence), shared by the front checks
         self.blocked = {}               # a need the target blocked (need -> the evidence of the block), to ask again
         self.recovered = set()          # the blocked needs already asked again, so each is asked at most once more
         self.facts, self.verdicts, self.limits, self.plan, self.capabilities = [], [], [], [], []
@@ -531,8 +533,8 @@ class Run:
         for row in target.get("services") or []:
             self.known.setdefault(row.get("kind"), row.get("url"))      # the first address of each kind
         for layer in self.layers:
-            if layer in PREPARE:
-                PREPARE[layer](self)
+            for read in PREPARE.get(layer, ()):
+                read(self)
 
     def declined(self, answer):
         """Whether a 2xx answer is a refusal in words: it holds one of the texts the target declares."""

@@ -1,0 +1,59 @@
+{
+ "about": "What the front checks look for on the application page and around it: how a library writes its version, which versions are still supported and which have a known flaw, how a source map and a directory listing are recognised. Each fact about a version was read on its source, at the date below. The engine compares numbers, it never runs a script.",
+ "checked": "2027-01-01. Angular: the table of supported versions of angular.dev/reference/releases (v22 active until 2027-06 and under long term support until 2028-06, v21 under long term support until 2027-06, v2 to v20 no longer supported), and the Version class of packages/core/src/version.ts at tags 17.3.0, 19.0.0 and main. AngularJS: docs.angularjs.org/misc/version-support-status (support ended January 2022), and the banner of angular.js and angular.min.js 1.8.3. jQuery: jquery.com/support (4.x current, 3.x critical fixes only, 1.x and 2.x no longer supported), the banners of jquery 3.7.1 and 4.0.0, and each flaw on its GitHub advisory page, with the ranges given for the npm package. How a minifier rewrites the Version class of Angular was not read on a real build: the mark below is what the source leaves after any minifier. The signs of a directory listing are those the servers write by default and were not read again on each server.",
+ "scripts": 6,
+ "libraries": [
+  {
+   "id": "jquery",
+   "label": "jQuery",
+   "technology": "jquery",
+   "read": "JQUERY-SUPPORT",
+   "marks": [
+    {"in": "script", "text": "jQuery v"},
+    {"in": "script", "text": "jQuery JavaScript Library v"}
+   ],
+   "supported": [3, 4],
+   "flaws": [
+    {"id": "CVE-2020-11022", "read": "GHSA-gxr4-xjj5-5px2", "ranges": [{"from": "1.12.0", "below": "3.5.0"}]},
+    {"id": "CVE-2020-11023", "read": "GHSA-jpcq-cgw6-v4j6", "ranges": [{"from": "1.0.3", "below": "3.5.0"}]},
+    {"id": "CVE-2019-11358", "read": "GHSA-6c3j-c64m-qhgq", "ranges": [{"from": "1.1.4", "below": "3.4.0"}]},
+    {"id": "CVE-2015-9251", "read": "GHSA-rmxg-73gg-4p98", "ranges": [{"below": "1.12.2"}, {"from": "1.12.3", "below": "3.0.0"}]}
+   ]
+  },
+  {
+   "id": "angularjs",
+   "label": "AngularJS",
+   "technology": "angularjs",
+   "read": "ANGULARJS-SUPPORT",
+   "marks": [
+    {"in": "script", "text": "AngularJS v"}
+   ],
+   "supported": [],
+   "flaws": []
+  },
+  {
+   "id": "angular",
+   "label": "Angular",
+   "technology": "angular",
+   "read": "ANGULAR-RELEASES",
+   "marks": [
+    {"in": "page", "text": "ng-version=\""},
+    {"in": "script", "text": ".slice(2).join(\".\")", "gap": 80},
+    {"in": "script", "text": ".slice(2).join('.')", "gap": 80}
+   ],
+   "supported": [21, 22],
+   "flaws": []
+  }
+ ],
+ "maps": {
+  "suffix": ".map",
+  "holds": ["\"version\""],
+  "any": ["\"sources\"", "\"mappings\"", "\"names\""],
+  "source": "\"sourcesContent\""
+ },
+ "listing": {
+  "most": 6,
+  "directories": ["/assets/", "/static/", "/js/", "/css/", "/images/", "/uploads/"],
+  "signs": ["Index of /", "Directory Listing For", "Directory listing for", "[To Parent Directory]", "Directory: /"]
+ }
+}

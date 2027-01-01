@@ -19,7 +19,7 @@ sys.path.insert(0, HERE)
 
 import campaign  # noqa: E402
 import training  # noqa: E402
-from engine import advisor, assistant, core, identity, injection, packs, probes, secrets  # noqa: E402
+from engine import advisor, assistant, core, identity, injection, packs, probes, secrets, web  # noqa: E402
 
 EXPECTED = training.EXPECTED
 GUIDE = campaign.guide()
@@ -80,7 +80,7 @@ class IdentityTest(unittest.TestCase):
     def test_the_hardened_target_holds_everywhere(self):
         target, result = self.played()
         self.assertEqual([], [v for v in result["verdicts"] if not v["ok"]])
-        self.assertEqual(80, result["total"])
+        self.assertEqual(87, result["total"])
         self.assertEqual([], result["capabilities"])
         self.assertEqual([], [row for row in result["plan"] if row["state"] != "played"])
 
@@ -375,10 +375,10 @@ class IdentityTest(unittest.TestCase):
 
     def test_an_empty_context_is_filled_by_what_the_first_requests_find(self):
         _, result = self.played(["none"], stack=[])
-        self.assertEqual({"declared": [], "discovered": ["jwt", "oidc"]}, result["stack"])
+        self.assertEqual({"declared": [], "discovered": ["angular", "jquery", "jwt", "oidc"]}, result["stack"])
         self.assertEqual({("id.jwt.none", "unsigned")}, failed(result))
         _, other = self.played(stack=["ldap"])
-        self.assertEqual(["jwt", "oidc"], other["stack"]["discovered"])
+        self.assertEqual(["angular", "jquery", "jwt", "oidc"], other["stack"]["discovered"])
 
     def test_a_check_that_lacks_something_is_left_aside_with_its_reason(self):
         _, result = self.played(accounts=[], clientId="", adminEndpoints="")
@@ -412,6 +412,65 @@ class IdentityTest(unittest.TestCase):
         _, result = self.played(["open"])
         self.assertEqual(["route_open"], [note["code"] for note in result["notes"]])
         self.assertNotIn(NAMES[("id.jwt.none", "unsigned")], [v["name"] for v in result["verdicts"]])
+
+    def test_a_weak_content_security_policy_is_read_on_the_page_with_no_payload(self):
+        # The page is read once, with a plain GET and no body. Its script-src is judged, not injected.
+        _, hard = self.played()
+        self.assertTrue(next(v for v in hard["verdicts"] if v["finding"] == "app.web.csp")["ok"])
+        _, weak = self.played(["csp-weak"])
+        verdict = next(v for v in weak["verdicts"] if v["finding"] == "app.web.csp")
+        self.assertFalse(verdict["ok"])
+        self.assertEqual("CSP_SCRIPT_SRC_WEAK", verdict["observed"]["code"])
+        self.assertIn("'unsafe-inline'", verdict["observed"]["values"]["allows"])
+        # The presence check on the API still holds: this finding is about quality, not absence.
+        self.assertTrue(next(v for v in weak["verdicts"] if v["finding"] == "app.csp")["ok"])
+        page = next(e for e in weak["evidence"] if e["note"] == "reading the application page")
+        self.assertEqual(("GET", ""), (page["method"], page["sentBody"]))
+
+    def test_a_cross_origin_script_without_integrity_is_read_without_contacting_it(self):
+        _, hard = self.played()
+        self.assertTrue(next(v for v in hard["verdicts"] if v["finding"] == "app.web.sri")["ok"])
+        _, weak = self.played(["sri-missing"])
+        verdict = next(v for v in weak["verdicts"] if v["finding"] == "app.web.sri")
+        self.assertFalse(verdict["ok"])
+        self.assertEqual("SCRIPT_WITHOUT_INTEGRITY", verdict["observed"]["code"])
+        self.assertTrue(any("cdn.example.invalid" in url for url in verdict["observed"]["values"]["scripts"]))
+        # Nothing on the other origin was contacted: the tag is read, never fetched.
+        self.assertFalse([e for e in weak["evidence"] if "cdn.example.invalid" in e["url"]])
+
+    def test_what_is_served_beside_the_page_is_read_and_nothing_is_run(self):
+        _, hard = self.played()
+        self.assertEqual([("library_version", "jQuery 4.0.0", "jquery"), ("library_version", "Angular 22.0.0", "angular")],
+                         [(f["kind"], f["value"], f["technology"]) for f in hard["facts"] if f["kind"] == "library_version"])
+        front = ["jquery-eol", "angularjs", "angular-old", "source-map", "dir-listing", "web-inf"]
+        _, weak = self.played(front)
+        self.assertEqual(set().union(*(training.EXPECTED[one] for one in front)), failed(weak))
+        seen = {v["finding"] + "." + v["observed"]["code"]: v for v in weak["verdicts"] if not v["ok"]}
+        old = seen["app.web.libraries.LIBRARY_UNSUPPORTED"]
+        self.assertEqual(["jQuery 1.12.4", "AngularJS 1.8.3", "Angular 17.3.0"], old["observed"]["values"]["libraries"])
+        flaws = dict(seen["app.web.libraries.LIBRARY_KNOWN_FLAWS"]["observed"]["values"]["flaws"]["map"])
+        self.assertEqual({"jQuery 1.12.4": ["CVE-2020-11022", "CVE-2020-11023", "CVE-2019-11358", "CVE-2015-9251"]}, flaws)
+        # A version read is a posture: it opens nothing by itself. A map with its source and a descriptor do.
+        self.assertEqual(("present", "present"), (old["proof"], seen["app.web.libraries.LIBRARY_KNOWN_FLAWS"]["proof"]))
+        self.assertEqual(("proven", "signal", "proven"), (seen["app.web.maps.SOURCE_MAP_SERVED"]["proof"],
+                         seen["app.web.listing.DIRECTORY_LISTED"]["proof"], seen["app.web.descriptor.FILES_SERVED"]["proof"]))
+        self.assertEqual(["read_settings", "read_source"], sorted(c["id"] for c in weak["capabilities"]))
+        # Every request of these checks is a plain GET with no body, on the origin of the page.
+        notes = ("reading a script of the page", "the source map beside a script of the page", "a directory of the application",
+                 "the deployment descriptor of the application")
+        asked = [e for e in weak["evidence"] if e["note"].startswith(notes)]
+        self.assertTrue(len(asked) >= 10)
+        # What a map request sent is not kept either, and its size says it was nothing.
+        self.assertEqual({("GET", ""), ("GET", "<not kept: 0 bytes")}, {(e["method"], e["sentBody"].split(",")[0]) for e in asked})
+        self.assertEqual({True}, {e["url"].startswith(_.target["appUrls"].rstrip("/") + "/") for e in asked})
+        # The source of the application is not copied into the record: a map is kept as a size and a digest.
+        kept = [e["body"] for e in asked if e["note"].startswith("the source map") and e["status"] == 200]
+        self.assertTrue(kept and all(body.startswith("<not kept: ") for body in kept), kept)
+
+    def test_a_known_flaw_of_a_supported_branch_fails_the_patch_only(self):
+        _, weak = self.played(["jquery-flaw"])
+        self.assertEqual({("app.web.libraries", "patched")}, failed(weak))
+        self.assertEqual([], weak["capabilities"])
 
 
 class AssistantTest(unittest.TestCase):
@@ -1134,7 +1193,7 @@ class MeasureTest(unittest.TestCase):
         self.assertEqual(set(measure.CONDITIONS), set(kept["conditions"]))
         for condition, counts in kept["summary"].items():
             self.assertEqual((0, 0), (counts["false"], counts["miss"]), condition)
-        self.assertEqual(77, kept["summary"]["none"]["hit"])                # every weakness of the practice target
+        self.assertEqual(87, kept["summary"]["none"]["hit"])                # every weakness of the practice target
         # The product signatures, on the real instances: each said what its setting calls for.
         real = kept["real"]["instances"]
         self.assertGreaterEqual(len(real), 9)
@@ -1217,7 +1276,7 @@ class CampaignTest(unittest.TestCase):
         self.assertEqual(1, len(written))
         with open(os.path.join(self.target.folder, written[0])) as f:
             result = json.load(f)
-        self.assertEqual(("campaign", "Practice target", 79), (result["kind"], result["target"]["name"], result["passed"]))
+        self.assertEqual(("campaign", "Practice target", 86), (result["kind"], result["target"]["name"], result["passed"]))
         self.assertFalse(self.target.token in out.stdout + json.dumps(result))
 
     def test_the_human_mode_pauses_with_a_plan_and_plays_only_the_chosen_checks(self):
@@ -1451,6 +1510,285 @@ class Scripted(Fake):
         status, text, ms = self.answer(url, len(self.sent))
         self.evidence.append({"id": f"x{len(self.sent)}", "ms": ms})
         return core.Answer(status, {}, text, f"x{len(self.sent)}")
+
+
+FRONT_CHECKS = ["application.web.libraries", "application.web.csp", "application.web.sri", "application.web.maps",
+                "application.web.listing", "application.web.descriptor"]
+JS = {"content-type": "application/javascript"}
+# The Version class of Angular as a minifier leaves it, then the version of the build.
+NG = 'this.patch=t.slice(2).join(".")}}},Ng=new Xr("%s");'
+# The same tables as the second engine (web_test.go): an address resolved, a version read, a map recognised.
+RESOLVED = [
+    ("https://app.test/app/index.html", "main.js", "https://app.test/app/main.js"),
+    ("https://app.test/app/index.html", "./a/../b.js?v=1", "https://app.test/app/b.js?v=1"),
+    ("https://app.test/app/index.html", "../../x.js", "https://app.test/x.js"),
+    ("https://app.test/app/index.html", "/assets/./a.js", "https://app.test/assets/a.js"),
+    ("https://app.test/app/index.html", "//cdn.test/a.js", "https://cdn.test/a.js"),
+    ("http://app.test/app/", "//cdn.test/a.js", "http://cdn.test/a.js"),
+    ("https://app.test/app/index.html", "HTTPS://cdn.test/a.js", "HTTPS://cdn.test/a.js"),
+    ("https://app.test/app/index.html", "data:text/javascript,1", ""),
+    ("https://app.test/app/index.html", "javascript:void(0)", ""),
+    ("https://app.test/app/index.html", "#top", ""),
+    ("https://app.test/app/index.html", "", ""),
+    ("https://app.test/app/index.html", " a b.js\n", "https://app.test/app/a%20b.js"),
+    ("https://app.test/app/index.html", "?v=2", "https://app.test/app/index.html?v=2"),
+    ("https://app.test/app/index.html", "a/./b/", "https://app.test/app/a/b/"),
+    ("https://app.test/app/index.html", "a/..", "https://app.test/app/"),
+    ("https://app.test/app/index.html", "x/a:b.js", "https://app.test/app/x/a:b.js"),
+    ("https://app.test/app/index.html", "main.js#/route", "https://app.test/app/main.js"),
+    ("https://app.test", "main.js", "https://app.test/main.js"),
+    ("https://app.test/app?next=/y/", "main.js", "https://app.test/main.js"),
+]
+VERSIONS = [
+    ("jQuery v", 0, "/*! jQuery v3.7.1 | (c) OpenJS Foundation */", ["3.7.1"]),
+    ("jQuery v", 0, "jQuery v1.12.4-pre more", ["1.12.4-pre"]),
+    ("jQuery v", 0, "jQuery v3.7 and jQuery vX and jQuery v1234567.1.1 and jQuery v", []),
+    ("jQuery v", 0, "jQuery v3.4.1 jQuery v3.4.1 jQuery v1.9.0", ["3.4.1", "1.9.0"]),
+    ("jQuery JavaScript Library v", 0, " * jQuery JavaScript Library v3.7.1\n", ["3.7.1"]),
+    ("AngularJS v", 0, "/*\n AngularJS v1.8.3\n (c) 2010-2020 Google LLC.", ["1.8.3"]),
+    ('ng-version="', 0, '<app-root ng-version="19.2.1"></app-root>', ["19.2.1"]),
+    ('.slice(2).join(".")', 80, NG % "17.3.0", ["17.3.0"]),
+    ('.slice(2).join(".")', 80, 'p.slice(2).join(".")};x("a");y(\'18.2.0-rc.1\')', ["18.2.0-rc.1"]),
+    # The placeholder of the source, a version past the gap, a quote that does not close: none is a version.
+    ('.slice(2).join(".")', 80, NG % "0.0.0-PLACEHOLDER", []),
+    ('.slice(2).join(".")', 80, 'p.slice(2).join(".")' + " " * 80 + '"17.3.0"', []),
+    ('.slice(2).join(".")', 80, 'p.slice(2).join(".")} "17.3.0\'', []),
+    ('.slice(2).join(".")', 80, 'p.slice(2).join(".")} "17.3.0.1"', []),
+]
+KNOWN = [
+    ("jquery", "3.4.1", True, ["CVE-2020-11022", "CVE-2020-11023"]),
+    ("jquery", "3.5.0", True, []),
+    ("jquery", "3.3.9", True, ["CVE-2020-11022", "CVE-2020-11023", "CVE-2019-11358"]),
+    ("jquery", "1.12.2", False, ["CVE-2020-11022", "CVE-2020-11023", "CVE-2019-11358"]),
+    ("jquery", "1.12.4", False, ["CVE-2020-11022", "CVE-2020-11023", "CVE-2019-11358", "CVE-2015-9251"]),
+    ("jquery", "1.0.2", False, ["CVE-2015-9251"]),
+    ("jquery", "2.2.4", False, ["CVE-2020-11022", "CVE-2020-11023", "CVE-2019-11358", "CVE-2015-9251"]),
+    ("jquery", "4.1.0", True, []),
+    ("jquery", "5.0.0", True, []),          # a branch newer than the table is not called old
+    ("angularjs", "1.8.3", False, []),
+    ("angular", "17.3.0", False, []),
+    ("angular", "20.9.9", False, []),
+    ("angular", "21.0.0", True, []),
+    ("angular", "22.1.0", True, []),
+    ("angular", "23.0.0", True, []),
+]
+MAPS = [
+    ('{"version":3,"sources":["a.ts"],"mappings":"AAAA"}', True),
+    (' \n{"version":3,"names":[]}', True),
+    ('\ufeff{"version":3,"sources":[]}', True),
+    ('<html>{"version":3,"sources":[]}</html>', False),
+    ('{"error":"not_found"}', False),
+    ('{"version":"1.0","name":"x"}', False),
+    ('["version","sources"]', False),
+    ("", False),
+]
+
+
+class FrontPageTest(unittest.TestCase):
+    """The checks of the application page, played on written answers: what each one reads, and what it leaves alone."""
+
+    def test_an_address_of_the_page_is_resolved_by_hand(self):
+        for base, ref, want in RESOLVED:
+            self.assertEqual(want, web.resolve(base, ref), (base, ref))
+
+    def test_a_version_is_read_where_the_library_writes_it(self):
+        for text, gap, body, want in VERSIONS:
+            mark = {"text": text, **({"gap": gap} if gap else {})}
+            self.assertEqual(want, [shown for _, shown in web.versions_in(body, mark)], body)
+        libraries = {one["id"]: one for one in web.FRONT["libraries"]}
+        for name, version, supported, flaws in KNOWN:
+            numbers = web.number(version)
+            self.assertEqual((supported, flaws), (web.supported(libraries[name], numbers), web.flaws_of(libraries[name], numbers)), (name, version))
+        for body, want in MAPS:
+            self.assertEqual(want, web.is_map(body, web.FRONT["maps"]), body)
+
+    def test_every_source_of_the_front_data_is_a_reference_of_the_pack(self):
+        pack = core.read_json(os.path.join(os.path.dirname(core.__file__), "packs", "05-web.json"))
+        technologies = {one["id"] for one in campaign.catalogue()["technologies"]}
+        for library in web.FRONT["libraries"]:
+            self.assertIn(library["technology"], technologies)
+            for read in [library["read"]] + [flaw["read"] for flaw in library["flaws"]]:
+                self.assertIn(read, pack["references"])
+                self.assertIn(read, pack["groups"]["app.web.libraries"]["read"])
+            for flaw in library["flaws"]:
+                self.assertIn(flaw["id"], pack["references"][flaw["read"]]["title"])
+                self.assertTrue(all("below" in one for one in flaw["ranges"]))
+
+    def test_the_libraries_are_read_on_the_page_and_in_its_own_scripts_only(self):
+        body = ('<base href="/app/"><script src="main.js"></script><script src="/vendor.js?v=3"></script>'
+                '<script src="https://cdn.test/x.js"></script><script src="gone.js"></script><app-root ng-version="21.0.3"></app-root>')
+        run = self.run_on(body=body, only=["application.web.libraries"], beside={
+            "https://app.test/app/main.js": (200, JS, NG % "21.0.3"),
+            "https://app.test/vendor.js?v=3": (200, JS, "/*! jQuery v2.2.4 | (c) jQuery Foundation */"),
+            "https://cdn.test/x.js": (200, JS, "/*! jQuery v1.0.0 */"),
+            "https://app.test/app/gone.js": (404, {}, "/*! jQuery v1.1.0 */")})
+        # The script of another origin is never asked for, and a script that did not answer 2xx is not read.
+        self.assertEqual([("GET", "https://app.test"), ("GET", "https://app.test/app/main.js"), ("GET", "https://app.test/vendor.js?v=3"),
+                          ("GET", "https://app.test/app/gone.js")], run.client.sent)
+        flaws = ["CVE-2020-11022", "CVE-2020-11023", "CVE-2019-11358", "CVE-2015-9251"]
+        self.assertEqual([(False, "LIBRARY_UNSUPPORTED", {"libraries": ["jQuery 2.2.4"]}),
+                          (False, "LIBRARY_KNOWN_FLAWS", {"flaws": {"map": [["jQuery 2.2.4", flaws]]}})], self.seen(run, "app.web.libraries"))
+        # One line by library and version, wherever it was read; what was found joins the stack.
+        self.assertEqual([("jQuery 2.2.4", "jquery"), ("Angular 21.0.3", "angular")], [(f["value"], f["technology"]) for f in run.facts])
+        self.assertEqual({"jquery", "angular"}, set(run.discovered))
+        # A page that names no known library is said as a limit: no verdict is written on nothing.
+        bare = self.run_on(body='<script src="/main.js"></script>', only=["application.web.libraries"],
+                           beside={"https://app.test/main.js": (200, JS, "console.log(1)")})
+        self.assertEqual(([], [("app.web.libraries", "LIBRARY_NOT_READ")]),
+                         (self.seen(bare, "app.web.libraries"), [(l["finding"], l["observed"]["code"]) for l in bare.limits]))
+
+    def test_a_source_map_counts_only_when_it_is_one(self):
+        body = '<script src="/assets/main.js?v=1"></script><script src="assets/vendor.js"></script><script src="https://cdn.test/x.js"></script>'
+        full = '{"version":3,"sources":["src/main.ts"],"sourcesContent":["x"],"mappings":"AAAA"}'
+        run = self.run_on(body=body, only=["application.web.maps"], beside={"https://app.test/assets/main.js.map": (200, {}, full)})
+        self.assertEqual([("GET", "https://app.test"), ("GET", "https://app.test/assets/main.js.map"),
+                          ("GET", "https://app.test/assets/vendor.js.map")], run.client.sent)
+        found = next(v for v in run.verdicts if v["finding"] == "app.web.maps")
+        self.assertEqual((False, "SOURCE_MAP_SERVED", ["/assets/main.js.map"], "proven", ["read_source"]),
+                         (found["ok"], found["observed"]["code"], found["observed"]["values"]["paths"], found["proof"],
+                          [c["id"] for c in run.capabilities]))
+        self.assertEqual("x2", found["observed"]["values"]["attack"]["with"]["id"])
+        # A map with no source text gives names, not the source: it fails and grants nothing.
+        bare = self.run_on(body=body, only=["application.web.maps"],
+                           beside={"https://app.test/assets/vendor.js.map": (200, {}, '{"version":3,"sources":["a.ts"],"mappings":"AAAA"}')})
+        found = next(v for v in bare.verdicts if v["finding"] == "app.web.maps")
+        self.assertEqual((False, ["/assets/vendor.js.map"], []), (found["ok"], found["observed"]["values"]["paths"], bare.capabilities))
+        # A front that answers 200 with its own page to any address serves no map.
+        page = self.run_on(body=body, only=["application.web.maps"], beside={
+            "https://app.test/assets/main.js.map": (200, {}, "<html>app</html>"), "https://app.test/assets/vendor.js.map": (200, {}, body)})
+        self.assertEqual([(True, None, None)], self.seen(page, "app.web.maps"))
+        # A page with no script of its own origin: nothing to ask for, said as a limit.
+        none = self.run_on(body='<script src="https://cdn.test/x.js"></script><script>inline()</script>', only=["application.web.maps"])
+        self.assertEqual(([("GET", "https://app.test")], [], [("app.web.maps", "NO_PAGE_SCRIPT")]),
+                         (none.client.sent, self.seen(none, "app.web.maps"), [(l["finding"], l["observed"]["code"]) for l in none.limits]))
+
+    def test_a_directory_is_listed_when_the_server_wrote_the_list(self):
+        body = ('<script src="/app/js/main.js"></script><link rel="stylesheet" href="/app/css/site.css">'
+                '<link rel="icon" href="/app/img/i.png"><script src="https://cdn.test/lib/x.js"></script><script src="top.js"></script>')
+        run = self.run_on(body=body, only=["application.web.listing"], appUrls="https://app.test/app/index.html", beside={
+            "https://app.test/app/js/": (200, {}, "<html><head><title>Index of /app/js/</title></head></html>"),
+            "https://app.test/app/css/": (403, {}, "Index of /app/css/"),
+            "https://app.test/app/assets/": (200, {}, "<html>the application</html>")})
+        # The directories the page names come first, then the usual ones beside the page. The directory of the page is not asked for.
+        self.assertEqual([("GET", "https://app.test/app/index.html")] + [("GET", "https://app.test/app/" + one) for one in
+                         ("js/", "css/", "img/", "assets/", "static/", "images/")], run.client.sent)
+        found = next(v for v in run.verdicts if v["finding"] == "app.web.listing")
+        self.assertEqual((False, "DIRECTORY_LISTED", ["/app/js/"], "signal", []),
+                         (found["ok"], found["observed"]["code"], found["observed"]["values"]["paths"], found["proof"], run.capabilities))
+        held = self.run_on(body=body, only=["application.web.listing"])
+        self.assertEqual([(True, None, None)], self.seen(held, "app.web.listing"))
+
+    def test_the_descriptor_is_asked_for_beside_the_page_of_a_java_application(self):
+        served = {"https://app.test/shop/WEB-INF/web.xml": (200, {}, '<?xml version="1.0"?><web-app version="5.0"></web-app>')}
+        run = self.run_on(only=["application.web.descriptor"], appUrls="https://app.test/shop/", stack=["tomcat"], beside=served)
+        found = next(v for v in run.verdicts if v["finding"] == "app.web.descriptor")
+        self.assertEqual((False, "FILES_SERVED", "proven", ["read_settings"]),
+                         (found["ok"], found["observed"]["code"], found["proof"], [c["id"] for c in run.capabilities]))
+        # The page that answers in its place is not the descriptor, and a front that is not Java is not asked.
+        page = {"https://app.test/shop/WEB-INF/web.xml": (200, {}, "<html>the application</html>")}
+        self.assertEqual([(True, None, None)], self.seen(self.run_on(only=["application.web.descriptor"], appUrls="https://app.test/shop/",
+                                                                     stack=["jboss"], beside=page), "app.web.descriptor"))
+        other = self.run_on(only=["application.web.descriptor"], stack=["nginx"], beside=served)
+        self.assertEqual([], [url for _, url in other.client.sent if "WEB-INF" in url])
+
+    PAGE = "https://app.test"
+
+    def run_on(self, status=200, headers=None, body="", only=("application.web.csp", "application.web.sri"), beside=None, **target):
+        target = {"id": "tfake", "name": "Fake", "environment": "test", "authorized": True, "apiBase": "https://api.test",
+                  "appUrls": self.PAGE, "stack": [], **target}
+        answers = {("GET", target["appUrls"]): (status, headers or {}, body), **{("GET", url): one for url, one in (beside or {}).items()}}
+        run = core.Run(target, campaign.catalogue(), GUIDE, ["application"], client=Fake(answers))
+        for stage in ("discover", "checks"):
+            run.play(stage, only=set(only), say=lambda text: None)
+        return run
+
+    def seen(self, run, group):
+        """The verdicts of a group as lines: whether it held, the code, the values."""
+        return [(v["ok"], v.get("observed", {}).get("code"), v.get("observed", {}).get("values")) for v in run.verdicts if v["finding"] == group]
+
+    def csp(self, policy, body=""):
+        run = self.run_on(headers={"content-security-policy": policy} if policy else {}, body=body)
+        found = [v for v in run.verdicts if v["finding"] == "app.web.csp"]
+        seen = found[0].get("observed", {}) if found else {}              # a verdict that held keeps no observation
+        return (found[0]["ok"], seen.get("code"), seen.get("values", {}).get("allows")) if found else None
+
+    def sri(self, body):
+        run = self.run_on(body=body)
+        found = next(v for v in run.verdicts if v["finding"] == "app.web.sri")
+        seen = found.get("observed", {})
+        return found["ok"], seen.get("code"), seen.get("values", {}).get("scripts")
+
+    def test_the_script_side_of_a_policy_is_read_as_the_browser_reads_it(self):
+        strict, weak = None, "CSP_SCRIPT_SRC_WEAK"
+        self.assertEqual((True, strict, None), self.csp("default-src 'self'"))
+        self.assertEqual((False, weak, ["'unsafe-inline'", "'unsafe-eval'"]), self.csp("script-src 'self' 'unsafe-inline' 'UNSAFE-EVAL'"))
+        # script-src is read before default-src, and a directive written twice counts the first time.
+        self.assertEqual((True, strict, None), self.csp("default-src 'unsafe-inline'; script-src 'self'"))
+        self.assertEqual((True, strict, None), self.csp("script-src 'self'; script-src 'unsafe-inline'"))
+        self.assertEqual((False, weak, ["*"]), self.csp("script-src\t'self' https:"))
+        # A nonce, a hash or 'strict-dynamic' makes the browser ignore 'unsafe-inline'; 'strict-dynamic' also the wide sources.
+        self.assertEqual((True, strict, None), self.csp("script-src 'nonce-abc' 'unsafe-inline'"))
+        self.assertEqual((True, strict, None), self.csp("script-src 'sha256-abc=' 'unsafe-inline'"))
+        self.assertEqual((True, strict, None), self.csp("script-src 'nonce-abc' 'strict-dynamic' https: 'unsafe-inline'"))
+        self.assertEqual((False, weak, ["'unsafe-eval'"]), self.csp("script-src 'nonce-abc' 'strict-dynamic' 'unsafe-eval'"))
+        # A policy that names no source for scripts restricts none of them.
+        self.assertEqual((False, "CSP_SCRIPTS_UNRESTRICTED", None), self.csp("frame-ancestors 'none'; object-src 'none'"))
+        # No policy at all is the verdict of the presence check, not of this one.
+        self.assertIsNone(self.csp(""))
+
+    def test_several_policies_apply_together(self):
+        weak, strict = "script-src 'self' 'unsafe-inline' 'unsafe-eval'", "script-src 'self' 'unsafe-eval'"
+        # Two headers come on two lines, two policies in one header after a comma: a script must pass each of them.
+        self.assertEqual((False, "CSP_SCRIPT_SRC_WEAK", ["'unsafe-eval'"]), self.csp(weak + "\n" + strict))
+        self.assertEqual((False, "CSP_SCRIPT_SRC_WEAK", ["'unsafe-eval'"]), self.csp(strict + ", " + weak))
+        self.assertEqual((True, None, None), self.csp(weak + ", default-src 'self'"))
+        # A policy that says nothing of scripts takes nothing away from the other.
+        self.assertEqual((False, "CSP_SCRIPT_SRC_WEAK", ["'unsafe-inline'", "'unsafe-eval'"]), self.csp(weak + ", frame-ancestors 'none'"))
+        # A meta tag is one more policy, read with its entities; one written in a comment is not a policy.
+        meta = '<meta http-equiv="Content-Security-Policy" content="script-src &#39;self&#39; &#39;unsafe-inline&#39;">'
+        self.assertEqual((False, "CSP_SCRIPT_SRC_WEAK", ["'unsafe-inline'"]), self.csp("", meta))
+        self.assertEqual((True, None, None), self.csp("script-src 'self'", meta))
+        self.assertIsNone(self.csp("", "<!-- " + meta + " -->"))
+
+    def test_only_what_loads_from_another_origin_needs_an_integrity(self):
+        none, all_, missing = None, None, "SCRIPT_WITHOUT_INTEGRITY"
+        same = ('<script src="/main.js"></script><script src="https://app.test:443/a.js"></script><script src="//app.test/b.js"></script>'
+                '<script>inline()</script><script src="data:text/javascript,1"></script><link rel="stylesheet" href="styles.css">')
+        self.assertEqual((True, none, None), self.sri(same))
+        held = '<script src="https://cdn.test/a.js" integrity="sha384-abc" crossorigin="anonymous"></script>'
+        self.assertEqual((True, all_, None), self.sri(held))
+        found = self.sri(held + "<SCRIPT SRC='//cdn.test/b.js'></SCRIPT><script src=http://app.test/c.js></script>"
+                         '<script src="https://app.test:8443/d.js" integrity=" "></script>'
+                         '<link href="https://cdn.test/a.css" rel="alternate stylesheet">'
+                         '<link rel="preload" as="script" href="https://cdn.test/p.js"><link rel=modulepreload href="https://cdn.test/m.js"/>')
+        self.assertEqual((False, missing, ["//cdn.test/b.js", "http://app.test/c.js", "https://app.test:8443/d.js", "https://cdn.test/a.css",
+                                           "https://cdn.test/p.js", "https://cdn.test/m.js"]), found)
+        # A font or an image preloaded, an icon, a tag in a comment, an address that cannot be read: none is a script to check.
+        aside = ('<link rel="preload" as="font" href="https://cdn.test/f.woff2"><link rel="icon" href="https://cdn.test/i.png">'
+                 '<link rel="preconnect" href="https://cdn.test"><!-- <script src="https://cdn.test/old.js"></script> -->'
+                 '<script src="https://cdn.test:port/x.js"></script>')
+        self.assertEqual((True, none, None), self.sri(aside))
+
+    def test_an_answer_that_is_not_the_page_is_a_limit_said_once(self):
+        for status, code in ((302, "STATUS_RECEIVED"), (403, "STATUS_RECEIVED"), (500, "STATUS_RECEIVED"), (0, "UNREACHABLE")):
+            run = self.run_on(status, {"content-security-policy": "script-src 'unsafe-inline'"}, '<script src="https://cdn.test/a.js"></script>')
+            self.assertEqual([], [v for v in run.verdicts if v["finding"].startswith("app.web.")], status)
+            self.assertEqual([("app.web.csp", code)], [(l["finding"], l["observed"]["code"]) for l in run.limits], status)
+            # The checks that read beside the page stop the same way, and the limit is still said once.
+            more = self.run_on(status, {}, '<script src="/main.js"></script>', only=FRONT_CHECKS[:5])
+            self.assertEqual(([], 1, [("GET", self.PAGE)]), ([v for v in more.verdicts if v["finding"].startswith("app.web.")],
+                                                            len(more.limits), more.client.sent), status)
+        # One GET for both checks, and no body sent.
+        run = self.run_on(body="<html></html>")
+        self.assertEqual([("GET", self.PAGE)], run.client.sent)
+
+    def test_a_target_with_no_declared_page_leaves_the_page_checks_aside(self):
+        run = self.run_on(appUrls="", stack=["tomcat"], only=FRONT_CHECKS)
+        rows = {row["check"]: (row["state"], row["reason"]) for row in run.plan if row["check"].startswith("application.web.")}
+        self.assertEqual({one: ("skipped", "needs:page") for one in FRONT_CHECKS}, rows)
+        self.assertEqual([], run.client.sent)
+        # The fields to test for injection are still read for the same layer: neither reading replaces the other.
+        self.assertEqual(2, len(core.PREPARE["application"]))
 
 
 class DataCheckTest(unittest.TestCase):
@@ -1769,7 +2107,7 @@ class PackTest(unittest.TestCase):
         stack = campaign.catalogue()
         self.assertEqual(["hosting", "server", "front", "identity", "application", "database", "ai", "model"],
                          [layer["id"] for layer in stack["layers"]])
-        self.assertEqual(58, len(stack["technologies"]))
+        self.assertEqual(60, len(stack["technologies"]))
         granted = set(core.CATALOGUE.capabilities)
         with open(os.path.join(HERE, "engine", "identity.py")) as f:
             self.assertTrue(set(__import__("re").findall(r'grants="([a-z_]+)"', f.read())) <= granted)

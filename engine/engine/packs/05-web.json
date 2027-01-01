@@ -1,0 +1,673 @@
+{
+ "pack": "web",
+ "about": "What the application page tells any caller about its front: the script side of its content security policy, the integrity of what it loads from another origin, the version of the libraries it runs, and what the server gives beside its scripts (their source maps, the listing of a directory, the deployment descriptor). Read-only: plain GET requests of the page and of what the page itself names. No payload is sent, no script is run, and nothing on another origin is contacted.",
+ "layer": {
+  "id": "application"
+ },
+ "references": {
+  "MDN-SRI": {
+   "title": "MDN: Subresource Integrity",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity"
+  },
+  "W3C-SRI": {
+   "title": "W3C: Subresource Integrity",
+   "url": "https://www.w3.org/TR/SRI/"
+  },
+  "MDN-CSP-SCRIPT-SRC": {
+   "title": "MDN: Content-Security-Policy script-src directive",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src"
+  },
+  "CWE-353": {
+   "title": "CWE-353: Missing Support for Integrity Check",
+   "url": "https://cwe.mitre.org/data/definitions/353.html"
+  },
+  "CWE-829": {
+   "title": "CWE-829: Inclusion of Functionality from Untrusted Control Sphere",
+   "url": "https://cwe.mitre.org/data/definitions/829.html"
+  },
+  "WSTG-v42-INFO-05": {
+   "title": "OWASP WSTG 4.2: Review Webpage Content for Information Leakage",
+   "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/01-Information_Gathering/05-Review_Webpage_Content_for_Information_Leakage"
+  },
+  "WSTG-v42-INFO-08": {
+   "title": "OWASP WSTG 4.2: Fingerprint Web Application Framework",
+   "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/01-Information_Gathering/08-Fingerprint_Web_Application_Framework"
+  },
+  "CWE-540": {
+   "title": "CWE-540: Inclusion of Sensitive Information in Source Code",
+   "url": "https://cwe.mitre.org/data/definitions/540.html"
+  },
+  "CWE-548": {
+   "title": "CWE-548: Exposure of Information Through Directory Listing",
+   "url": "https://cwe.mitre.org/data/definitions/548.html"
+  },
+  "CWE-1104": {
+   "title": "CWE-1104: Use of Unmaintained Third Party Components",
+   "url": "https://cwe.mitre.org/data/definitions/1104.html"
+  },
+  "CWE-1395": {
+   "title": "CWE-1395: Dependency on Vulnerable Third-Party Component",
+   "url": "https://cwe.mitre.org/data/definitions/1395.html"
+  },
+  "OWASP-A03-2025": {
+   "title": "OWASP Top 10:2025, A03 Software Supply Chain Failures",
+   "url": "https://top10.owasp.org/2025/A03_2025-Software_Supply_Chain_Failures/"
+  },
+  "ANGULAR-RELEASES": {
+   "title": "Angular: versioning and releases, actively supported versions",
+   "url": "https://angular.dev/reference/releases"
+  },
+  "ANGULARJS-SUPPORT": {
+   "title": "AngularJS: version support status",
+   "url": "https://docs.angularjs.org/misc/version-support-status"
+  },
+  "JQUERY-SUPPORT": {
+   "title": "jQuery: support, version branches",
+   "url": "https://jquery.com/support/"
+  },
+  "GHSA-gxr4-xjj5-5px2": {
+   "title": "GitHub Advisory: Potential XSS vulnerability in jQuery (CVE-2020-11022)",
+   "url": "https://github.com/advisories/GHSA-gxr4-xjj5-5px2"
+  },
+  "GHSA-jpcq-cgw6-v4j6": {
+   "title": "GitHub Advisory: Potential XSS vulnerability in jQuery (CVE-2020-11023)",
+   "url": "https://github.com/advisories/GHSA-jpcq-cgw6-v4j6"
+  },
+  "GHSA-6c3j-c64m-qhgq": {
+   "title": "GitHub Advisory: XSS in jQuery as used in Drupal, Backdrop CMS, and other products (CVE-2019-11358)",
+   "url": "https://github.com/advisories/GHSA-6c3j-c64m-qhgq"
+  },
+  "GHSA-rmxg-73gg-4p98": {
+   "title": "GitHub Advisory: Cross-Site Scripting (XSS) in jquery (CVE-2015-9251)",
+   "url": "https://github.com/advisories/GHSA-rmxg-73gg-4p98"
+  },
+  "MDN-SOURCEMAP": {
+   "title": "MDN: SourceMap header",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/SourceMap"
+  },
+  "ANGULAR-WORKSPACE-CONFIG": {
+   "title": "Angular: workspace configuration, the sourceMap build option",
+   "url": "https://angular.dev/reference/configs/workspace-config"
+  },
+  "TOMCAT-DEFAULT-SERVLET": {
+   "title": "Apache Tomcat 10.1: default servlet, the listings parameter",
+   "url": "https://tomcat.apache.org/tomcat-10.1-doc/default-servlet.html"
+  },
+  "NGINX-AUTOINDEX": {
+   "title": "nginx: ngx_http_autoindex_module",
+   "url": "https://nginx.org/en/docs/http/ngx_http_autoindex_module.html"
+  },
+  "APACHE-OPTIONS": {
+   "title": "Apache HTTP Server 2.4: the Options directive",
+   "url": "https://httpd.apache.org/docs/2.4/mod/core.html#options"
+  },
+  "JAKARTA-SERVLET-5": {
+   "title": "Jakarta Servlet 5.0 specification, 10.5 Directory Structure",
+   "url": "https://jakarta.ee/specifications/servlet/5.0/jakarta-servlet-spec-5.0.html"
+  }
+ },
+ "groups": {
+  "app.web.csp": {
+   "severity": "low",
+   "family": "hardening",
+   "read": [
+    "WSTG-latest-CONF-10",
+    "MDN-CSP",
+    "MDN-CSP-SCRIPT-SRC",
+    "CWE-693"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.26"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "owasp-top10": [
+     "A02:2025"
+    ],
+    "owasp-wstg": [
+     "WSTG-latest-CONF-10"
+    ],
+    "cwe": [
+     "CWE-693"
+    ]
+   },
+   "title": {
+    "en": "Content security policy that still allows inline scripts or eval",
+    "fr": "Politique de sécurité du contenu qui autorise encore les scripts en ligne ou eval"
+   },
+   "goal": {
+    "en": "The policy names where scripts may come from, without 'unsafe-inline' or 'unsafe-eval'.",
+    "fr": "La politique nomme d'où les scripts peuvent venir, sans 'unsafe-inline' ni 'unsafe-eval'."
+   },
+   "how": {
+    "en": "The content security policies of the application page are read, from its header and its meta tags. In each, the script-src is looked at, or the default-src when there is no script-src, for 'unsafe-inline', 'unsafe-eval' and a source that allows any origin. The browser ignores 'unsafe-inline' next to a nonce, a hash or 'strict-dynamic', and the check reads it the same way. When several policies apply, only what all of them allow is reported. No script is run and nothing is injected.",
+    "fr": "Les politiques de sécurité du contenu de la page applicative sont lues, dans son en-tête et dans ses balises meta. Dans chacune, le script-src est examiné, ou le default-src à défaut, pour 'unsafe-inline', 'unsafe-eval' et une source qui autorise n'importe quelle origine. Le navigateur ignore 'unsafe-inline' à côté d'un nonce, d'un hachage ou de 'strict-dynamic', et le contrôle le lit de la même façon. Quand plusieurs politiques s'appliquent, seul ce que toutes autorisent est signalé. Aucun script n'est exécuté et rien n'est injecté."
+   },
+   "attack": {
+    "en": "A content security policy limits what an injected script can do. When script-src allows 'unsafe-inline', an injected inline script runs; 'unsafe-eval' lets a string become code; a star lets a script load from any origin. The policy is there, but it stops nothing.",
+    "fr": "Une politique de sécurité du contenu limite ce qu'un script injecté peut faire. Quand script-src autorise 'unsafe-inline', un script en ligne injecté s'exécute ; 'unsafe-eval' laisse une chaîne devenir du code ; une étoile laisse un script se charger depuis n'importe quelle origine. La politique est là, mais elle n'arrête rien."
+   },
+   "control": {
+    "en": "script-src lists fixed origins, or a nonce or a hash, without 'unsafe-inline' or 'unsafe-eval', and no source that stands for any origin.",
+    "fr": "script-src liste des origines fixes, ou un nonce ou un hachage, sans 'unsafe-inline' ni 'unsafe-eval', et aucune source qui vaut pour n'importe quelle origine."
+   },
+   "fix": {
+    "en": "Set script-src to 'self' and the origins the page needs, and for inline scripts a per-response nonce or a hash, not 'unsafe-inline'. Remove 'unsafe-eval'. On Angular, pass the nonce with the ngCspNonce attribute on the root element; the framework then renders its scripts with that nonce.",
+    "fr": "Régler script-src sur 'self' et les origines dont la page a besoin, et pour les scripts en ligne un nonce par réponse ou un hachage, pas 'unsafe-inline'. Retirer 'unsafe-eval'. Sur Angular, passer le nonce par l'attribut ngCspNonce sur l'élément racine ; le framework rend alors ses scripts avec ce nonce."
+   },
+   "limits": {
+    "en": "Only the script side of the policy is judged, from the policy as it is declared. What the policy allows for styles, images or connections is not read here. A page that answers a redirect, an error or a block is not judged. A policy with no script-src and no default-src sets no rule for scripts, and fails this check.",
+    "fr": "Seul le volet script de la politique est jugé, d'après la politique telle qu'elle est déclarée. Ce que la politique autorise pour les styles, les images ou les connexions n'est pas lu ici. Une page qui répond par une redirection, une erreur ou un blocage n'est pas jugée. Une politique sans script-src ni default-src ne fixe aucune règle pour les scripts, et échoue à ce contrôle."
+   },
+   "checks": {
+    "strict": {
+     "en": "script-src has no 'unsafe-inline' or 'unsafe-eval'",
+     "fr": "script-src n'a ni 'unsafe-inline' ni 'unsafe-eval'"
+    },
+    "reachable": {
+     "en": "the application page answers",
+     "fr": "la page applicative répond"
+    }
+   }
+  },
+  "app.web.sri": {
+   "severity": "low",
+   "family": "hardening",
+   "read": [
+    "MDN-SRI",
+    "W3C-SRI",
+    "CWE-353",
+    "CWE-829"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.26"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "owasp-top10": [
+     "A08:2025"
+    ],
+    "cwe": [
+     "CWE-353"
+    ]
+   },
+   "title": {
+    "en": "Script from another origin loaded without an integrity check",
+    "fr": "Script d'une autre origine chargé sans contrôle d'intégrité"
+   },
+   "goal": {
+    "en": "Every script the page loads from another origin carries an integrity attribute.",
+    "fr": "Chaque script que la page charge depuis une autre origine porte un attribut d'intégrité."
+   },
+   "how": {
+    "en": "The script tags of the application page are read, and its link tags that load a stylesheet or preload a script or a style. For each one whose address is on another origin, an integrity attribute must be there. Nothing on another origin is contacted: only the tag is read.",
+    "fr": "Les balises script de la page applicative sont lues, ainsi que ses balises link qui chargent une feuille de style ou préchargent un script ou un style. Pour chacune dont l'adresse est sur une autre origine, un attribut d'intégrité doit être présent. Rien sur une autre origine n'est contacté : seule la balise est lue."
+   },
+   "attack": {
+    "en": "A script loaded from another origin runs with the rights of the page. Without an integrity attribute, whoever serves that origin, or takes it over, changes the script and runs their code inside the application, in the session of every visitor.",
+    "fr": "Un script chargé depuis une autre origine s'exécute avec les droits de la page. Sans attribut d'intégrité, celui qui sert cette origine, ou la prend, change le script et exécute son code dans l'application, dans la session de chaque visiteur."
+   },
+   "control": {
+    "en": "Every cross-origin script and stylesheet carries a subresource integrity attribute that matches the file, and the version is pinned so the hash stays valid.",
+    "fr": "Chaque script et feuille de style d'une autre origine porte un attribut d'intégrité de sous-ressource qui correspond au fichier, et la version est figée pour que le hachage reste valable."
+   },
+   "fix": {
+    "en": "Add an integrity attribute, a sha384 hash of the file, and a crossorigin attribute to each cross-origin script and link. Pin the file to a version so the hash does not drift. Prefer serving the file from the application's own origin.",
+    "fr": "Ajouter un attribut integrity, un hachage sha384 du fichier, et un attribut crossorigin à chaque script et lien d'une autre origine. Figer le fichier sur une version pour que le hachage ne dérive pas. Préférer servir le fichier depuis l'origine de l'application."
+   },
+   "limits": {
+    "en": "Only the presence of the attribute is read on the page, not whether the hash matches the file, which is not fetched. A script added later by code, not written in the page, is not seen.",
+    "fr": "Seule la présence de l'attribut est lue sur la page, pas si le hachage correspond au fichier, qui n'est pas récupéré. Un script ajouté ensuite par du code, non écrit dans la page, n'est pas vu."
+   },
+   "checks": {
+    "integrity": {
+     "en": "every cross-origin script carries an integrity attribute",
+     "fr": "chaque script d'une autre origine porte un attribut d'intégrité"
+    }
+   }
+  },
+  "app.web.libraries": {
+   "severity": "medium",
+   "family": "hardening",
+   "read": [
+    "WSTG-v42-INFO-08",
+    "OWASP-A03-2025",
+    "CWE-1104",
+    "CWE-1395",
+    "ANGULAR-RELEASES",
+    "ANGULARJS-SUPPORT",
+    "JQUERY-SUPPORT",
+    "GHSA-gxr4-xjj5-5px2",
+    "GHSA-jpcq-cgw6-v4j6",
+    "GHSA-6c3j-c64m-qhgq",
+    "GHSA-rmxg-73gg-4p98"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.8"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "attack": [
+     "T1592.002"
+    ],
+    "owasp-top10": [
+     "A03:2025"
+    ],
+    "owasp-wstg": [
+     "WSTG-v42-INFO-08"
+    ],
+    "cwe": [
+     "CWE-1104",
+     "CWE-1395"
+    ]
+   },
+   "title": {
+    "en": "Front library that is no longer supported, or has a known flaw",
+    "fr": "Bibliothèque front qui n'est plus maintenue, ou qui a une faille connue"
+   },
+   "goal": {
+    "en": "The libraries the page runs are of a supported branch, at a version with no known flaw.",
+    "fr": "Les bibliothèques que la page exécute sont d'une branche maintenue, à une version sans faille connue."
+   },
+   "how": {
+    "en": "The page is read, then the first scripts it loads from its own origin. In each, the version the library writes of itself is looked for: the banner of jQuery and of AngularJS, the version Angular keeps in its code or writes on its root element. The version is compared with the supported branches and with the ranges of the known flaws, as read on their source at the date the catalogue gives. Nothing is run and nothing is injected.",
+    "fr": "La page est lue, puis les premiers scripts qu'elle charge depuis sa propre origine. Dans chacun, la version que la bibliothèque écrit d'elle-même est cherchée : la bannière de jQuery et d'AngularJS, la version qu'Angular garde dans son code ou écrit sur son élément racine. La version est comparée aux branches maintenues et aux plages des failles connues, telles que lues sur leur source à la date que donne le catalogue. Rien n'est exécuté et rien n'est injecté."
+   },
+   "attack": {
+    "en": "A flaw of a library is public, with the versions it touches. An attacker reads the version the same way, and knows which published flaw to try. A branch that is no longer supported gets no fix for the next one.",
+    "fr": "Une faille de bibliothèque est publique, avec les versions qu'elle touche. Un attaquant lit la version de la même façon, et sait quelle faille publiée essayer. Une branche qui n'est plus maintenue ne reçoit aucun correctif pour la suivante."
+   },
+   "control": {
+    "en": "Each front library is on a supported branch and at a version that holds the fixes of its known flaws, and its version is followed like that of any other component.",
+    "fr": "Chaque bibliothèque front est sur une branche maintenue et à une version qui porte les correctifs de ses failles connues, et sa version est suivie comme celle de tout autre composant."
+   },
+   "fix": {
+    "en": "Move the library to a supported branch, at or above the version that fixes the flaws named in the verdict. Then keep it in the inventory of components, with an owner and a date of review.",
+    "fr": "Passer la bibliothèque sur une branche maintenue, à la version qui corrige les failles nommées dans le verdict ou au-dessus. Puis la garder dans l'inventaire des composants, avec un responsable et une date de revue."
+   },
+   "fixBy": {
+    "jquery": {
+     "en": "jQuery: move to the current branch. Every flaw named here is fixed from 3.5.0 on; the 1.x and 2.x branches get no fix at all.",
+     "fr": "jQuery : passer à la branche courante. Chaque faille nommée ici est corrigée à partir de 3.5.0 ; les branches 1.x et 2.x ne reçoivent plus aucun correctif."
+    },
+    "angularjs": {
+     "en": "AngularJS: its support ended in January 2022 and no version fixes that. Plan the move of the application to Angular or to another supported framework, and until then keep a strict content security policy on the page.",
+     "fr": "AngularJS : sa maintenance a pris fin en janvier 2022 et aucune version ne corrige cela. Planifier le passage de l'application à Angular ou à un autre framework maintenu, et d'ici là garder une politique de sécurité du contenu stricte sur la page."
+    },
+    "angular": {
+     "en": "Angular: update to a major version still under active or long term support (ng update), one major at a time.",
+     "fr": "Angular : mettre à jour vers une version majeure encore sous maintenance active ou à long terme (ng update), une majeure à la fois."
+    }
+   },
+   "limits": {
+    "en": "A version is read only where the library writes it: a bundle that removed the banner, or a script past the part of an answer the engine reads, gives none, and the check then says that nothing was read. Only the first scripts of the page's own origin are read. The tables of supported branches and of flaws are those of the date the catalogue gives: a branch newer than the table is not called old, and a flaw published since is not known. A version in a range shows the flaw is there to try, not that it can be used in this application.",
+    "fr": "Une version n'est lue que là où la bibliothèque l'écrit : un bundle qui a retiré la bannière, ou un script au-delà de la partie d'une réponse que le moteur lit, n'en donne aucune, et le contrôle dit alors que rien n'a été lu. Seuls les premiers scripts de la propre origine de la page sont lus. Les tables des branches maintenues et des failles sont celles de la date que donne le catalogue : une branche plus récente que la table n'est pas dite ancienne, et une faille publiée depuis n'est pas connue. Une version dans une plage montre que la faille est là à essayer, pas qu'elle est utilisable dans cette application."
+   },
+   "checks": {
+    "supported": {
+     "en": "every library read is of a supported branch",
+     "fr": "chaque bibliothèque lue est d'une branche maintenue"
+    },
+    "patched": {
+     "en": "no library read has a known flaw",
+     "fr": "aucune bibliothèque lue n'a de faille connue"
+    },
+    "read": {
+     "en": "a library version is read on the page",
+     "fr": "une version de bibliothèque est lue sur la page"
+    }
+   }
+  },
+  "app.web.maps": {
+   "severity": "medium",
+   "family": "exposure",
+   "read": [
+    "WSTG-v42-INFO-05",
+    "CWE-540",
+    "MDN-SOURCEMAP",
+    "ANGULAR-WORKSPACE-CONFIG"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.4",
+     "8.12"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "owasp-top10": [
+     "A02:2025"
+    ],
+    "owasp-wstg": [
+     "WSTG-v42-INFO-05"
+    ],
+    "cwe": [
+     "CWE-540"
+    ]
+   },
+   "title": {
+    "en": "Source map of a script served with the application",
+    "fr": "Carte de source d'un script servie avec l'application"
+   },
+   "goal": {
+    "en": "No source map of the scripts of the page is served to a caller.",
+    "fr": "Aucune carte de source des scripts de la page n'est servie à un appelant."
+   },
+   "how": {
+    "en": "For each of the first scripts the page loads from its own origin, the file of the same name with .map is asked for, with a plain GET. An answer counts only when it is a source map: a JSON object with the keys of one. Whether the map holds the source text itself is read too. The body of a map is not kept in the record: only its size and its digest.",
+    "fr": "Pour chacun des premiers scripts que la page charge depuis sa propre origine, le fichier de même nom avec .map est demandé, par un simple GET. Une réponse ne compte que si c'est une carte de source : un objet JSON qui en porte les clés. Il est lu aussi si la carte contient le texte source lui-même. Le corps d'une carte n'est pas gardé dans le dossier de preuve : seulement sa taille et son empreinte."
+   },
+   "attack": {
+    "en": "A source map gives back what the build removed: the names of files, functions and routes, and often the whole source, comments included. An attacker reads the logic of the client, the addresses of the API it calls and what was left in the code, without guessing.",
+    "fr": "Une carte de source rend ce que la construction a retiré : les noms des fichiers, des fonctions et des routes, et souvent tout le source, commentaires compris. Un attaquant lit la logique du client, les adresses de l'API qu'il appelle et ce qui a été laissé dans le code, sans rien deviner."
+   },
+   "control": {
+    "en": "The production build writes no source map beside its scripts, or the maps stay on a server that only the team reaches.",
+    "fr": "La construction de production n'écrit aucune carte de source à côté de ses scripts, ou les cartes restent sur un serveur que seule l'équipe atteint."
+   },
+   "fix": {
+    "en": "Build for production without source maps, or keep them out of what is deployed. Where they are needed to read errors, send them to the error tool and do not serve them.",
+    "fr": "Construire pour la production sans cartes de source, ou les garder hors de ce qui est déployé. Là où elles servent à lire les erreurs, les envoyer à l'outil d'erreurs et ne pas les servir."
+   },
+   "fixBy": {
+    "angular": {
+     "en": "Angular: set the sourceMap build option to false in the production configuration, or keep hidden maps out of the deployed folder.",
+     "fr": "Angular : régler l'option de construction sourceMap à false dans la configuration de production, ou garder les cartes cachées hors du dossier déployé."
+    },
+    "nginx": {
+     "en": "nginx: a location rule that matches the paths ending in .map answers 404.",
+     "fr": "nginx : une règle location qui reconnaît les chemins finissant par .map répond 404."
+    },
+    "apache": {
+     "en": "Apache: a rule on the files ending in .map refuses them.",
+     "fr": "Apache : une règle sur les fichiers finissant par .map les refuse."
+    }
+   },
+   "limits": {
+    "en": "Only the map of the same name as the script is asked for, for the first scripts of the page. A map named elsewhere, by a header or by a comment at the end of a long script, is not followed.",
+    "fr": "Seule la carte de même nom que le script est demandée, pour les premiers scripts de la page. Une carte nommée ailleurs, par un en-tête ou par un commentaire à la fin d'un long script, n'est pas suivie."
+   },
+   "checks": {
+    "hidden": {
+     "en": "no source map of a script of the page is served",
+     "fr": "aucune carte de source d'un script de la page n'est servie"
+    },
+    "scripts": {
+     "en": "the page loads a script of its own origin",
+     "fr": "la page charge un script de sa propre origine"
+    }
+   }
+  },
+  "app.web.listing": {
+   "severity": "low",
+   "family": "exposure",
+   "read": [
+    "WSTG-v42-CONF-04",
+    "CWE-548",
+    "TOMCAT-DEFAULT-SERVLET",
+    "NGINX-AUTOINDEX",
+    "APACHE-OPTIONS"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.9"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "attack": [
+     "T1083"
+    ],
+    "owasp-top10": [
+     "A02:2025"
+    ],
+    "owasp-wstg": [
+     "WSTG-v42-CONF-04"
+    ],
+    "cwe": [
+     "CWE-548"
+    ]
+   },
+   "title": {
+    "en": "Directory of the application listed by the server",
+    "fr": "Répertoire de l'application listé par le serveur"
+   },
+   "goal": {
+    "en": "The server lists no directory of the application.",
+    "fr": "Le serveur ne liste aucun répertoire de l'application."
+   },
+   "how": {
+    "en": "The directories the page loads its scripts and stylesheets from are asked for, and a few usual ones beside the page, each with a plain GET. An answer counts only when it is a listing written by a server: it holds one of the titles the servers write by default.",
+    "fr": "Les répertoires d'où la page charge ses scripts et ses feuilles de style sont demandés, ainsi que quelques répertoires usuels à côté de la page, chacun par un simple GET. Une réponse ne compte que si c'est un listing écrit par un serveur : elle porte l'un des titres que les serveurs écrivent par défaut."
+   },
+   "attack": {
+    "en": "A listing gives every file of a directory, referenced by the page or not: a backup, an old version, a file left by a deployment. An attacker takes what was never meant to be linked.",
+    "fr": "Un listing donne chaque fichier d'un répertoire, référencé par la page ou non : une sauvegarde, une ancienne version, un fichier laissé par un déploiement. Un attaquant prend ce qui n'a jamais été destiné à être lié."
+   },
+   "control": {
+    "en": "The listing of directories is off on every server that serves the application, and a directory with no index answers 403 or 404.",
+    "fr": "Le listing des répertoires est désactivé sur chaque serveur qui sert l'application, et un répertoire sans index répond 403 ou 404."
+   },
+   "fix": {
+    "en": "Turn the listing off on the server that serves the files, then check that the directories named in the verdict no longer answer with a list.",
+    "fr": "Désactiver le listing sur le serveur qui sert les fichiers, puis vérifier que les répertoires nommés dans le verdict ne répondent plus par une liste."
+   },
+   "fixBy": {
+    "tomcat": {
+     "en": "Tomcat: the listings parameter of the default servlet stays false, its default value, in web.xml.",
+     "fr": "Tomcat : le paramètre listings du servlet par défaut reste à false, sa valeur par défaut, dans web.xml."
+    },
+    "nginx": {
+     "en": "nginx: autoindex stays off, its default value, in every location that serves files.",
+     "fr": "nginx : autoindex reste à off, sa valeur par défaut, dans chaque location qui sert des fichiers."
+    },
+    "apache": {
+     "en": "Apache: Options -Indexes on the directories of the application.",
+     "fr": "Apache : Options -Indexes sur les répertoires de l'application."
+    }
+   },
+   "limits": {
+    "en": "Only the directories the page names and a short list of usual ones are asked for. A listing with a custom title is not recognised. The signs are the default titles of the servers: a page that holds one of them for another reason would count, so the failure is a signal to confirm by opening the address.",
+    "fr": "Seuls les répertoires que la page nomme et une courte liste de répertoires usuels sont demandés. Un listing au titre personnalisé n'est pas reconnu. Les signes sont les titres par défaut des serveurs : une page qui en porterait un pour une autre raison compterait, donc l'échec est un signal à confirmer en ouvrant l'adresse."
+   },
+   "checks": {
+    "closed": {
+     "en": "no directory of the application is listed",
+     "fr": "aucun répertoire de l'application n'est listé"
+    }
+   }
+  },
+  "app.web.descriptor": {
+   "severity": "high",
+   "family": "exposure",
+   "read": [
+    "JAKARTA-SERVLET-5",
+    "WSTG-v42-CONF-04",
+    "CWE-552"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.9",
+     "8.12"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "owasp-top10": [
+     "A02:2025"
+    ],
+    "owasp-wstg": [
+     "WSTG-v42-CONF-04"
+    ],
+    "cwe": [
+     "CWE-552"
+    ]
+   },
+   "title": {
+    "en": "Deployment descriptor of the application served to a caller",
+    "fr": "Descripteur de déploiement de l'application servi à un appelant"
+   },
+   "goal": {
+    "en": "Nothing under WEB-INF is served to a caller.",
+    "fr": "Rien sous WEB-INF n'est servi à un appelant."
+   },
+   "how": {
+    "en": "The deployment descriptor is asked for beside the page, with a plain GET: WEB-INF/web.xml, and the descriptor of the declared server. An answer counts only when its body is that descriptor. A file that answers is screened for secrets of a known shape, and only their kind is kept.",
+    "fr": "Le descripteur de déploiement est demandé à côté de la page, par un simple GET : WEB-INF/web.xml, et le descripteur du serveur déclaré. Une réponse ne compte que si son corps est ce descripteur. Un fichier qui répond est examiné pour des secrets de forme connue, et seul leur type est gardé."
+   },
+   "attack": {
+    "en": "The descriptor names every servlet, filter and protected path of the application, and sometimes holds a password in a parameter. A container never serves WEB-INF; a front server that serves the unpacked application directory does. An attacker then reads the map of the application and asks for its classes and settings by name.",
+    "fr": "Le descripteur nomme chaque servlet, filtre et chemin protégé de l'application, et contient parfois un mot de passe dans un paramètre. Un conteneur ne sert jamais WEB-INF ; un serveur frontal qui sert le répertoire de l'application décompressée le fait. Un attaquant lit alors la carte de l'application et demande ses classes et ses réglages par leur nom."
+   },
+   "control": {
+    "en": "Only the servlet container serves the application, and no front server has the application directory as its document root. A request for WEB-INF or META-INF answers 404 at every layer.",
+    "fr": "Seul le conteneur de servlets sert l'application, et aucun serveur frontal n'a le répertoire de l'application pour racine de documents. Une demande de WEB-INF ou de META-INF répond 404 à chaque couche."
+   },
+   "fix": {
+    "en": "Take the application directory out of the document root of the front server, and let the container serve it. Add a rule at the front that refuses WEB-INF and META-INF. Then change any secret the descriptor held.",
+    "fr": "Sortir le répertoire de l'application de la racine de documents du serveur frontal, et laisser le conteneur le servir. Ajouter au front une règle qui refuse WEB-INF et META-INF. Puis changer tout secret que le descripteur contenait."
+   },
+   "fixBy": {
+    "nginx": {
+     "en": "nginx: a location rule that matches WEB-INF and META-INF, whatever the case, answers 404, and root does not point to the unpacked application.",
+     "fr": "nginx : une règle location qui reconnaît WEB-INF et META-INF, quelle que soit la casse, répond 404, et root ne pointe pas sur l'application décompressée."
+    },
+    "apache": {
+     "en": "Apache: the DocumentRoot is not the unpacked application, and a rule refuses WEB-INF and META-INF.",
+     "fr": "Apache : le DocumentRoot n'est pas l'application décompressée, et une règle refuse WEB-INF et META-INF."
+    }
+   },
+   "limits": {
+    "en": "Only the descriptor is asked for, by its plain name: no other file under WEB-INF, and no other spelling of the path. It is asked for under the declared page address, taken as the root of the application: declare the address of the application, not that of a file in it.",
+    "fr": "Seul le descripteur est demandé, par son nom simple : aucun autre fichier sous WEB-INF, et aucune autre écriture du chemin. Il est demandé sous l'adresse de page déclarée, prise comme racine de l'application : déclarer l'adresse de l'application, pas celle d'un fichier qu'elle contient."
+   },
+   "checks": {
+    "hidden": {
+     "en": "the deployment descriptor is not served",
+     "fr": "le descripteur de déploiement n'est pas servi"
+    },
+    "reachable": {
+     "en": "the address answers",
+     "fr": "l'adresse répond"
+    }
+   }
+  }
+ },
+ "checks": [
+  {
+   "id": "application.web.libraries",
+   "group": "app.web.libraries",
+   "stage": "discover",
+   "needs": [
+    "page"
+   ],
+   "selectedBy": [],
+   "kind": "code"
+  },
+  {
+   "id": "application.web.csp",
+   "group": "app.web.csp",
+   "stage": "checks",
+   "needs": [
+    "page"
+   ],
+   "selectedBy": [],
+   "kind": "code"
+  },
+  {
+   "id": "application.web.sri",
+   "group": "app.web.sri",
+   "stage": "checks",
+   "needs": [
+    "page"
+   ],
+   "selectedBy": [],
+   "kind": "code"
+  },
+  {
+   "id": "application.web.maps",
+   "group": "app.web.maps",
+   "stage": "checks",
+   "needs": [
+    "page"
+   ],
+   "selectedBy": [],
+   "kind": "code"
+  },
+  {
+   "id": "application.web.listing",
+   "group": "app.web.listing",
+   "stage": "checks",
+   "needs": [
+    "page"
+   ],
+   "selectedBy": [],
+   "kind": "code"
+  },
+  {
+   "id": "application.web.descriptor",
+   "group": "app.web.descriptor",
+   "stage": "checks",
+   "needs": [
+    "page"
+   ],
+   "selectedBy": [
+    "java",
+    "jsp",
+    "tomcat",
+    "jboss",
+    "websphere",
+    "liberty"
+   ],
+   "kind": "http",
+   "unreachable": "reachable",
+   "request": {
+    "method": "GET",
+    "at": "page",
+    "note": "the deployment descriptor of the application",
+    "paths": [
+     {
+      "path": "/WEB-INF/web.xml",
+      "has": "<web-app"
+     }
+    ],
+    "pathsBy": {
+     "jboss": [
+      {
+       "path": "/WEB-INF/jboss-web.xml",
+       "has": "<jboss-web"
+      }
+     ],
+     "websphere": [
+      {
+       "path": "/WEB-INF/ibm-web-bnd.xml",
+       "has": "<web-bnd"
+      }
+     ],
+     "liberty": [
+      {
+       "path": "/WEB-INF/ibm-web-bnd.xml",
+       "has": "<web-bnd"
+      }
+     ]
+    }
+   },
+   "rules": [
+    {
+     "key": "hidden",
+     "noAnswer": "2xx",
+     "grants": "read_settings",
+     "held": "NOTHING_SERVED",
+     "failed": "FILES_SERVED",
+     "secret": "SECRET_SERVED_CLEAR"
+    }
+   ]
+  }
+ ]
+}
