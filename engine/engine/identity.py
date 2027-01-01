@@ -16,7 +16,7 @@ import secrets
 import time
 import urllib.parse
 
-from .core import check, exchange, label, lines, pair, prepare, recovers, secret_of, seen
+from .core import BLOCKED, BRAKE, check, exchange, label, lines, pair, prepare, recovers, secret_of, seen
 
 LAYER = "identity"
 TOKENS = ("jwt", "oidc", "sso", "keycloak")
@@ -198,6 +198,15 @@ def bearer(run, value, name, note=""):
 
 # --- first requests: what the target is ---
 
+def front_block(run, answer):
+    """True when a read was stopped by a front that is blocking the caller, not answered by the
+    application. A 403 or 429 is ambiguous on its own, because an application guards a route with a 403
+    too; what tells them apart is the brake: a front penalising a burst returns a run of them, so the
+    streak has reached the brake's first step. An application that guards one route answers the others,
+    so the streak stays low."""
+    return answer.status in BLOCKED and run.client.streak >= BRAKE["slow"]
+
+
 @check("identity.entry")
 def entry(run):
     known = run.known
@@ -205,6 +214,14 @@ def entry(run):
     if bare.status == 0:
         run.limit("id.entry", "reachable", False, seen("UNREACHABLE", error=bare.body), [bare.evidence])
         known["route"] = None
+        return
+    if front_block(run, bare):
+        # The front stopped the caller, not the application: the route read proves nothing. The needs it
+        # would establish are marked blocked, so the checks that rest on them say the target stopped and
+        # a resume replays them, instead of a silent "needs".
+        for need in ("guarded", "accepted", "forged"):
+            run.blocked[need] = bare.evidence
+        run.note("route_blocked", known["route"])
         return
     away = kept_out(run, bare)
     # Served is a 2xx. An error of the server serves nothing: it is no failure, and no refusal to build on.
@@ -232,6 +249,8 @@ def entry(run):
         run.limit("id.entry", "control", accepted,
                   seen("TEST_TOKEN_REFUSED", status=real.status), [real.evidence])
         known["token_refused"] = not accepted
+        if front_block(run, real):
+            run.blocked["accepted"] = real.evidence   # the front blocked the token read, not the application
         if accepted:
             known["served"] = exchange(real)         # the control of a token that must not pass: what the real one gets
             known["baseline"], known["accepted"] = bare.status, real.status
@@ -508,6 +527,10 @@ def return_address(run):
         return
     good = urllib.parse.urlsplit(known["redirect"])
     page, _ = authorize(run, known["redirect"], "the declared return address (control)")
+    if front_block(run, page):
+        run.blocked["login_page"] = page.evidence
+        run.note("login_blocked", known["redirect"])
+        return
     if not (page.status == 200 and login_form(page.body)):
         run.limit("id.sso.redirect", "control", False,
                   seen("NO_LOGIN_FORM", status=page.status), [page.evidence])

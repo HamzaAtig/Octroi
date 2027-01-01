@@ -262,6 +262,7 @@ def main():
         ask_the_model(run, say)
     step("checks")
     run.play("checks", only=only, say=say, chosen_by="engine" if (before is not None or resume is not None) else "human")
+    run.recover_blocked(say)        # a read a rate penalty blocked early is asked once more, now the penalty is past
     step("report")
     result = run.result(steering)
     if before is not None:

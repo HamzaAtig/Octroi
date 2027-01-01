@@ -124,6 +124,58 @@ class IdentityTest(unittest.TestCase):
         self.assertNotIn("metadata", run.known)
         self.assertIn("metadata", run.blocked)
 
+    def test_the_issuer_metadata_is_recovered_in_the_final_pass_and_its_checks_replayed(self):
+        # The front penalises a burst for a while: the first read and the in-loop re-demand are both
+        # inside the penalty. The final pass, after the whole checks stage, asks once more when the
+        # penalty is past, and replays the checks the metadata was stopping, in the same campaign.
+        issuer = "https://sso.test/realms/x"
+        config = issuer + "/.well-known/openid-configuration"
+        meta = json.dumps({"issuer": issuer, "jwks_uri": issuer + "/keys", "token_endpoint": issuer + "/token",
+                           "authorization_endpoint": issuer + "/auth"})
+        hits = {"n": 0}
+
+        def answer(url, count):
+            if url == config:
+                hits["n"] += 1
+                return (200, meta, 1) if hits["n"] >= 3 else (403, "", 1)    # blocked for the first two reads
+            return (404, "", 1)
+        target = {"id": "t", "name": "T", "environment": "preprod", "authorized": True, "apiBase": "https://app.test",
+                  "issuer": issuer, "stack": ["oidc"]}
+        run = core.Run(target, campaign.catalogue(), GUIDE, ["identity"], client=Scripted(answer))
+        run.known.update(base="https://app.test", root="https://app.test")
+        run.play("discover", say=lambda text: None)             # read once, blocked
+        run.play("checks", say=lambda text: None)               # in-loop re-demand, still blocked
+        row = next(r for r in run.plan if r["check"] == "identity.oidc.metadata")
+        self.assertEqual(("skipped", "stopped_by_target"), (row["state"], row["reason"]))
+        run.recover_blocked(say=lambda text: None)              # the final pass: penalty past, restored
+        row = next(r for r in run.plan if r["check"] == "identity.oidc.metadata")
+        self.assertEqual("played", row["state"])
+        self.assertIn("metadata", run.known)
+        self.assertEqual(3, hits["n"])                          # read once, in-loop once, final pass once
+
+    def test_a_front_block_of_the_route_reads_is_a_stated_stop_not_a_silent_need(self):
+        # A front that penalises a burst answers 403 to the route reads, and the brake has engaged. The
+        # needs the reads would establish are marked blocked, so a check that rests on one says the
+        # target stopped (a resume replays it), instead of a silent "needs".
+        def answer(url, count):
+            return (403, "", 1)                                 # the front blocks everything
+        target = {"id": "t", "name": "T", "environment": "preprod", "authorized": True, "apiBase": "https://app.test",
+                  "probePath": "/api/me", "stack": ["jwt"]}
+        run = core.Run(target, campaign.catalogue(), GUIDE, ["identity"], client=Scripted(answer))
+        run.known.update(base="https://app.test", root="https://app.test")
+        run.client.streak = core.BRAKE["slow"]                  # the brake has engaged: a front is blocking
+        run.play("discover", say=lambda text: None)
+        self.assertTrue({"guarded", "accepted", "forged"} <= set(run.blocked))
+        run.play("checks", say=lambda text: None)
+        rows = {r["check"]: r for r in run.plan}
+        jwt = rows["identity.jwt.none"]                         # needs accepted (blocked) and jwt
+        self.assertEqual(("skipped", "stopped_by_target"), (jwt["state"], jwt["reason"]))
+        # A legitimate application 403 on one route, with the brake not engaged, is not a block.
+        run2 = core.Run(target, campaign.catalogue(), GUIDE, ["identity"], client=Scripted(answer))
+        run2.known.update(base="https://app.test", root="https://app.test")        # streak stays 0
+        run2.play("discover", say=lambda text: None)
+        self.assertNotIn("accepted", run2.blocked)
+
     def test_the_survey_reads_what_the_target_reveals_about_itself(self):
         # Headers and an error page that name the stack: discovery fills the stack, and the leak is a finding.
         _, hushed = self.played(stack=[])
@@ -1367,6 +1419,7 @@ class Fake:
 
     def __init__(self, answers):
         self.answers, self.evidence, self.gap, self.sent, self.carried = answers, [], 0, [], []
+        self.streak = 0                 # as the real client tracks it, for checks that ask whether a front is blocking
 
     def clean(self, text):
         return str(text)

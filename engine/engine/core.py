@@ -589,6 +589,40 @@ class Run:
                 except (OutOfScope, Braked):
                     pass                            # still out of reach: the need stays blocked
 
+    def recover_blocked(self, say=lambda text: None):
+        """A late pass, after the checks stage. The in-loop recover asks again the moment a dependent
+        check is reached, which on a front that penalises a burst is still inside the penalty. This pass
+        asks once more now, when the target has had the whole campaign to let a rate penalty go, and
+        replays the checks a restored need was stopping. A need still blocked stays a stated stop that a
+        resume replays; a need with no recoverer (a read the target blocks, not the issuer metadata) was
+        already written as a stop and is left to the resume."""
+        restored = set()
+        for need in list(self.blocked):
+            if need in RECOVER:
+                self.recovered.discard(need)
+                self.recover([need])
+                if self.known.get(need):
+                    restored.add(need)
+        if not restored:
+            return
+        for entry in CHECKS:
+            if entry["layer"] not in self.layers or entry["stage"] != "checks":
+                continue
+            row = next((r for r in self.plan if r["check"] == entry["id"]), None)
+            if not row or row["state"] != "skipped" or not (set(entry["needs"]) & restored):
+                continue
+            if any(not self.known.get(need) for need in entry["needs"]):
+                continue
+            say(f"   {entry['id']} (played after the target let go)")
+            row.update(state="played", reason="")
+            try:
+                entry["run"](self)
+            except Braked:
+                row.update(state="skipped", reason="stopped_by_target")
+            except OutOfScope as e:
+                row.update(state="skipped", reason="out_of_scope")
+                say(f"   {entry['id']}: not played, outside the declared addresses: {self.client.clean(e)}")
+
     # --- what is known ---
 
     def stack(self):

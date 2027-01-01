@@ -167,6 +167,7 @@ func run(args []string) error {
 
 	step("checks")
 	one.PlayStage("checks", only, say, chosenBy)
+	one.RecoverBlocked(say) // a read a rate penalty blocked early is asked once more, now the penalty is past
 
 	step("report")
 	result := one.Result(steering)

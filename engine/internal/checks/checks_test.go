@@ -303,3 +303,85 @@ func TestTheIssuerMetadataBlockedIsAskedAgainThenSaidAsAStop(t *testing.T) {
 		t.Errorf("the read is asked again at most once, not %d times in all", hits)
 	}
 }
+
+// The front penalises a burst: the first metadata read and the in-loop re-demand are both inside the
+// penalty. The final pass, after the whole checks stage, asks once more when the penalty is past, and
+// replays the checks the metadata was stopping, in the same campaign.
+func TestTheIssuerMetadataIsRecoveredInTheFinalPassAndItsChecksReplayed(t *testing.T) {
+	var serverURL string
+	hits := 0
+	mux := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/issuer/.well-known/openid-configuration" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		hits++
+		if hits < 3 { // blocked for the first read and the in-loop re-demand
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		iss := serverURL + "/issuer"
+		fmt.Fprintf(w, `{"issuer":%q,"jwks_uri":%q,"authorization_endpoint":%q,"token_endpoint":%q}`,
+			iss, iss+"/keys", iss+"/auth", iss+"/token")
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	serverURL = server.URL
+
+	one := campaign.NewRun(engine(t), target(server.URL, map[string]any{
+		"issuer": server.URL + "/issuer", "stack": []any{"oidc"}}), []string{"identity"})
+	one.Known["base"], one.Known["root"] = server.URL, server.URL
+	one.PlayStage("discover", nil, quiet, "human") // read once, blocked
+	one.PlayStage("checks", nil, quiet, "human")   // in-loop re-demand, still blocked
+	row := stepOf(one, "identity.oidc.metadata")
+	if row == nil || row.State != campaign.StateSkipped || row.Reason != campaign.ReasonStoppedByTarget {
+		t.Fatalf("stopped after the checks stage: %+v", row)
+	}
+	one.RecoverBlocked(quiet) // the final pass: penalty past, restored and replayed
+	row = stepOf(one, "identity.oidc.metadata")
+	if row.State != campaign.StatePlayed {
+		t.Errorf("played after the final pass: %+v", row)
+	}
+	if _, ok := one.Known["metadata"]; !ok {
+		t.Error("the metadata is known after the final pass")
+	}
+	if hits != 3 {
+		t.Errorf("read once, in-loop once, final pass once, not %d", hits)
+	}
+}
+
+// A front that penalises a burst answers 403 to the route reads, and the brake has engaged. The needs
+// the reads would establish are marked blocked, so a check that rests on one says the target stopped (a
+// resume replays it), instead of a silent "needs".
+func TestAFrontBlockOfTheRouteReadsIsAStatedStopNotASilentNeed(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden) // the front blocks everything
+	}))
+	defer server.Close()
+	one := campaign.NewRun(engine(t), target(server.URL, map[string]any{
+		"probePath": "/api/me", "stack": []any{"jwt"}, "profile": "standard", "maxRate": "50"}), []string{"identity"})
+	one.Known["base"], one.Known["root"] = server.URL, server.URL
+	for i := 0; i < 4; i++ { // the brake engages: four blocks in a row before the route read
+		one.Client.Send(campaign.Request{Method: "GET", URL: server.URL + "/warm"})
+	}
+	one.PlayStage("discover", nil, quiet, "human")
+	for _, need := range []string{"guarded", "accepted", "forged"} {
+		if one.Blocked[need] == "" {
+			t.Errorf("the front block marks %q blocked: %v", need, one.Blocked)
+		}
+	}
+	one.PlayStage("checks", nil, quiet, "human")
+	row := stepOf(one, "identity.entry.closed") // needs guarded, which the front blocked
+	if row == nil || row.State != campaign.StateSkipped || row.Reason != campaign.ReasonStoppedByTarget {
+		t.Errorf("a front block is a stated stop, not a silent need: %+v", row)
+	}
+}
+
+func stepOf(run *campaign.Run, id string) *campaign.Step {
+	for _, s := range run.Plan {
+		if s.Check == id {
+			return s
+		}
+	}
+	return nil
+}

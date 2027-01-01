@@ -418,6 +418,69 @@ func (r *Run) anyBlocked(needs []string) bool {
 	return false
 }
 
+// FrontBlock says a read was stopped by a front that is blocking the caller, not answered by the
+// application. A 403 or 429 is ambiguous on its own, because an application guards a route with a 403
+// too; the brake tells them apart: a front penalising a burst returns a run of them, so the streak has
+// reached the brake's first step, while an application that guards one route answers the others.
+func (r *Run) FrontBlock(status int) bool {
+	return blocked(status) && r.Client.streak >= brakeRule.Slow
+}
+
+// RecoverBlocked is a late pass, after the checks stage. The in-loop recover asks again the moment a
+// dependent check is reached, which on a front that penalises a burst is still inside the penalty. This
+// pass asks once more now, when the target has had the whole campaign to let a rate penalty go, and
+// replays the checks a restored need was stopping. A need still blocked stays a stated stop that a
+// resume replays; a need with no recoverer was already written as a stop and is left to the resume.
+func (r *Run) RecoverBlocked(say func(string)) {
+	restored := map[string]bool{}
+	for need := range r.Blocked {
+		if r.Engine.Recover[need] != nil {
+			delete(r.Recovered, need)
+			r.recover([]string{need})
+			if r.Has(need) {
+				restored[need] = true
+			}
+		}
+	}
+	if len(restored) == 0 {
+		return
+	}
+	for _, entry := range r.Engine.Entries {
+		if !r.inLayers(entry.Layer) || entry.Stage != "checks" || entry.Play == nil {
+			continue
+		}
+		var step *Step
+		for _, s := range r.Plan {
+			if s.Check == entry.ID {
+				step = s
+				break
+			}
+		}
+		if step == nil || step.State != StateSkipped {
+			continue
+		}
+		touches := false
+		for _, need := range entry.Needs {
+			if restored[need] {
+				touches = true
+			}
+		}
+		if !touches || len(r.Missing(entry.Check)) > 0 {
+			continue
+		}
+		say("   " + entry.ID + " (played after the target let go)")
+		step.State, step.Reason = StatePlayed, ""
+		if err := entry.Play(r); err != nil {
+			var braked *ErrBraked
+			if errors.As(err, &braked) {
+				step.State, step.Reason = StateSkipped, ReasonStoppedByTarget
+			} else {
+				step.State, step.Reason = StateSkipped, ReasonOutOfScope
+			}
+		}
+	}
+}
+
 func (r *Run) Missing(check *catalogue.Check) []string {
 	missing := []string{}
 	for _, need := range check.Needs {

@@ -196,6 +196,16 @@ func identityEntry(run *campaign.Run) error {
 		known["route"] = nil
 		return nil
 	}
+	if run.FrontBlock(bare.Status) {
+		// The front stopped the caller, not the application: the route read proves nothing. The needs it
+		// would establish are marked blocked, so the checks that rest on them say the target stopped and
+		// a resume replays them, instead of a silent "needs".
+		for _, need := range []string{"guarded", "accepted", "forged"} {
+			run.Blocked[need] = bare.Evidence
+		}
+		run.Note("route_blocked", run.Text("route"))
+		return nil
+	}
 	away := keptOut(run, bare)
 	// Served is a 2xx. An error of the server serves nothing: it is no failure, and no refusal to build on.
 	run.Verdict("id.entry", "no-token", !letIn(run, bare),
@@ -233,6 +243,9 @@ func identityEntry(run *campaign.Run) error {
 		// A control, not a defense: a test token the target refuses is a limit of this run, not its failure.
 		run.Limit("id.entry", "control", accepted, observed.Saw(observed.TestTokenRefused, observed.V(observed.NameStatus, real.Status)), []string{real.Evidence})
 		known["token_refused"] = !accepted
+		if run.FrontBlock(real.Status) {
+			run.Blocked["accepted"] = real.Evidence // the front blocked the token read, not the application
+		}
 		if accepted {
 			known["served"] = campaign.Shot(real) // the control of a token that must not pass: what the real one gets
 			known["baseline"], known["accepted"] = bare.Status, real.Status
