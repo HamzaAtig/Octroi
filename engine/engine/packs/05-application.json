@@ -134,6 +134,14 @@
   "CWE-693": {
    "title": "CWE-693: Protection Mechanism Failure",
    "url": "https://cwe.mitre.org/data/definitions/693.html"
+  },
+  "CWE-89": {
+   "title": "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')",
+   "url": "https://cwe.mitre.org/data/definitions/89.html"
+  },
+  "WSTG-v42-INPV-05": {
+   "title": "OWASP WSTG: Testing for SQL Injection",
+   "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/07-Input_Validation_Testing/05-Testing_for_SQL_Injection/"
   }
  },
  "groups": {
@@ -420,6 +428,73 @@
      "fr": "l'adresse répond"
     }
    }
+  },
+  "app.injection": {
+   "severity": "critical",
+   "family": "application",
+   "read": [
+    "CWE-89",
+    "WSTG-v42-INPV-05"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.26",
+     "8.29"
+    ],
+    "dora": [
+     "art25"
+    ],
+    "attack": [
+     "T1190"
+    ],
+    "owasp-top10": [
+     "A05:2025"
+    ],
+    "owasp-wstg": [
+     "WSTG-v42-INPV-05"
+    ],
+    "cwe": [
+     "CWE-89"
+    ]
+   },
+   "title": {
+    "en": "A field of the API changes a database query",
+    "fr": "Un champ de l'API change une requête de base"
+   },
+   "goal": {
+    "en": "No value a caller sends can change the query the application runs against its database.",
+    "fr": "Aucune valeur envoyée par un appelant ne peut changer la requête que l'application exécute contre sa base."
+   },
+   "how": {
+    "en": "Only the fields the person declared are tested, one at a time, never anything else. For each, a neutral value is sent first, to read the ordinary answer. Then the payloads of a file the person gives are sent in that field. A payload is graded (a single quote, a UNION read, an error-based read, a boolean blind pair, a time-based blind sleep, stacked statements) and its kind says how its answer is read: a server error, an error signature the file names, a difference between a true and a false answer, or a delay. The engine ships no payload and keeps none: a result holds grades, counts and digests, never a payload.",
+    "fr": "Seuls les champs déclarés par la personne sont testés, un à la fois, jamais autre chose. Pour chacun, une valeur neutre est envoyée d'abord, pour lire la réponse ordinaire. Puis les charges d'un fichier fourni par la personne sont envoyées dans ce champ. Une charge est graduée (un guillemet simple, une lecture UNION, une lecture à base d'erreur, un couple booléen aveugle, une pause à base de temps, des instructions empilées) et son type dit comment lire sa réponse : une erreur serveur, une signature d'erreur que le fichier nomme, un écart entre une réponse vraie et une fausse, ou un délai. Le moteur n'embarque aucune charge et n'en garde aucune : un résultat porte des grades, des décomptes et des empreintes, jamais une charge."
+   },
+   "attack": {
+    "en": "A caller writes part of a query in a field the application pastes into its SQL. In a simple case a single quote breaks the query and the server errors. In a complex case a UNION reads other tables, a boolean or a time test reads the database one bit at a time with no visible output, and stacked statements change or delete rows. The end is the dump of the database, and, depending on the engine and the rights of the application account, commands on the host.",
+    "fr": "Un appelant écrit une partie d'une requête dans un champ que l'application recopie dans son SQL. Dans un cas simple, un guillemet casse la requête et le serveur renvoie une erreur. Dans un cas complexe, un UNION lit d'autres tables, un test booléen ou temporel lit la base bit à bit sans sortie visible, et des instructions empilées changent ou suppriment des lignes. Au bout, le dump de la base et, selon le moteur et les droits du compte applicatif, des commandes sur l'hôte."
+   },
+   "control": {
+    "en": "Every value is bound to its place in the query, never pasted into its text. Every identifier that reaches a query passes a fixed list. The application account holds the least rights, and row-level security bounds what a query can reach.",
+    "fr": "Chaque valeur est liée à sa place dans la requête, jamais recopiée dans son texte. Chaque identifiant qui atteint une requête passe une liste fixe. Le compte applicatif a les droits les plus faibles, et le cloisonnement des lignes borne ce qu'une requête atteint."
+   },
+   "fix": {
+    "en": "Bind every value with a prepared statement. Pass every identifier through a fixed list, never a caller's text. Give the application account only the rights it needs. Turn the database errors into a plain message for the caller and keep the detail in the log. Add row-level security so a query cannot leave its tenant.",
+    "fr": "Lier chaque valeur avec une requête préparée. Faire passer chaque identifiant par une liste fixe, jamais le texte d'un appelant. Ne donner au compte applicatif que les droits nécessaires. Transformer les erreurs de la base en un message neutre pour l'appelant et garder le détail dans le log. Ajouter le cloisonnement des lignes pour qu'une requête ne sorte pas de son tenant."
+   },
+   "limits": {
+    "en": "Only the fields the person declared are tested: a field nobody named is not seen. The payloads are the person's own file, graded by them; the engine ships none. A time-based read needs a clean delay to stand out from the network. A read that leaves no error, no difference and no delay is not seen from outside.",
+    "fr": "Seuls les champs déclarés par la personne sont testés : un champ que personne n'a nommé n'est pas vu. Les charges sont le fichier de la personne, graduées par elle ; le moteur n'en embarque aucune. Une lecture à base de temps demande un délai net pour se détacher du réseau. Une lecture qui ne laisse ni erreur, ni écart, ni délai n'est pas vue de l'extérieur."
+   },
+   "checks": {
+    "reachable": {
+     "en": "no declared field lets a value change a database query",
+     "fr": "aucun champ déclaré ne laisse une valeur changer une requête de base"
+    },
+    "control": {
+     "en": "each declared field answers a neutral value",
+     "fr": "chaque champ déclaré répond à une valeur neutre"
+    }
+   }
   }
  },
  "checks": [
@@ -552,6 +627,15 @@
      "header": "content-security-policy"
     }
    ]
+  },
+  {
+   "id": "application.injection",
+   "group": "app.injection",
+   "needs": [
+    "injection_points",
+    "injection_payloads"
+   ],
+   "kind": "code"
   }
  ],
  "capabilities": {
@@ -562,6 +646,10 @@
   "read_across_origins": {
    "en": "Read answers of the application from a page of another site.",
    "fr": "Lire des réponses de l'application depuis une page d'un autre site."
+  },
+  "change_a_query": {
+   "en": "Change a query the application sends to its database, to read or change rows the caller may not.",
+   "fr": "Changer une requête que l'application envoie à sa base, pour lire ou modifier des lignes que l'appelant ne devrait pas."
   }
  },
  "chains": [

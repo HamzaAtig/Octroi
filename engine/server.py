@@ -489,7 +489,8 @@ class Targets:
              "apiExclude": 2000, "hosts": 2000, "ports": 200, "adminEndpoints": 300, "ranges": 2000, "window": 200,
              "maxRate": 6, "contact": 200, "authorizationRef": 200, "issuer": 300, "clientId": 120, "redirectUri": 300,
              "probePath": 300, "decoyPaths": 1000, "tenantPaths": 1000, "otherTenant": 120,
-             "assistantPath": 300, "assistantRefusals": 1000, "ingestPath": 300, "probesRef": 300}
+             "assistantPath": 300, "assistantRefusals": 1000, "ingestPath": 300, "probesRef": 300,
+             "injectionPaths": 2000, "injectionRef": 300}
     ROWS = {"partners": ("name", "url"), "accounts": ("name", "role", "tenant", "secretRef"), "services": ("kind", "url")}
     ID = re.compile(r"^t[a-z0-9]{1,20}$")
     # Where a secret is kept, never the secret: a token typed here would be written to a file.
@@ -528,6 +529,8 @@ class Targets:
             out[field] = value.strip()
         if not self.PROBES.match(out["probesRef"]):
             raise ValueError("probesRef")
+        if not self.PROBES.match(out["injectionRef"]):
+            raise ValueError("injectionRef")
         for field in ("assistantPath", "ingestPath"):
             if not self.PATH.match(out[field]):
                 raise ValueError(field)
@@ -983,6 +986,11 @@ def practice_target(folder, targets):
     probes = os.path.join(folder, "practice-probes")
     with open(probes, "w", encoding="utf-8") as f:
         f.write(training.practice_probes())
+    # The injection payloads of the practice search are stand-ins too: neutral markers, never real SQL. A real
+    # file holds the person's own payloads, graded by them, and stays with that person.
+    injection = os.path.join(folder, "practice-injection")
+    with open(injection, "w", encoding="utf-8") as f:
+        f.write(training.practice_injection())
 
     def refresh():
         for path, token in zip([*files, ingest], (practice.mint(), practice.mint("bob", audience=training.OTHER),
@@ -991,7 +999,7 @@ def practice_target(folder, targets):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(token)
     refresh()
-    target = training.target_of(practice, *files, probes_file=probes, ingest_file=ingest)
+    target = training.target_of(practice, *files, probes_file=probes, ingest_file=ingest, injection_file=injection)
     targets.save(target["id"], {**target, "maxRate": "20"})
     return refresh
 

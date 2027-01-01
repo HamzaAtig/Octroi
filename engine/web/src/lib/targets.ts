@@ -37,6 +37,8 @@ export interface Target {
   assistantRefusals: string;
   ingestPath: string;
   probesRef: string;
+  injectionPaths: string;
+  injectionRef: string;
   /** What the target is made of: ids of the closed lists. A layer left empty is to be discovered. */
   stack: string[];
   ranges: string;
@@ -58,7 +60,7 @@ export function emptyTarget(): Target {
   return {
     id: `t${Date.now().toString(36)}`, name: "", environment: "test", description: "", appType: "assistant", appUrls: "",
     apiBase: "", openapi: "", apiInclude: "", apiExclude: "", hosts: "", ports: "", adminEndpoints: "", decoyPaths: "", issuer: "", clientId: "", redirectUri: "", probePath: "", tenantPaths: "", otherTenant: "",
-    assistantPath: "", assistantRefusals: "", ingestPath: "", probesRef: "", stack: [],
+    assistantPath: "", assistantRefusals: "", ingestPath: "", probesRef: "", injectionPaths: "", injectionRef: "", stack: [],
     ranges: "", origin: "inside", partners: [], services: [], accounts: [], window: "", maxRate: "5", destructive: false, contact: "",
     authorized: false, authorizationRef: "",
   };

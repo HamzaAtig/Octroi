@@ -36,10 +36,10 @@ func TestTheShippedPacksLoadInTheOrderTheyArePlayed(t *testing.T) {
 	for i, check := range ordered {
 		ids[i] = check.ID
 	}
-	if len(ids) != 43 || ids[0] != "survey.banner" || ids[2] != "identity.entry" || ids[19] != "server.headers" || ids[42] != "database.store" {
+	if len(ids) != 44 || ids[0] != "survey.banner" || ids[2] != "identity.entry" || ids[19] != "server.headers" || ids[43] != "database.store" {
 		t.Errorf("checks: %v", ids)
 	}
-	if len(cat.Groups.Keys) != 39 || len(cat.Technologies) != 55 || len(cat.Capabilities.Keys) != 20 || len(cat.Chains) != 10 {
+	if len(cat.Groups.Keys) != 40 || len(cat.Technologies) != 55 || len(cat.Capabilities.Keys) != 21 || len(cat.Chains) != 10 {
 		t.Errorf("%d groups, %d technologies, %d capabilities, %d chains", len(cat.Groups.Keys), len(cat.Technologies), len(cat.Capabilities.Keys), len(cat.Chains))
 	}
 	if cat.Name("srv.headers", "nosniff") == "" || cat.Name("srv.headers", "nobody") != "" || cat.Name("survey.banner", "reachable") == "" {
@@ -194,7 +194,7 @@ func TestAPackIsAddedWithoutTouchingTheEngine(t *testing.T) {
 	}
 	ordered := cat.Ordered()
 	at := slices.IndexFunc(ordered, func(c *Check) bool { return c.ID == "server.caddy" })
-	if len(ordered) != 44 || at < 0 || ordered[at-1].ID != "server.manage" {
+	if len(ordered) != 45 || at < 0 || ordered[at-1].ID != "server.manage" {
 		t.Errorf("the added check is played with its layer, after the checks of the engine: %d", at)
 	}
 	if _, err := LoadFrom(data.Files, "frameworks.json", Shipped(), Source{change(t, "02-server.json", func(map[string]any) {}), "packs"}); err == nil {

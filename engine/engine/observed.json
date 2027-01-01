@@ -308,6 +308,14 @@
   "SERVED_WRITE_WITHOUT_TOKEN": {
    "en": "Writing method served without a token",
    "fr": "Méthode d'écriture servie sans jeton"
+  },
+  "INJECTION_REACHABLE": {
+   "en": "A declared field changed a database query",
+   "fr": "Un champ déclaré a changé une requête de base"
+  },
+  "INJECTION_CONTROL_FAILED": {
+   "en": "A declared field could not be read with a neutral value",
+   "fr": "Un champ déclaré n'a pas pu être lu avec une valeur neutre"
   }
  },
  "values": {
@@ -474,6 +482,14 @@
   "hidden": {
    "en": "hidden characters",
    "fr": "caractères cachés"
+  },
+  "points": {
+   "en": "points",
+   "fr": "points"
+  },
+  "tried": {
+   "en": "payloads",
+   "fr": "charges"
   }
  },
  "labels": {

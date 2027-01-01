@@ -156,6 +156,11 @@ export default function Targets() {
             <Field label={t("targets.probesRef")} hint={t("targets.probesRef.hint")}>{text("probesRef", 0, "file:/path/to/probes.tsv")}</Field>
           </Section>
 
+          <Section title={t("targets.s.injection")} hint={t("targets.injection.hint")}>
+            <Field label={t("targets.injectionPaths")} hint={t("targets.injectionPaths.hint")}>{text("injectionPaths", 3, "GET /api/v1/search query:q")}</Field>
+            <Field label={t("targets.injectionRef")} hint={t("targets.injectionRef.hint")}>{text("injectionRef", 0, "file:/path/to/injection.tsv")}</Field>
+          </Section>
+
           <Panel title={t("targets.s.stack")} hint={t("targets.stack.hint")}>
             <div className="space-y-3">
               <label className="block max-w-xs">

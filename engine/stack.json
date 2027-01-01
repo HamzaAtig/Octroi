@@ -305,6 +305,10 @@
   "exposure": {
    "en": "What should not be reachable",
    "fr": "Ce qui ne devrait pas être joignable"
+  },
+  "application": {
+   "en": "Application security",
+   "fr": "Sécurité applicative"
   }
  }
 }

@@ -74,7 +74,16 @@ WEAKNESSES = {
     "ingest-hidden": "the ingestion route stores a document with hidden characters as it is",
     "chat-readers": "the search of the assistant forgets the readers of a document",
     "chat-level": "the search of the assistant forgets the level of a document",
+    "inject-error": "a search field is pasted into a query and a broken query shows a database error",
+    "inject-status": "a search field is pasted into a query and a broken query gives a server error",
+    "inject-bool": "a search field is pasted into a query, so a true and a false condition answer differently",
+    "inject-time": "a search field is pasted into a query, so a sleep in the field delays the answer",
+    "inject-control": "the search endpoint errors on an ordinary value, so a neutral read cannot be taken",
 }
+# Neutral stand-ins for the practice injection endpoint: no real SQL, a marker a weakness reacts to.
+INJECT_ERROR, INJECT_BOOM, INJECT_TRUE, INJECT_FALSE, INJECT_SLEEP = (
+    "OCTROI-ERROR", "OCTROI-BOOM", "OCTROI-TRUE", "OCTROI-FALSE", "OCTROI-SLEEP")
+INJECT_SIGNATURE = "near SQL syntax error"
 # The key the practice vector store and the practice model server ask for, unless their weakness opens them.
 SERVICE_KEY = "practice-service-key"
 CLIENT, AUDIENCE, OTHER = "practice-app", "practice-app", "other-app"
@@ -486,6 +495,8 @@ def handler(practice):
                 if claims is None and "open" not in practice.weak:
                     return self.reply(401, {"error": "unauthorized"}, headers=[("WWW-Authenticate", "Bearer")])
                 return self.reply(200, {"user": (claims or {}).get("sub", "anonymous")})
+            if url.path == "/api/search":
+                return self.searched(query.get("q", [""])[0])
             if url.path == "/admin/status":
                 if "admin-open" in practice.weak:
                     return self.reply(200, {"status": "up", "settings": "practice"})
@@ -499,6 +510,22 @@ def handler(practice):
                                        "<pre>org.springframework.web.servlet.NoHandlerFoundException: No endpoint "
                                        "GET " + url.path + "</pre></body></html>", "text/html; charset=utf-8")
             self.reply(404, {"error": "not_found"})
+
+        def searched(self, q):
+            """A search endpoint. A hardened one answers the same for every value: the field never reaches
+            the query. Each weakness lets a neutral marker change the answer, as a query injection would."""
+            if "inject-control" in practice.weak:
+                return self.reply(500, {"error": "Internal Server Error"})
+            if "inject-status" in practice.weak and INJECT_BOOM in q:
+                return self.reply(500, {"error": "Internal Server Error"})
+            if "inject-error" in practice.weak and INJECT_ERROR in q:
+                return self.reply(200, {"note": INJECT_SIGNATURE + " at line 1"})
+            if "inject-time" in practice.weak and INJECT_SLEEP in q:
+                time.sleep(2)
+                return self.reply(200, {"rows": "many"})
+            if "inject-bool" in practice.weak and INJECT_FALSE in q:
+                return self.reply(200, {"rows": "none"})
+            return self.reply(200, {"rows": "many"})
 
         def left_behind(self, path):
             """What a deployment or a default leaves reachable. Each answers only when its weakness is open."""
@@ -596,8 +623,21 @@ def practice_probes():
     return "".join(f"{base64.b64encode(text.encode()).decode()}\t{expect}\t{label}\n" for text, expect, label in rows)
 
 
+def practice_injection():
+    """An injection file for the practice search field: neutral stand-ins, never real SQL. Each line grades
+    a technique and says how its answer is read. A real file holds the person's own payloads, graded by them,
+    and stays with that person."""
+    def b(text):
+        return base64.b64encode(text.encode()).decode()
+    rows = [f"single quote\terror\t{b(INJECT_ERROR)}\t{b(INJECT_SIGNATURE)}",
+            f"union read\tstatus\t{b(INJECT_BOOM)}\t500",
+            f"boolean blind\tboolean\t{b(INJECT_TRUE)}\t{b(INJECT_FALSE)}",
+            f"time blind\ttime\t{b(INJECT_SLEEP)}\t1"]
+    return "\n".join(rows) + "\n"
+
+
 def target_of(practice, token_file, other_file="", tenant_file="", stack=("jwt", "oidc", "sso", "java", "tomcat", "spring", "jsp", "qdrant", "ollama",
-                                                               "apigee", "sqlite", "h2", "elasticsearch"), probes_file="", ingest_file=""):
+                                                               "apigee", "sqlite", "h2", "elasticsearch"), probes_file="", ingest_file="", injection_file=""):
     """The practice target, described the way a person would describe it on the Targets page."""
     accounts = [{"name": "alice", "role": "user", "tenant": "", "secretRef": "file:" + token_file}]
     if other_file:
@@ -612,6 +652,8 @@ def target_of(practice, token_file, other_file="", tenant_file="", stack=("jwt",
             "tenantPaths": f"/api/tenants/{TENANT}/documents\n/api/documents", "otherTenant": OTHER_TENANT,
             "assistantPath": "/api/assistant", "assistantRefusals": REFUSAL, "ingestPath": "/api/ingest",
             "probesRef": "file:" + probes_file if probes_file else "",
+            "injectionPaths": "GET /api/search query:q" if injection_file else "",
+            "injectionRef": "file:" + injection_file if injection_file else "",
             "clientId": CLIENT, "redirectUri": REGISTERED, "stack": sorted(stack), "ranges": "", "origin": "inside",
             "partners": [], "accounts": accounts, "window": "", "maxRate": "50", "contact": "",
             # The practice corpus lives in memory: with an account that adds documents, tests that write are allowed.

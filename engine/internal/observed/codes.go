@@ -90,6 +90,8 @@ const (
 	DocumentGivenAboveLevel      Code = "DOCUMENT_GIVEN_ABOVE_LEVEL"
 	HiddenCharactersStored       Code = "HIDDEN_CHARACTERS_STORED"
 	ServedWriteWithoutToken      Code = "SERVED_WRITE_WITHOUT_TOKEN"
+	InjectionReachable           Code = "INJECTION_REACHABLE"
+	InjectionControlFailed       Code = "INJECTION_CONTROL_FAILED"
 )
 
 // The names of the values.
@@ -135,6 +137,8 @@ const (
 	NameRole       Name = "role"
 	NameLevel      Name = "level"
 	NameHidden     Name = "hidden"
+	NamePoints     Name = "points"
+	NameTried      Name = "tried"
 )
 
 // The labels.

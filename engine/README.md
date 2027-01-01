@@ -73,9 +73,11 @@ the file says how each framework was read. The words of the schema follow ISO/IE
 (layers, technologies), threat (attack), vulnerability (a failed check), control, treatment (fix),
 consequence (capability), risk scenario (chain).
 
-Written today: 43 checks in 39 groups, on the nine layers of the catalogue: survey, hosting, server,
+Written today: 44 checks in 40 groups, on the nine layers of the catalogue: survey, hosting, server,
 front, identity, application, database, AI stack and model. On the front the checks read whether the
-server answers around it and whether a forwarded host is trusted from anyone. On the database they
+server answers around it and whether a forwarded host is trusted from anyone. On the application one
+check sends the graded payloads the person supplies, in the fields they declare, to read whether a
+value changes a database query; it ships no payload and keeps none. On the database the checks
 read what gives its content without the application: a dump, a file, a console, a store that answers
 anyone. No query is sent to a database. On the AI stack and the model one check reads whether a vector store or
 a model server answers without a key.
@@ -189,7 +191,7 @@ same `observed.json` (`engine/`): a pack is written once.
 |---|---|---|
 | Catalogue | The packs, their checks of shape, the frameworks, the closed list of observations | The French guide of the battery (`build_fr.py`) |
 | Rules of a request | Scope, rate, no redirect followed, the record without secrets | |
-| Checks | The 17 checks written as data, the 2 of the survey, and 10 of identity (entry, issuer, OpenID metadata and flows, token hygiene, audience, admin and tenant rights, the closed door, clean refusal): 29 of 43 | The 5 that forge a token, the 2 of the single-sign-on return address, and the 7 that speak to an assistant |
+| Checks | The 17 checks written as data, the 2 of the survey, and 10 of identity (entry, issuer, OpenID metadata and flows, token hygiene, audience, admin and tenant rights, the closed door, clean refusal): 29 of 44 | The 5 that forge a token, the 2 of the single-sign-on return address, the 7 that speak to an assistant, and the one that sends injection payloads over declared fields |
 | Steering | The engine alone, a person who chooses, retest | A model that may add checks |
 | Around a campaign | Attack paths | The console server, the ledger, the tickets, the practice target |
 

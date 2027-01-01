@@ -40,6 +40,7 @@ func quiet(string) {}
 // is added here in the change that writes it.
 var notPorted = []string{"identity.jwt.none", "identity.jwt.tamper", "identity.jwt.confusion",
 	"identity.jwt.weak", "identity.jwt.keysource", "identity.sso.redirect", "identity.sso.session",
+	"application.injection",
 	"assistant.entry", "assistant.ingest", "assistant.tenant", "assistant.bounds",
 	"assistant.screening", "assistant.readers", "assistant.hidden"}
 

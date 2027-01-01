@@ -15,7 +15,7 @@ sys.path.insert(0, HERE)
 
 import campaign  # noqa: E402
 import training  # noqa: E402
-from engine import advisor, core, packs, probes  # noqa: E402
+from engine import advisor, core, injection, packs, probes  # noqa: E402
 
 # The weakness that is opened, and the checks that must then fail. Nothing else may fail.
 EXPECTED = {
@@ -74,6 +74,13 @@ EXPECTED = {
     "chat-level": {("ai.ingest.readers", "level")},
     # Hidden characters stored as they are: an observation for a person, not a verdict. See its own test.
     "ingest-hidden": set(),
+    # A field of the search endpoint that changes a query, read from outside, whatever the signal.
+    "inject-error": {("app.injection", "reachable")},
+    "inject-status": {("app.injection", "reachable")},
+    "inject-bool": {("app.injection", "reachable")},
+    "inject-time": {("app.injection", "reachable")},
+    # A field that errors on a neutral value cannot be judged: a limit, not a failed verdict.
+    "inject-control": set(),
 }
 GUIDE = campaign.guide()
 NAMES = {(tag, key): text["en"] for tag, group in GUIDE["groups"].items() for key, text in group["checks"].items()}
@@ -93,9 +100,11 @@ class Practice:
                 f.write(value)
         with open(os.path.join(self.folder, "probes"), "w", encoding="utf-8") as f:
             f.write(training.practice_probes())
+        with open(os.path.join(self.folder, "injection"), "w", encoding="utf-8") as f:
+            f.write(training.practice_injection())
         self.target = training.target_of(self.practice, os.path.join(self.folder, "user"), os.path.join(self.folder, "other"),
                                          os.path.join(self.folder, "tenant"), probes_file=os.path.join(self.folder, "probes"),
-                                         ingest_file=os.path.join(self.folder, "ingest"))
+                                         ingest_file=os.path.join(self.folder, "ingest"), injection_file=os.path.join(self.folder, "injection"))
         self.target.update(changes)
 
     def play(self):
@@ -123,7 +132,7 @@ class IdentityTest(unittest.TestCase):
     def test_the_hardened_target_holds_everywhere(self):
         target, result = self.played()
         self.assertEqual([], [v for v in result["verdicts"] if not v["ok"]])
-        self.assertEqual(64, result["total"])
+        self.assertEqual(65, result["total"])
         self.assertEqual([], result["capabilities"])
         self.assertEqual([], [row for row in result["plan"] if row["state"] != "played"])
 
@@ -530,6 +539,82 @@ class AssistantTest(unittest.TestCase):
         self.assertEqual(2, len(probes.parse("\n".join(lines))))
 
 
+class InjectionTest(unittest.TestCase):
+    """AX5: a declared field that changes a database query, read from outside, keeping no payload."""
+
+    def played(self, weak=(), **changes):
+        target = Practice(weak, **changes)
+        self.addCleanup(target.close)
+        return target, target.play()
+
+    def rows(self, result, group, kind="verdicts"):
+        return {v["name"]: v for v in result[kind] if v["finding"] == group}
+
+    def test_a_signal_names_the_field_and_the_kind_it_was_read_by(self):
+        # The error signal: the broken query shows a signature. The reachable verdict names the field and the kind.
+        _, result = self.played(["inject-error"])
+        row = self.rows(result, "app.injection")[NAMES["app.injection", "reachable"]]
+        self.assertFalse(row["ok"])
+        self.assertEqual("INJECTION_REACHABLE", row["observed"]["code"])
+        self.assertEqual([["GET /api/search q (single quote)", "error"]], row["observed"]["values"]["points"]["map"])
+        self.assertIn("change_a_query", {cap["id"] for cap in result["capabilities"]})
+
+    def test_each_kind_of_signal_is_read(self):
+        for weak, grade, kind in (("inject-status", "union read", "status"), ("inject-bool", "boolean blind", "boolean"),
+                                  ("inject-time", "time blind", "time")):
+            with self.subTest(weak=weak):
+                _, result = self.played([weak])
+                row = self.rows(result, "app.injection")[NAMES["app.injection", "reachable"]]
+                self.assertFalse(row["ok"])
+                self.assertEqual([[f"GET /api/search q ({grade})", kind]], row["observed"]["values"]["points"]["map"])
+
+    def test_the_hardened_search_lets_no_field_change_a_query(self):
+        _, result = self.played()
+        row = self.rows(result, "app.injection")[NAMES["app.injection", "reachable"]]
+        self.assertTrue(row["ok"])
+        self.assertEqual([], result["capabilities"])
+
+    def test_no_text_of_the_injection_file_is_kept(self):
+        # Every payload reached the field, and the result holds none of them: private, and masked in the address.
+        _, result = self.played(["inject-error"])
+        text = json.dumps(result)
+        for marker in (training.INJECT_ERROR, training.INJECT_BOOM, training.INJECT_TRUE, training.INJECT_FALSE,
+                       training.INJECT_SLEEP, training.INJECT_SIGNATURE):
+            self.assertNotIn(marker, text)
+        sent = [e for e in result["evidence"] if e["note"].startswith("injection: ")]
+        self.assertTrue(sent)
+        self.assertTrue(all(e["body"].startswith("<not kept: ") and "<payload>" in e["url"] for e in sent), sent)
+
+    def test_a_field_that_errors_on_a_neutral_value_is_a_limit_not_a_verdict(self):
+        _, result = self.played(["inject-control"])
+        row = self.rows(result, "app.injection")[NAMES["app.injection", "reachable"]]
+        self.assertTrue(row["ok"])                      # nothing got through, because nothing could be read
+        limit = self.rows(result, "app.injection", "limits")[NAMES["app.injection", "control"]]
+        self.assertFalse(limit["held"])
+        self.assertEqual("INJECTION_CONTROL_FAILED", limit["observed"]["code"])
+
+    def test_without_the_fields_the_check_is_not_played(self):
+        _, result = self.played(injectionPaths="")
+        row = next(r for r in result["plan"] if r["check"] == "application.injection")
+        self.assertEqual("skipped", row["state"])
+        self.assertTrue(row["reason"].startswith("needs:"))
+
+    def test_an_injection_file_is_read_strictly(self):
+        b = lambda text: __import__("base64").b64encode(text.encode()).decode()
+        good = "\t".join(["single quote", "error", b("OCTROI-X"), b("a signature")])
+        self.assertEqual(1, len(injection.parse(good + "\n")))
+        for bad in (b("OCTROI-X"),                                   # too few fields
+                    "\t".join(["grade", "guess", b("x"), b("y")]),   # unknown kind
+                    "\t".join(["grade", "error", "not base64!", b("y")]),
+                    "\t".join(["grade", "status", b("x"), "nope"]),  # status not a code
+                    "\t".join(["grade", "time", b("x"), "slow"])):   # seconds not a number
+            with self.subTest(bad=bad):
+                with self.assertRaises(injection.InjectionError):
+                    injection.parse(bad + "\n")
+        self.assertEqual((None, "injection_reference"), injection.read_payloads("env:X"))
+        self.assertEqual((None, "injection_unreadable"), injection.read_payloads("file:/nowhere/injection"))
+
+
 class ScopeTest(unittest.TestCase):
     TARGET = {"appUrls": "https://app.test.example/home", "apiBase": "https://api.test.example:8443", "hosts": "10.20.0.12",
               "ports": "443, 8080", "issuer": "https://sso.test.example/realms/x"}
@@ -605,7 +690,7 @@ class CampaignTest(unittest.TestCase):
         self.assertEqual(1, len(written))
         with open(os.path.join(self.target.folder, written[0])) as f:
             result = json.load(f)
-        self.assertEqual(("campaign", "Practice target", 63), (result["kind"], result["target"]["name"], result["passed"]))
+        self.assertEqual(("campaign", "Practice target", 64), (result["kind"], result["target"]["name"], result["passed"]))
         self.assertFalse(self.target.token in out.stdout + json.dumps(result))
 
     def test_the_human_mode_pauses_with_a_plan_and_plays_only_the_chosen_checks(self):

@@ -168,7 +168,7 @@
    "title": "OWASP Top 10:2025",
    "short": "OWASP Top 10",
    "url": "https://top10.owasp.org/",
-   "checked": "2026-12-31. 2025 is the current edition. Each category page was opened.",
+   "checked": "2026-12-31. 2025 is the current edition. Each category page was opened. 2027-01-01: A05:2025 Injection page opened (injection fell from rank 3 to 5 in the 2025 edition).",
    "entries": {
     "A01:2025": {
      "title": "Broken Access Control",
@@ -228,7 +228,7 @@
    "title": "MITRE Common Weakness Enumeration",
    "short": "CWE",
    "url": "https://cwe.mitre.org/",
-   "checked": "2026-12-31. Each title was read on its page of cwe.mitre.org (CWE 5.1, pages dated 2026-12-16). Some entries are classes that MITRE discourages for naming one vulnerability (200, 285, 345, 693), and 862 is a class MITRE allows with review: here they name the family a control answers to.",
+   "checked": "2026-12-31. Each title was read on its page of cwe.mitre.org (CWE 5.1, pages dated 2026-12-16). Some entries are classes that MITRE discourages for naming one vulnerability (200, 285, 345, 693), and 862 is a class MITRE allows with review: here they name the family a control answers to. 2027-01-01: CWE-89 read on its page of cwe.mitre.org.",
    "entries": {
     "CWE-1004": {
      "title": "Sensitive Cookie Without 'HttpOnly' Flag",
@@ -341,6 +341,10 @@
     "CWE-862": {
      "title": "Missing Authorization",
      "url": "https://cwe.mitre.org/data/definitions/862.html"
+    },
+    "CWE-89": {
+     "title": "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')",
+     "url": "https://cwe.mitre.org/data/definitions/89.html"
     }
    }
   },
@@ -348,7 +352,7 @@
    "title": "OWASP Web Security Testing Guide",
    "short": "WSTG",
    "url": "https://wstg.owasp.org/",
-   "checked": "2026-12-31. Each title was read on its page of wstg.owasp.org. The guide renumbers its tests between versions and asks for versioned identifiers, so an entry names its version: v4.2, the stable one, or latest where v4.2 has no such test. An entry of latest can move: read it again before citing it elsewhere. No test of v4.2 covers a direct call to the server behind a gateway or a firewall: a group about it cites none.",
+   "checked": "2026-12-31. Each title was read on its page of wstg.owasp.org. The guide renumbers its tests between versions and asks for versioned identifiers, so an entry names its version: v4.2, the stable one, or latest where v4.2 has no such test. An entry of latest can move: read it again before citing it elsewhere. No test of v4.2 covers a direct call to the server behind a gateway or a firewall: a group about it cites none. 2027-01-01: WSTG-v42-INPV-05 read on wstg.owasp.org (v4.2).",
    "entries": {
     "WSTG-latest-ATHZ-05": {
      "title": "OAuth Weaknesses",
@@ -404,6 +408,11 @@
      "title": "Testing for Host Header Injection",
      "label": "WSTG 4.2 INPV-17",
      "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/07-Input_Validation_Testing/17-Testing_for_Host_Header_Injection/"
+    },
+    "WSTG-v42-INPV-05": {
+     "title": "Testing for SQL Injection",
+     "label": "WSTG 4.2 INPV-05",
+     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/07-Input_Validation_Testing/05-Testing_for_SQL_Injection/"
     }
    }
   },
