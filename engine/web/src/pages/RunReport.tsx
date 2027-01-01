@@ -107,6 +107,12 @@ function Decider({ run, guide }: { run: RunDetail; guide: Guide }) {
           {t(`posture.${posture}`)}
         </div>
         <p className="mt-1 text-lab-ink">{t(`posture.${posture}.text`)}</p>
+        <div className="mt-3 flex flex-wrap gap-6">
+          <div><div className="text-2xl font-semibold text-lab-ink">{run.proof.proven}</div><div className="text-sm text-lab-muted">{t("report.proven")}</div></div>
+          <div><div className="text-2xl font-semibold text-lab-ink">{run.proof.signal}</div><div className="text-sm text-lab-muted">{t("report.signal")}</div></div>
+          <div><div className="text-2xl font-semibold text-lab-ink">{run.coverage.played}/{run.coverage.applicable}</div><div className="text-sm text-lab-muted">{t("report.coverage")}</div></div>
+        </div>
+        <p className="mt-2 text-lab-muted">{t("report.posture", { declared: run.proof.declared, present: run.proof.present })}</p>
         <p className="mt-2 text-lab-ink2">{t("decider.figures", { passed: run.passed, total: run.total, failed: run.failed, limits: open.length })}</p>
         <p className="mt-2 text-lab-muted">{t(run.campaign ? "posture.caveat.campaign" : "posture.caveat")}</p>
       </Panel>

@@ -135,7 +135,7 @@ func TestTheSurveyReadsWhatTheTargetSaysOfItself(t *testing.T) {
 	quietRow, _ := json.Marshal(result.Verdicts[0])
 	want := `{"finding":"survey.banner","name":"the headers name no product","ok":false,` +
 		`"detail":"Product named in the headers (headers: Server = Apache-Coyote/1.1, X-Powered-By = Servlet/4.0; JSP/2.3)","evidence":["e1"],` +
-		`"observed":{"code":"PRODUCT_NAMED","values":{"headers":{"map":[["Server","Apache-Coyote/1.1"],["X-Powered-By","Servlet/4.0; JSP/2.3"]]}}}}`
+		`"proof":"present","observed":{"code":"PRODUCT_NAMED","values":{"headers":{"map":[["Server","Apache-Coyote/1.1"],["X-Powered-By","Servlet/4.0; JSP/2.3"]]}}}}`
 	if string(quietRow) != want {
 		t.Errorf("the banner:\n%s", quietRow)
 	}

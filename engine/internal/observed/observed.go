@@ -15,10 +15,12 @@ import (
 	data "github.com/HamzaAtig/Octroi/engine/engine"
 )
 
-// Text is a short text in the two languages of the pages.
+// Text is a short text in the two languages of the pages. Proof, on an observation, is how well a
+// failed verdict that carries it is demonstrated; it is empty on an observation that is a mere signal.
 type Text struct {
-	En string `json:"en"`
-	Fr string `json:"fr"`
+	En    string `json:"en"`
+	Fr    string `json:"fr"`
+	Proof string `json:"proof,omitempty"`
 }
 
 // Lists are the three closed lists of observed.json.
@@ -52,6 +54,17 @@ func All() Lists { return lists }
 func Known(code string) bool {
 	_, ok := lists.Observations[code]
 	return ok
+}
+
+// ProofOf is how well a failed verdict that carries this code is demonstrated: proven (a differential
+// against a control, or a body read), signal (a status or a single signal, to confirm), declared (read
+// from the target's own metadata or token) or present (a header or a posture). An unlisted code is a
+// signal. The level lives with the observation in observed.json, one source for both engines.
+func ProofOf(code string) string {
+	if p := lists.Observations[code].Proof; p != "" {
+		return p
+	}
+	return "signal"
 }
 
 // Pair is one value under its name. The order of the pairs is the order a reader sees.

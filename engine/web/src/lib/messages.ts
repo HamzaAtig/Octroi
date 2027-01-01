@@ -160,6 +160,10 @@ export const en = {
 
   "decider.verdict": "Verdict",
   "decider.figures": "Controls that held: {passed} of {total}. To correct: {failed}. Known limits: {limits}.",
+  "report.proven": "Proven attacks",
+  "report.signal": "Signals to confirm",
+  "report.coverage": "Coverage played",
+  "report.posture": "Plus {declared} read from the target, {present} of posture (headers, policies).",
   "decider.changes": "What changed since the test before",
   "decider.changes.none": "This is the first test kept: nothing to compare with.",
   "decider.changes.same": "Nothing changed since the test of {date}.",
@@ -847,6 +851,10 @@ export const fr: Record<MessageKey, string> = {
 
   "decider.verdict": "Verdict",
   "decider.figures": "Contrôles tenus : {passed} sur {total}. À corriger : {failed}. Limites connues : {limits}.",
+  "report.proven": "Attaques prouvées",
+  "report.signal": "Signaux à confirmer",
+  "report.coverage": "Couverture jouée",
+  "report.posture": "Plus {declared} lus sur la cible, {present} de posture (en-têtes, politiques).",
   "decider.changes": "Ce qui a changé depuis le test précédent",
   "decider.changes.none": "C'est le premier test gardé : rien à comparer.",
   "decider.changes.same": "Rien n'a changé depuis le test du {date}.",

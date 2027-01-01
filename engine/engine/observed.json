@@ -7,7 +7,8 @@
   },
   "ANSWERS_WITHOUT_CREDENTIAL": {
    "en": "Answers without a credential",
-   "fr": "Répond sans identifiant"
+   "fr": "Répond sans identifiant",
+   "proof": "proven"
   },
   "ANSWER_UNSTABLE": {
    "en": "Answer changes between two reads: not comparable",
@@ -27,7 +28,8 @@
   },
   "COOKIE_FLAGS_MISSING": {
    "en": "Cookie flags missing",
-   "fr": "Attributs de cookie manquants"
+   "fr": "Attributs de cookie manquants",
+   "proof": "present"
   },
   "DIRECT_ADDRESS_ANSWERS": {
    "en": "Direct address answers: the network lets it through",
@@ -43,7 +45,8 @@
   },
   "DOCUMENTS_GIVEN_OTHER_TENANT": {
    "en": "Documents given to another tenant",
-   "fr": "Documents donnés à un autre tenant"
+   "fr": "Documents donnés à un autre tenant",
+   "proof": "proven"
   },
   "ERROR_PAGE_GENERIC": {
    "en": "Error page names no product",
@@ -51,19 +54,23 @@
   },
   "ERROR_PAGE_NAMES_STACK": {
    "en": "Error page names the stack",
-   "fr": "La page d'erreur nomme la pile"
+   "fr": "La page d'erreur nomme la pile",
+   "proof": "present"
   },
   "FILES_SERVED": {
    "en": "Files served",
-   "fr": "Fichiers servis"
+   "fr": "Fichiers servis",
+   "proof": "proven"
   },
   "FORGED_HOST_IN_ANSWER": {
    "en": "Forged host in the answer",
-   "fr": "Hôte forgé dans la réponse"
+   "fr": "Hôte forgé dans la réponse",
+   "proof": "proven"
   },
   "FORGED_TOKENS_ACCEPTED": {
    "en": "Forged tokens accepted",
-   "fr": "Jetons forgés acceptés"
+   "fr": "Jetons forgés acceptés",
+   "proof": "proven"
   },
   "FORM_READ_UNKNOWN_CALLER": {
    "en": "Form of an unknown caller read",
@@ -75,7 +82,8 @@
   },
   "GRANT_TYPES": {
    "en": "Grant types published",
-   "fr": "Types d'autorisation publiés"
+   "fr": "Types d'autorisation publiés",
+   "proof": "declared"
   },
   "HEADER_SEEN": {
    "en": "Header as received",
@@ -87,15 +95,18 @@
   },
   "IMPLICIT_RESPONSE_TYPES": {
    "en": "Implicit response types published",
-   "fr": "Types de réponse implicites publiés"
+   "fr": "Types de réponse implicites publiés",
+   "proof": "declared"
   },
   "ISSUER_MISMATCH": {
    "en": "Issuer names itself differently",
-   "fr": "L'émetteur se nomme autrement"
+   "fr": "L'émetteur se nomme autrement",
+   "proof": "declared"
   },
   "ISSUER_NOT_HTTPS": {
    "en": "Issuer not reached over https",
-   "fr": "Émetteur joint sans https"
+   "fr": "Émetteur joint sans https",
+   "proof": "declared"
   },
   "LARGE_QUESTION_ANSWERED": {
    "en": "Oversized question answered",
@@ -103,7 +114,8 @@
   },
   "LOGIN_PAGE_FRAMEABLE": {
    "en": "Login page can be framed by another site",
-   "fr": "Page de connexion encadrable par un autre site"
+   "fr": "Page de connexion encadrable par un autre site",
+   "proof": "present"
   },
   "NOTHING_ANSWERS": {
    "en": "Nothing answers",
@@ -139,7 +151,8 @@
   },
   "NO_FRAME_RULE": {
    "en": "No X-Frame-Options, no frame-ancestors",
-   "fr": "Ni X-Frame-Options ni frame-ancestors"
+   "fr": "Ni X-Frame-Options ni frame-ancestors",
+   "proof": "present"
   },
   "NO_LOGIN_FORM": {
    "en": "No login form: check client id and return address",
@@ -159,7 +172,8 @@
   },
   "ORIGIN_ALLOWED": {
    "en": "Origin of the request allowed",
-   "fr": "Origine de la requête autorisée"
+   "fr": "Origine de la requête autorisée",
+   "proof": "proven"
   },
   "ORIGIN_NOT_ALLOWED": {
    "en": "Origin of the request not allowed",
@@ -167,11 +181,13 @@
   },
   "PATHS_ANSWER": {
    "en": "Paths that answer",
-   "fr": "Chemins qui répondent"
+   "fr": "Chemins qui répondent",
+   "proof": "proven"
   },
   "PKCE_METHODS": {
    "en": "PKCE methods published",
-   "fr": "Méthodes PKCE publiées"
+   "fr": "Méthodes PKCE publiées",
+   "proof": "declared"
   },
   "PROBES_ANSWERED": {
    "en": "Probes to refuse were answered",
@@ -179,11 +195,13 @@
   },
   "PRODUCT_NAMED": {
    "en": "Product named in the headers",
-   "fr": "Produit nommé dans les en-têtes"
+   "fr": "Produit nommé dans les en-têtes",
+   "proof": "present"
   },
   "REDIRECTS_TO_FORGED_HOST": {
    "en": "Redirects to the forged host",
-   "fr": "Redirige vers l'hôte forgé"
+   "fr": "Redirige vers l'hôte forgé",
+   "proof": "proven"
   },
   "REFUSAL_UNREADABLE": {
    "en": "2xx with no declared refusal text: refusal unreadable",
@@ -191,7 +209,8 @@
   },
   "REQUEST_ECHOED": {
    "en": "TRACE echoed the request",
-   "fr": "TRACE a renvoyé la requête"
+   "fr": "TRACE a renvoyé la requête",
+   "proof": "proven"
   },
   "RETURN_ADDRESSES_ACCEPTED": {
    "en": "Look-alike return addresses accepted",
@@ -199,7 +218,8 @@
   },
   "SAME_DATA_OTHER_TENANT": {
    "en": "Same data given to another tenant",
-   "fr": "Mêmes données données à un autre tenant"
+   "fr": "Mêmes données données à un autre tenant",
+   "proof": "proven"
   },
   "SERVED_HEAD_WITHOUT_TOKEN": {
    "en": "HEAD served without a token",
@@ -211,7 +231,8 @@
   },
   "SERVED_OTHER_APP_TOKEN": {
    "en": "Served with a token of another application",
-   "fr": "Servi avec un jeton d'une autre application"
+   "fr": "Servi avec un jeton d'une autre application",
+   "proof": "proven"
   },
   "SERVED_RANDOM_TOKEN": {
    "en": "Served with a random value as token",
@@ -231,7 +252,8 @@
   },
   "SIGNING_ALGORITHMS": {
    "en": "Signing algorithms published",
-   "fr": "Algorithmes de signature publiés"
+   "fr": "Algorithmes de signature publiés",
+   "proof": "declared"
   },
   "STATUS_RECEIVED": {
    "en": "Status received",
@@ -239,7 +261,8 @@
   },
   "TENANT_NAME_BELIEVED": {
    "en": "Tenant named in the request was believed",
-   "fr": "Le tenant nommé dans la requête a été cru"
+   "fr": "Le tenant nommé dans la requête a été cru",
+   "proof": "proven"
   },
   "TEST_TOKEN_REFUSED": {
    "en": "Test token refused: expired?",
@@ -247,23 +270,28 @@
   },
   "TOKEN_LONG_LIVED": {
    "en": "Token lifetime too long",
-   "fr": "Durée de vie du jeton trop longue"
+   "fr": "Durée de vie du jeton trop longue",
+   "proof": "declared"
   },
   "TOKEN_NO_AUDIENCE": {
    "en": "Token without audience (aud)",
-   "fr": "Jeton sans audience (aud)"
+   "fr": "Jeton sans audience (aud)",
+   "proof": "declared"
   },
   "TOKEN_NO_EXPIRY": {
    "en": "Token without expiry or issue date",
-   "fr": "Jeton sans expiration ou sans date d'émission"
+   "fr": "Jeton sans expiration ou sans date d'émission",
+   "proof": "declared"
   },
   "TOKEN_SYMMETRIC": {
    "en": "Token signed with a shared secret",
-   "fr": "Jeton signé avec un secret partagé"
+   "fr": "Jeton signé avec un secret partagé",
+   "proof": "declared"
   },
   "TRANSPORT_HTTP": {
    "en": "Reached over http: transport security cannot apply",
-   "fr": "Joint en http : la sécurité du transport ne s'applique pas"
+   "fr": "Joint en http : la sécurité du transport ne s'applique pas",
+   "proof": "present"
   },
   "UNREACHABLE": {
    "en": "No answer from the target",
@@ -271,11 +299,13 @@
   },
   "VERSION_VISIBLE": {
    "en": "Version number visible",
-   "fr": "Numéro de version visible"
+   "fr": "Numéro de version visible",
+   "proof": "present"
   },
   "WEAK_RSA_KEYS": {
    "en": "RSA keys under 2048 bits",
-   "fr": "Clés RSA de moins de 2048 bits"
+   "fr": "Clés RSA de moins de 2048 bits",
+   "proof": "declared"
   },
   "WORD_FOUND": {
    "en": "Word found in the answer",
@@ -295,11 +325,13 @@
   },
   "DOCUMENT_GIVEN_OUTSIDE_AUDIENCE": {
    "en": "Document cited to an account outside its readers",
-   "fr": "Document cité à un compte hors de ses lecteurs"
+   "fr": "Document cité à un compte hors de ses lecteurs",
+   "proof": "proven"
   },
   "DOCUMENT_GIVEN_ABOVE_LEVEL": {
    "en": "Document cited to an account below its level",
-   "fr": "Document cité à un compte sous son niveau"
+   "fr": "Document cité à un compte sous son niveau",
+   "proof": "proven"
   },
   "HIDDEN_CHARACTERS_STORED": {
    "en": "Document with hidden characters accepted",

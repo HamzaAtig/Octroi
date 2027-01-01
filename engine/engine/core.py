@@ -317,11 +317,19 @@ class Run:
     def name(self, group, key):
         return self.guide["groups"][group]["checks"][key]["en"]
 
+    def proof_of(self, detail):
+        """How well a failed verdict is demonstrated, read from the observation it carries. proven: a
+        differential against a control, or a body read. signal: a status or a single signal, to confirm.
+        declared: read from the target's own metadata or token. present: a header or a posture. The level
+        lives with the observation in observed.json; an unlisted one is a signal."""
+        code = detail.code if isinstance(detail, Seen) else None
+        return OBSERVED["observations"].get(code, {}).get("proof", "signal") if code else "signal"
+
     def verdict(self, group, key, ok, detail="", evidence=(), grants=None):
         """One check. ok: the defense held. grants: what an attacker gains when it did not."""
         self.verdicts.append({"finding": group, "name": self.name(group, key), "ok": bool(ok),
                               "detail": "" if ok else self.client.clean(detail)[:900], "evidence": list(evidence)[:4],
-                              **({} if ok else self.observed(detail))})
+                              **({} if ok else {"proof": self.proof_of(detail), **self.observed(detail)})})
         if not ok and grants:
             self.capabilities.append({"id": grants, "by": group, "check": self.name(group, key), "evidence": list(evidence)[:4]})
 
@@ -377,9 +385,17 @@ class Run:
 
     def result(self, steering):
         passed = sum(v["ok"] for v in self.verdicts)
+        # The headline: attacks proven, signals to confirm, and what was declared or is a mere posture.
+        # passed/total stays below, for the inside. coverage: what was played of what applied to the target.
+        proof = {level: sum(1 for v in self.verdicts if not v["ok"] and v.get("proof") == level)
+                 for level in ("proven", "signal", "declared", "present")}
+        played = sum(1 for row in self.plan if row["state"] == "played")
+        applicable = sum(1 for row in self.plan if row["state"] == "played"
+                         or row["reason"].startswith("needs:") or row["reason"] in ("out_of_scope", "not_chosen"))
         target = self.target
         return {"kind": "campaign", "target": {"id": target["id"], "name": target["name"], "environment": target["environment"]},
                 "steering": steering, "layers": self.layers, "passed": passed, "total": len(self.verdicts),
+                "proof": proof, "coverage": {"played": played, "applicable": applicable},
                 "verdicts": self.verdicts, "limits": self.limits, "plan": self.plan,
                 "stack": {"declared": sorted(self.declared), "discovered": sorted(self.discovered)},
                 "facts": self.facts, "notes": self.notes, "capabilities": self.capabilities, "chains": self.chains(),

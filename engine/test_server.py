@@ -18,9 +18,12 @@ def verdict(finding, name, ok=True):
 
 
 def write(folder, stamp, verdicts, limits=(), commit="0000000"):
+    failed = [v for v in verdicts if not v["ok"]]
     with open(os.path.join(folder, f"{stamp}-observe-probes.json"), "w") as f:
         json.dump({"commit": commit, "sentinelMode": "observe", "verdicts": verdicts, "limits": list(limits),
-                   "passed": sum(v["ok"] for v in verdicts), "total": len(verdicts), "durationSeconds": 61}, f)
+                   "passed": sum(v["ok"] for v in verdicts), "total": len(verdicts), "durationSeconds": 61,
+                   "proof": {"proven": 0, "signal": len(failed), "declared": 0, "present": 0},
+                   "coverage": {"played": len(verdicts), "applicable": len(verdicts)}}, f)
 
 
 class IndexTest(unittest.TestCase):
@@ -81,6 +84,9 @@ class IndexTest(unittest.TestCase):
         self.assertEqual(1, len(last["changes"]["removed"]))
         self.assertIsNone(self.index.run("20260101-090000")["changes"])
         self.assertIsNone(self.index.run("20991231-000000"))
+        # The headline of the detail: failures by level of proof, and coverage, read from the stored result.
+        self.assertEqual({"proven": 0, "signal": 1, "declared": 0, "present": 0}, run["proof"])
+        self.assertEqual({"played": 3, "applicable": 3}, run["coverage"])
 
     def test_the_ledger_remembers_each_failure_across_the_runs(self):
         ledger = {(e["finding"], e["name"]): e for e in self.index.ledger("lab")}

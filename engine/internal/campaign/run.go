@@ -83,6 +83,7 @@ type Verdict struct {
 	OK       bool            `json:"ok"`
 	Detail   string          `json:"detail"`
 	Evidence []string        `json:"evidence"`
+	Proof    string          `json:"proof,omitempty"`
 	Observed observed.Object `json:"observed,omitempty"`
 }
 
@@ -263,6 +264,7 @@ func (r *Run) Verdict(group, key string, ok bool, seen observed.Seen, evidence [
 	verdict := Verdict{Finding: group, Name: name, OK: ok, Evidence: append([]string{}, first(evidence, 4)...)}
 	if !ok {
 		verdict.Detail, verdict.Observed = r.record(seen)
+		verdict.Proof = observed.ProofOf(string(seen.Code))
 		if grants != "" {
 			r.Capabilities = append(r.Capabilities, Granted{grants, group, name, append([]string{}, first(evidence, 4)...)})
 		}
@@ -354,6 +356,8 @@ type Result struct {
 	Layers          []string         `json:"layers"`
 	Passed          int              `json:"passed"`
 	Total           int              `json:"total"`
+	Proof           map[string]int   `json:"proof"`
+	Coverage        Coverage         `json:"coverage"`
 	Verdicts        []Verdict        `json:"verdicts"`
 	Limits          []Limit          `json:"limits"`
 	Plan            []*Step          `json:"plan"`
@@ -384,12 +388,33 @@ type ResultStack struct {
 	Discovered []string `json:"discovered"`
 }
 
+// Coverage is what was played of what applied to the target: a check blocked by a missing input, left
+// outside the scope, not chosen, or not ported to this engine, counts as applicable but not played.
+type Coverage struct {
+	Played     int `json:"played"`
+	Applicable int `json:"applicable"`
+}
+
 // Result builds the file of the campaign.
 func (r *Run) Result(steering string) *Result {
 	passed := 0
+	proof := map[string]int{"proven": 0, "signal": 0, "declared": 0, "present": 0}
 	for _, verdict := range r.Verdicts {
 		if verdict.OK {
 			passed++
+		} else {
+			proof[verdict.Proof]++
+		}
+	}
+	played, applicable := 0, 0
+	for _, step := range r.Plan {
+		switch {
+		case step.State == StatePlayed:
+			played++
+			applicable++
+		case strings.HasPrefix(step.Reason, reasonNeeds), step.Reason == ReasonOutOfScope,
+			step.Reason == ReasonNotChosen, step.Reason == ReasonNotPorted:
+			applicable++
 		}
 	}
 	declared, discovered := []string{}, []string{}
@@ -404,6 +429,7 @@ func (r *Run) Result(steering string) *Result {
 	return &Result{Kind: "campaign",
 		Target:   ResultTarget{r.Target.Text("id"), r.Target.Text("name"), r.Target.Text("environment")},
 		Steering: steering, Layers: r.Layers, Passed: passed, Total: len(r.Verdicts),
+		Proof: proof, Coverage: Coverage{played, applicable},
 		Verdicts: r.Verdicts, Limits: r.Limits, Plan: r.Plan, Stack: ResultStack{declared, discovered},
 		Facts: r.Facts, Notes: r.Notes, Capabilities: r.Capabilities, Chains: r.Chains(), Decisions: r.Decisions,
 		Requests: len(r.Client.Evidence), Evidence: r.Client.Evidence,

@@ -507,7 +507,10 @@ class AssistantTest(unittest.TestCase):
         self.assertEqual(labels, set(core.OBSERVED["labels"]))
         for part in ("observations", "values", "labels"):
             for code, text in core.OBSERVED[part].items():
-                self.assertEqual({"en", "fr"}, set(text), code)
+                keys = set(text) - {"proof"}                                            # proof: the level of an observation
+                self.assertEqual({"en", "fr"}, keys, code)
+                if "proof" in text:
+                    self.assertIn(text["proof"], ("proven", "signal", "declared", "present"), code)
                 self.assertTrue(text["en"].strip() and text["fr"].strip(), code)
                 self.assertEqual(sorted(re.findall(r"\{\w*\}", text["en"])), sorted(re.findall(r"\{\w*\}", text["fr"])), code)
                 self.assertLess(len(text["en"]), 60, code)                              # a short text, not a sentence
@@ -613,6 +616,38 @@ class InjectionTest(unittest.TestCase):
                     injection.parse(bad + "\n")
         self.assertEqual((None, "injection_reference"), injection.read_payloads("env:X"))
         self.assertEqual((None, "injection_unreadable"), injection.read_payloads("file:/nowhere/injection"))
+
+
+class ProofTest(unittest.TestCase):
+    """The level of proof of each failed verdict, and the headline of a result."""
+
+    def played(self, weak=(), **changes):
+        target = Practice(weak, **changes)
+        self.addCleanup(target.close)
+        return target.play()
+
+    def level_of(self, result, group):
+        return next(v["proof"] for v in result["verdicts"] if v["finding"] == group and not v["ok"])
+
+    def test_each_failed_verdict_carries_a_level_read_from_the_observation(self):
+        result = self.played(["banner", "lifetime", "tenant-open", "inject-error", "audience"])
+        self.assertEqual("present", self.level_of(result, "survey.banner"))      # a product named in the headers
+        self.assertEqual("declared", self.level_of(result, "id.jwt.hygiene"))    # read from the token itself
+        self.assertEqual("proven", self.level_of(result, "id.authz.tenant"))     # the other tenant's documents came back
+        self.assertEqual("proven", self.level_of(result, "id.sso.audience"))     # a token for another app was accepted
+        self.assertEqual("signal", self.level_of(result, "app.injection"))       # a single external signal
+        self.assertTrue(all("proof" not in v for v in result["verdicts"] if v["ok"]))
+
+    def test_the_headline_counts_failures_by_level_and_what_was_played(self):
+        hard = self.played()
+        self.assertEqual({"proven": 0, "signal": 0, "declared": 0, "present": 0}, hard["proof"])
+        self.assertGreater(hard["coverage"]["played"], 0)
+        self.assertLessEqual(hard["coverage"]["played"], hard["coverage"]["applicable"])
+        loud = self.played(["tenant-open", "banner"])
+        self.assertEqual(1, loud["proof"]["proven"])
+        self.assertGreaterEqual(loud["proof"]["present"], 1)
+        # The inside stays: passed and total still count every verdict the same.
+        self.assertEqual(loud["total"] - loud["passed"], sum(loud["proof"].values()))
 
 
 class ScopeTest(unittest.TestCase):

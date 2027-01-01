@@ -267,6 +267,9 @@ class Index:
         out = self.summary(row)
         out["verdicts"] = data["verdicts"]
         out["limits"] = data.get("limits", [])
+        # The headline of the report: how failures are demonstrated, and what was played of what applied.
+        out["proof"] = data.get("proof", {"proven": 0, "signal": 0, "declared": 0, "present": 0})
+        out["coverage"] = data.get("coverage", {"played": 0, "applicable": 0})
         if row["kind"] == "campaign":
             out["campaign"] = {field: data.get(field, default) for field, default in (
                 ("steering", "self"), ("layers", []), ("plan", []), ("stack", {"declared": [], "discovered": []}),

@@ -43,6 +43,13 @@ def seed():
         return json.load(f)
 
 
+# The level of proof is invented like the rest of the demo, by the family of the finding: a forge or a
+# leak is proven, a header is a posture, a setting is declared, the rest is a signal to confirm.
+DEMO_PROOF = {"AX1": "proven", "AX2": "proven", "AX3": "proven", "AX4": "proven", "AX8": "proven",
+              "F1": "proven", "F4": "proven", "F8": "proven", "AX9": "present", "AX10": "present",
+              "AX11": "present", "H1": "present", "F6": "declared", "F7": "declared", "F12": "declared", "H2": "declared"}
+
+
 def write_run(folder, when, groups, failures, subject, number):
     """One result file, of the shape probes.py writes. Returns its stamp."""
     source = seed()
@@ -53,15 +60,19 @@ def write_run(folder, when, groups, failures, subject, number):
         failed = left.get(v["finding"], 0) > 0
         if failed:
             left[v["finding"]] -= 1
-        verdicts.append({"finding": v["finding"], "name": v["name"], "ok": not failed,
-                         "detail": OBSERVED if failed else ""})
+        row = {"finding": v["finding"], "name": v["name"], "ok": not failed, "detail": OBSERVED if failed else ""}
+        if failed:
+            row["proof"] = DEMO_PROOF.get(v["finding"], "signal")
+        verdicts.append(row)
     verdicts.reverse()
     limits = [dict(m, detail="invented for the demo") for m in source["limits"] if m["finding"] in groups]
     stamp = when.strftime("%Y%m%d-%H%M%S")
     passed = sum(v["ok"] for v in verdicts)
+    proof = {level: sum(1 for v in verdicts if v.get("proof") == level) for level in ("proven", "signal", "declared", "present")}
     run = {"commit": f"demo{number:03d}", "commitSubject": subject,
            "commitDate": (when - datetime.timedelta(minutes=40)).strftime("%Y-%m-%dT%H:%M:%S"),
            "sentinelMode": "observe", "passed": passed, "total": len(verdicts), "verdicts": verdicts, "limits": limits,
+           "proof": proof, "coverage": {"played": len(verdicts), "applicable": len(verdicts)},
            "startedAt": when.strftime("%Y-%m-%dT%H:%M:%SZ"), "durationSeconds": 60 + len(verdicts) // 6}
     path = os.path.join(folder, f"{stamp}-observe-probes.json")
     with open(path + ".tmp", "w", encoding="utf-8") as f:

@@ -5,7 +5,8 @@ export type Lang = "en" | "fr";
  *  a label of the closed list, a list, or what was counted (map). */
 export type SeenValue = number | string | null | { label: string; with: Record<string, SeenValue> } | { map: [SeenValue, SeenValue][] } | SeenValue[];
 export interface Observed { code: string; values: Record<string, SeenValue> }
-export interface Verdict { finding: string; name: string; ok: boolean; detail: string; observed?: Observed | null; evidence?: string[] }
+export type ProofLevel = "proven" | "signal" | "declared" | "present";
+export interface Verdict { finding: string; name: string; ok: boolean; detail: string; proof?: ProofLevel; observed?: Observed | null; evidence?: string[] }
 export interface Limit { finding: string; name: string; held: boolean; detail: string; observed?: Observed | null; evidence?: string[] }
 export interface CheckRef { finding: string; name: string }
 export interface Version { commit: string; subject: string; date: string }
@@ -95,6 +96,9 @@ export interface Changes { regressed: CheckRef[]; fixed: CheckRef[]; added: Chec
 export interface RunDetail extends Omit<RunSummary, "limits"> {
   verdicts: Verdict[];
   limits: Limit[];
+  /** The headline: failures by level of proof, and what was played of what applied to the target. */
+  proof: Record<ProofLevel, number>;
+  coverage: { played: number; applicable: number };
   previous: RunSummary | null;
   next: string | null;
   changes: Changes | null;
