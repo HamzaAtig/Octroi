@@ -276,10 +276,22 @@ export default function Targets() {
           </Panel>
 
           <Section title={t("targets.s.rules")}>
-            <Field label={t("targets.window")} hint={t("targets.window.hint")}>{text("window")}</Field>
-            <Field label={t("targets.maxRate")}>
+            <Field label={t("targets.profile")} hint={t("targets.profile.hint")}>
+              <select value={draft.profile} onChange={(e) => set("profile", e.target.value)} className={INPUT}>
+                <option value="">{t("targets.profile.default")}</option>
+                {["prudent", "standard", "lab"].map((name) => <option key={name} value={name}>{t(`targets.profile.${name}` as MessageKey)}</option>)}
+              </select>
+            </Field>
+            <Field label={t("targets.maxRate")} hint={t("targets.fromProfile")}>
               <input type="number" min={1} max={100} value={draft.maxRate} onChange={(e) => set("maxRate", e.target.value)} className={INPUT} />
             </Field>
+            <Field label={t("targets.maxRequests")} hint={t("targets.fromProfile")}>
+              <input type="number" min={1} value={draft.maxRequests} onChange={(e) => set("maxRequests", e.target.value)} className={INPUT} />
+            </Field>
+            <Field label={t("targets.window")} hint={t("targets.window.hint")}>{text("window")}</Field>
+            <Field label={t("targets.windowOpens")} hint={t("targets.window.format")}>{text("windowOpens", 0, "2027-01-15T20:00:00+01:00")}</Field>
+            <Field label={t("targets.windowCloses")} hint={t("targets.window.format")}>{text("windowCloses", 0, "2027-01-16T06:00:00+01:00")}</Field>
+            <Field label={t("targets.testSource")} hint={t("targets.testSource.hint")}>{text("testSource", 0, "198.51.100.10 (jump box pentest)")}</Field>
             <Field label={t("targets.contact")}>{text("contact")}</Field>
             <Field label={t("targets.authorizationRef")}>{text("authorizationRef")}</Field>
             <label className="md:col-span-2 flex items-center gap-2 text-lab-ink2 cursor-pointer">

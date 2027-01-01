@@ -3,7 +3,6 @@ package campaign
 import (
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -137,11 +136,12 @@ const (
 
 // Run is one campaign on one target: what is known, what was played, what held.
 type Run struct {
-	Target Target
-	Engine *Engine
-	Layers []string
-	Scope  *Scope
-	Client *Client
+	Target      Target
+	Engine      *Engine
+	Layers      []string
+	Scope       *Scope
+	Client      *Client
+	ProfileName string
 
 	Declared   map[string]bool
 	Discovered map[string][]string // technology id -> evidence ids
@@ -237,11 +237,10 @@ func (r *Run) settle() {
 // NewRun reads what the target says, layer by layer. No request is sent.
 func NewRun(engine *Engine, target Target, layers []string) *Run {
 	scope := NewScope(target)
-	rate, err := strconv.ParseFloat(strings.TrimSpace(target.Text("maxRate")), 64)
-	if err != nil || rate == 0 {
-		rate = 5
-	}
-	run := &Run{Target: target, Engine: engine, Layers: layers, Scope: scope, Client: NewClient(scope, rate),
+	profileName, rate, cap := ProfileOf(target)
+	client := NewClient(scope, rate)
+	client.limit = cap
+	run := &Run{Target: target, Engine: engine, Layers: layers, Scope: scope, Client: client, ProfileName: profileName,
 		Declared: map[string]bool{}, Discovered: map[string][]string{}, Known: map[string]any{},
 		Facts: []Fact{}, Verdicts: []Verdict{}, Limits: []Limit{}, Plan: []*Step{}, Capabilities: []Granted{}, Notes: []Note{},
 		Forced: map[string]string{}, Decisions: []map[string]any{}, AccountsRead: map[string]bool{}, Refusals: []string{}, started: time.Now()}
@@ -455,6 +454,7 @@ type Result struct {
 	Capabilities    []Granted        `json:"capabilities"`
 	Chains          []Path           `json:"chains"`
 	Decisions       []map[string]any `json:"decisions"`
+	Profile         Profile          `json:"profile"`
 	Requests        int              `json:"requests"`
 	Evidence        []Exchange       `json:"evidence"`
 	StartedAt       string           `json:"startedAt"`
@@ -521,6 +521,7 @@ func (r *Run) Result(steering string) *Result {
 		Proof: proof, Coverage: Coverage{played, applicable},
 		Verdicts: r.Verdicts, Limits: r.Limits, Plan: r.Plan, Stack: ResultStack{declared, discovered},
 		Facts: r.Facts, Notes: r.Notes, Capabilities: r.Capabilities, Chains: r.Chains(), Decisions: r.Decisions,
+		Profile:  r.profile(),
 		Requests: len(r.Client.Evidence), Evidence: r.Client.Evidence,
 		StartedAt:       r.started.UTC().Format("2006-01-02T15:04:05Z"),
 		DurationSeconds: int(time.Since(r.started).Round(time.Second).Seconds())}

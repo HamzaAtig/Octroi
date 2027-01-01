@@ -7,6 +7,7 @@ Three rules hold for every request, whatever the check:
 
 A TLS handshake is a request like another: same scope, same rate, same record.
 """
+import datetime
 import hashlib
 import json
 import os
@@ -395,18 +396,71 @@ def kept(value, clean):
     return clean(str(value))[:300]
 
 
+# The named launch profiles. A profile is not a set of knobs: it is how hard a campaign may push one
+# kind of target. prudent: a production-like bank environment, slow and capped low. standard: a
+# pre-production. lab: the practice target, where speed is free. A target may override the rate
+# (maxRate) or the cap (maxRequests); left empty, they come from the profile.
+PROFILES = {
+    "prudent":  {"rate": 1.0,  "cap": 400},
+    "standard": {"rate": 3.0,  "cap": 1500},
+    "lab":      {"rate": 20.0, "cap": 5000},
+}
+
+
+def profile_of(target):
+    """The profile a campaign runs under, and the rate and cap it resolves to. The name is the one the
+    target declares, or the default for its environment (lab in test, standard otherwise)."""
+    name = (target.get("profile") or "").strip()
+    if name not in PROFILES:
+        name = "lab" if target.get("environment") == "test" else "standard"
+    base = PROFILES[name]
+    rate, cap = base["rate"], base["cap"]
+    raw = (target.get("maxRate") or "").strip()
+    if raw:
+        try:
+            rate = float(raw)
+        except ValueError:
+            pass
+    capraw = (target.get("maxRequests") or "").strip()
+    if capraw:
+        try:
+            cap = max(1, min(100000, int(capraw)))
+        except ValueError:
+            pass
+    return name, max(0.2, min(50.0, rate)), cap
+
+
+def window_closed(target, now=None):
+    """Whether the declared window is closed now: 'before' it opens, 'after' it closes, or '' (open, or
+    no window declared). The window is two instants, windowOpens and windowCloses, in ISO 8601 (an hour
+    offset or Z). A value the console did not validate is read as no gate, never as a closed one."""
+    now = now if now is not None else time.time()
+    for field, side in (("windowOpens", "before"), ("windowCloses", "after")):
+        raw = (target.get(field) or "").strip()
+        if not raw:
+            continue
+        try:
+            moment = datetime.datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=datetime.timezone.utc)
+        stamp = moment.timestamp()
+        if (side == "before" and now < stamp) or (side == "after" and now > stamp):
+            return side
+    return ""
+
+
 class Run:
     """One campaign on one target: what is known, what was played, what held."""
 
     def __init__(self, target, catalogue, guide, layers, client=None):
         self.target, self.catalogue, self.guide, self.layers = target, catalogue, guide, list(layers)
         self.scope = Scope(target)
-        try:
-            rate = float(target.get("maxRate") or 5)
-        except ValueError:
-            rate = 5.0
+        self.profile_name, rate, cap = profile_of(target)
+        self.profile_rate, self.profile_cap = rate, cap
         trust, authority, problem = trust_of(target)
-        self.client = client or Client(self.scope, rate, trust=trust, authority=authority)
+        self.client = client or Client(self.scope, rate, limit=cap, trust=trust, authority=authority)
         self.declared = set(target.get("stack", []))
         self.discovered = {}            # technology id -> evidence ids
         self.known = {}                 # what the checks need: route, token, issuer metadata...
@@ -553,6 +607,19 @@ class Run:
                 row.update(state="skipped", reason="out_of_scope")
                 say(f"   {entry['id']}: not played, outside the declared addresses: {self.client.clean(e)}")
 
+    def profile(self):
+        """The declared launch profile, as the report and the plan show it: the rule the campaign ran
+        under, and the coordination a defender needs to tie an alert to this test instead of cutting it.
+        rate and cap are what the engine applied; the rest is declared and never enforced on the target."""
+        target = self.target
+        return {"name": self.profile_name, "rate": round(self.profile_rate, 2), "cap": self.profile_cap,
+                "window": {"text": target.get("window", ""), "opens": target.get("windowOpens", ""),
+                           "closes": target.get("windowCloses", "")},
+                "source": target.get("testSource", ""), "authorization": target.get("authorizationRef", ""),
+                "contact": target.get("contact", ""), "origin": target.get("origin", ""),
+                "destructive": bool(target.get("destructive")), "userAgent": "lab-console-check",
+                "accounts": [{"name": a.get("name", ""), "role": a.get("role", "")} for a in target.get("accounts", [])]}
+
     def chains(self):
         """The attack paths the capability ledger composes. No request is sent: it reads what held."""
         from engine import chains
@@ -576,6 +643,7 @@ class Run:
                 "stack": {"declared": sorted(self.declared), "discovered": sorted(self.discovered)},
                 "facts": self.facts, "notes": self.notes, "capabilities": self.capabilities, "chains": self.chains(),
                 "decisions": self.decisions,
+                "profile": self.profile(),
                 "requests": len(self.client.evidence),
                 "evidence": self.client.evidence,
                 "startedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self.started)),

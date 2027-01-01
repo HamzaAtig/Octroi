@@ -229,6 +229,33 @@ function Decider({ run, guide }: { run: RunDetail; guide: Guide }) {
 }
 
 /** What the campaign knew about the target, what it found, and what it played or left aside. */
+function ProfilePanel({ run }: { run: RunDetail }) {
+  const { t } = usePrefs();
+  const profile = run.campaign?.profile;
+  if (!profile) return null;
+  const seconds = Math.round(profile.cap / Math.max(profile.rate, 0.2));
+  const duration = seconds < 90 ? `${seconds} s` : seconds < 5400 ? `${Math.round(seconds / 60)} min` : `${(seconds / 3600).toFixed(1)} h`;
+  const or = (value: string) => value || t("profile.none");
+  const win = profile.window.opens || profile.window.closes
+    ? `${or(profile.window.opens)} → ${or(profile.window.closes)}` : t("profile.window.open");
+  return (
+    <Panel title={t("profile.title")} hint={t("profile.hint")}>
+      <dl className="space-y-2">
+        <Field label={t("profile.name")}>{t(`profile.${profile.name}` as MessageKey)}</Field>
+        <Field label={t("profile.rate")}>{t("profile.rate.value", { n: profile.rate })}</Field>
+        <Field label={t("profile.cap")}>{t("profile.cap.value", { n: profile.cap })}</Field>
+        <Field label={t("profile.duration")}>{t("profile.duration.value", { n: duration })}</Field>
+        <Field label={t("profile.window")}>{profile.window.text ? <><span className="text-lab-ink">{win}</span><span className="block text-xs text-lab-muted">{profile.window.text}</span></> : win}</Field>
+        <Field label={t("profile.source")}>{or(profile.source)}</Field>
+        <Field label={t("profile.authorization")}>{or(profile.authorization)}</Field>
+        <Field label={t("profile.contact")}>{or(profile.contact)}</Field>
+        <Field label={t("profile.userAgent")}>{profile.userAgent}</Field>
+        <Field label={t("profile.sent")}>{run.campaign!.requests}</Field>
+      </dl>
+    </Panel>
+  );
+}
+
 function Context({ run, guide }: { run: RunDetail; guide: Guide }) {
   const { t, lang } = usePrefs();
   const stack = useStack();
@@ -284,6 +311,7 @@ function Architect({ run, guide }: { run: RunDetail; guide: Guide }) {
   const tags = [...new Set(run.verdicts.map((v) => v.finding))];
   return (
     <div className="space-y-4">
+      {run.campaign && <ProfilePanel run={run} />}
       {run.campaign && <Context run={run} guide={guide} />}
       <div className="flex border border-lab-border rounded overflow-hidden w-fit" role="group">
         {[false, true].map((value) => (

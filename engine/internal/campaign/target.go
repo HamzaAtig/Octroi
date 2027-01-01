@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Target is a target as a person described it on the Targets page.
@@ -228,6 +229,9 @@ func Blocked(target Target) string {
 	}
 	if NewScope(target).Empty() {
 		return "no_address"
+	}
+	if WindowClosed(target, time.Now()) != "" {
+		return "outside_window"
 	}
 	return ""
 }

@@ -127,6 +127,7 @@ def view(result, groups):
             "capabilities": [row(c) for c in result["capabilities"] if c["by"] in groups],
             "facts": [row(f) for f in result["facts"] if f["kind"].startswith(FACTS)],
             "notes": result["notes"], "layers": result["layers"], "steering": result["steering"], "target": result["target"],
+            "profile": {**result["profile"], "rate": float(result["profile"]["rate"])},    # 50 and 50.0 are one rate
             "declared": result["stack"]["declared"], "retest": result.get("retest"), "retestOf": bool(result.get("retestOf"))}
 
 
@@ -210,6 +211,10 @@ def main():
         ("an internal authority nobody declared", [], {"caRef": ""}, ["--layers", "server"], None),
         ("an authority file that is not there", [], {"caRef": "file:/nowhere/authority.pem"}, ["--layers", "server"], None),
         ("an authority given as a text", [], {"caRef": "authority.pem"}, ["--layers", "server"], None),
+        ("the prudent profile, a declared window and a source", [], {"profile": "prudent", "maxRate": "", "maxRequests": "",
+              "windowOpens": "2000-01-01T00:00:00Z", "windowCloses": "2099-01-01T00:00:00Z", "testSource": "198.51.100.10 (jump box)"},
+              ["--layers", "server"], None),
+        ("a window that is closed", [], {"windowCloses": "2000-01-01T00:00:00Z"}, ["--layers", "server"], None),
         ("an unknown steering falls back", [], {}, ["--steering", "nobody"], None),
         # The conditions of a real deployment: what the engine says behind each must be the same in both.
         # A body that changes with each request cannot be compared between two runs: it is not played here.

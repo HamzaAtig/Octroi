@@ -22,7 +22,7 @@ web/             the pages (React, TypeScript)
 ## Rules every request follows
 
 - It goes only to an address the target declares, never further by a redirect.
-- It waits its turn: the rate declared on the target, 5 requests a second by default.
+- It waits its turn: the rate of the launch profile, or a rate the target overrides.
 - It is recorded with its answer. A secret is written as a name, a value that looks like one is masked.
 - It writes nothing, unless the person who describes the target allows tests that change data
   (one box of the Targets page). Then, and only then: POST, PUT, PATCH and DELETE are sent without
@@ -35,6 +35,22 @@ web/             the pages (React, TypeScript)
 
 A campaign does not start unless the target carries the confirmation of the right to test it, names
 an address, and is a test or pre-production environment. Production is not in the list.
+
+## The launch profile
+
+A campaign runs under a named profile, not a set of knobs. `prudent` is for a production-like bank
+environment: one request a second, a low cap. `standard` is for a pre-production. `lab` is for the
+practice target, where speed is free. The profile sets the rate and the request cap; a target may
+still override each. A target with no profile takes `lab` in a test environment, `standard`
+otherwise.
+
+A target may also declare a window, two instants in ISO 8601 (`windowOpens`, `windowCloses`). Outside
+it, the campaign does not start, for the same reason it will not start without the right to test:
+the window is refused before any request, like the scope. The report carries the profile back: the
+rate and cap that were applied, the window, the declared test source to allowlist, the authorization
+and the contact, and the fixed User-Agent every request carries. A defender reads it to tie an alert
+to this test, instead of cutting it. A check a blocked target stops is written as a limit, "stopped
+by the target", never as a control that held.
 
 ## The catalogue is data
 

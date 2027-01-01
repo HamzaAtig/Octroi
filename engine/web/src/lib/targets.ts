@@ -47,8 +47,13 @@ export interface Target {
   partners: Partner[];
   services: Service[];
   accounts: Account[];
+  profile: string;
   window: string;
+  windowOpens: string;
+  windowCloses: string;
   maxRate: string;
+  maxRequests: string;
+  testSource: string;
   destructive: boolean;
   contact: string;
   authorized: boolean;
@@ -62,7 +67,9 @@ export function emptyTarget(): Target {
     id: `t${Date.now().toString(36)}`, name: "", environment: "test", description: "", appType: "assistant", appUrls: "", caRef: "",
     apiBase: "", openapi: "", apiInclude: "", apiExclude: "", hosts: "", ports: "", adminEndpoints: "", decoyPaths: "", issuer: "", clientId: "", redirectUri: "", probePath: "", tenantPaths: "", otherTenant: "",
     assistantPath: "", assistantRefusals: "", ingestPath: "", probesRef: "", injectionPaths: "", injectionRef: "", stack: [],
-    ranges: "", origin: "inside", partners: [], services: [], accounts: [], window: "", maxRate: "5", destructive: false, contact: "",
+    ranges: "", origin: "inside", partners: [], services: [], accounts: [],
+    profile: "", window: "", windowOpens: "", windowCloses: "", maxRate: "", maxRequests: "", testSource: "",
+    destructive: false, contact: "",
     authorized: false, authorizationRef: "",
   };
 }

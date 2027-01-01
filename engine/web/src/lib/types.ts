@@ -74,9 +74,17 @@ export interface Fact { kind: string; value: string; evidence: string[]; technol
 export interface Capability { id: string; by: string; check: string; evidence: string[] }
 export interface ChainLink { cap: string; by: string; state: "reached" | "held" | "untested" | "later" }
 export interface Chain { id: string; techs: string[]; links: ChainLink[]; reached: number; of: number; open: boolean; stoppedAt: number | null }
+/** The declared launch profile of a campaign: the rule it ran under, and the coordination a defender needs. */
+export interface Profile {
+  name: string; rate: number; cap: number;
+  window: { text: string; opens: string; closes: string };
+  source: string; authorization: string; contact: string; origin: string;
+  destructive: boolean; userAgent: string; accounts: { name: string; role: string }[];
+}
 export interface Campaign {
   steering: string; layers: string[]; plan: PlanRow[]; stack: { declared: string[]; discovered: string[] };
-  facts: Fact[]; notes: { code: string; about: string }[]; capabilities: Capability[]; chains: Chain[]; requests: number; evidence: Exchange[];
+  facts: Fact[]; notes: { code: string; about: string }[]; capabilities: Capability[]; chains: Chain[];
+  profile?: Profile; requests: number; evidence: Exchange[];
   decisions?: Decision[]; retest?: Retest | null;
 }
 export interface Subject { id: string; kind: "battery" | "campaign"; name: string; runs: number; latestAt: string }

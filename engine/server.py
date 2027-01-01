@@ -293,7 +293,8 @@ class Index:
         if row["kind"] == "campaign":
             out["campaign"] = {field: data.get(field, default) for field, default in (
                 ("steering", "self"), ("layers", []), ("plan", []), ("stack", {"declared": [], "discovered": []}),
-                ("facts", []), ("notes", []), ("capabilities", []), ("chains", []), ("requests", 0), ("evidence", []),
+                ("facts", []), ("notes", []), ("capabilities", []), ("chains", []),
+                ("profile", None), ("requests", 0), ("evidence", []),
                 ("decisions", []), ("retest", None))}
         out["previous"] = self.summary(before) if before else None
         out["next"] = after["id"] if after else None
@@ -513,7 +514,8 @@ class Targets:
              "maxRate": 6, "contact": 200, "authorizationRef": 200, "issuer": 300, "clientId": 120, "redirectUri": 300,
              "probePath": 300, "decoyPaths": 1000, "tenantPaths": 1000, "otherTenant": 120,
              "assistantPath": 300, "assistantRefusals": 1000, "ingestPath": 300, "probesRef": 300,
-             "injectionPaths": 2000, "injectionRef": 300, "caRef": 300}
+             "injectionPaths": 2000, "injectionRef": 300, "caRef": 300,
+             "profile": 20, "maxRequests": 6, "windowOpens": 40, "windowCloses": 40, "testSource": 200}
     ROWS = {"partners": ("name", "url"), "accounts": ("name", "role", "tenant", "secretRef"), "services": ("kind", "url")}
     ID = re.compile(r"^t[a-z0-9]{1,20}$")
     # Where a secret is kept, never the secret: a token typed here would be written to a file.
@@ -521,6 +523,8 @@ class Targets:
     # Where the probes of the person are kept, never the probes: a text typed here would be written to a file.
     PROBES = re.compile(r"^(|file:[^\n]+)$")
     PATH = re.compile(r"^(|/[^\s]*)$")
+    # An instant of the allowed window: a date, a time, and an hour offset or Z. ISO 8601, what the engine reads.
+    INSTANT = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})?$")
 
     def __init__(self, path, catalogue=None):
         self.path = path
@@ -556,6 +560,13 @@ class Targets:
             raise ValueError("injectionRef")
         if not self.PROBES.match(out["caRef"]):     # where the certificate of an internal authority is kept, as a file
             raise ValueError("caRef")
+        if out["profile"] not in ("", "prudent", "standard", "lab"):
+            raise ValueError("profile")
+        if out["maxRequests"] and not out["maxRequests"].isdigit():
+            raise ValueError("maxRequests")
+        for field in ("windowOpens", "windowCloses"):
+            if out[field] and not self.INSTANT.match(out[field]):
+                raise ValueError(field)
         for field in ("assistantPath", "ingestPath"):
             if not self.PATH.match(out[field]):
                 raise ValueError(field)

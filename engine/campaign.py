@@ -44,6 +44,8 @@ def blocked(target):
         return "environment"
     if core.Scope(target).empty():
         return "no_address"
+    if core.window_closed(target):
+        return "outside_window"
     return None
 
 
