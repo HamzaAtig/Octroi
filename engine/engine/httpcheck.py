@@ -19,6 +19,9 @@ rules     each writes one verdict (key) or one observation (limit) of the group.
             statusIs     the status is in the class ("2xx") or is the number ("405"). "0": no answer at all
             statusNot    the status is not
             bodyLacks    the body of the answer does not hold the word
+            noKey        the answer is not a JSON object that lists one of these keys under the key `under`.
+                         It reads an index, so that an endpoint is known without being called: what is
+                         listed there is named in the verdict.
             noAnswer     none of the paths or pathsBy requests got a status of the class
                          with `secret`: a file that answered is screened for secrets of a known shape
                          (secrets.json). When it holds one, the rule fails with that code instead, and
@@ -29,6 +32,7 @@ rules     each writes one verdict (key) or one observation (limit) of the group.
 unreachable  the observation written, alone, when the target did not answer.
 
 Only the methods below are allowed: a check written as data reads, it never changes the target."""
+import json
 import secrets
 
 from . import secrets as screen
@@ -37,16 +41,26 @@ from .core import OBSERVED, OutOfScope, PackError, exchange, label, lines, repla
 METHODS = ("GET", "HEAD", "OPTIONS", "TRACE")
 REQUEST_KEYS = {"method", "at", "path", "note", "paths", "pathsBy", "headers"}
 RULE_KEYS = {"key", "limit", "when", "header", "contains", "lacks", "any", "statusIs", "statusNot", "bodyLacks", "noAnswer",
-             "grants", "held", "failed", "secret"}
+             "noKey", "under", "grants", "held", "failed", "secret"}
 # A check written as data carries no credential: it sees what anybody sees.
 NO_HEADER = ("authorization", "proxy-authorization", "cookie")
-CONDITIONS = ("header", "any", "statusIs", "statusNot", "bodyLacks", "noAnswer")
+CONDITIONS = ("header", "any", "statusIs", "statusNot", "bodyLacks", "noAnswer", "noKey")
 
 
 def in_class(status, spec):
     """Whether a status is in "2xx", or is "405"."""
     spec = str(spec)
     return status // 100 == int(spec[0]) if spec.endswith("xx") else status == int(spec)
+
+
+def listed(body, under, keys):
+    """The keys of the list that a JSON answer holds in its object `under`, in the order of the list."""
+    try:
+        index = json.loads(body)
+    except ValueError:
+        return []
+    inside = index.get(under) if isinstance(index, dict) else None
+    return [key for key in keys if key in inside] if isinstance(inside, dict) else []
 
 
 def valid_class(spec):
@@ -121,6 +135,11 @@ def validate(entry, group_keys, technologies, where):
             raise PackError(f"{where}.{name}: secret goes with noAnswer: it screens the files that answered")
         if "bodyLacks" in rule and not (isinstance(rule["bodyLacks"], str) and rule["bodyLacks"]):
             raise PackError(f"{where}.{name}: bodyLacks names a word")
+        if ("noKey" in rule) != ("under" in rule):
+            raise PackError(f"{where}.{name}: noKey goes with under, the key of the object it reads")
+        if "noKey" in rule and not (isinstance(rule["under"], str) and rule["under"] and isinstance(rule["noKey"], list) and rule["noKey"]
+                                    and all(isinstance(key, str) and key for key in rule["noKey"])):
+            raise PackError(f"{where}.{name}: noKey lists keys, under names one")
         if several != ("noAnswer" in rule) and ("key" in rule or "noAnswer" in rule):
             raise PackError(f"{where}.{name}: noAnswer goes with paths or pathsBy, and nothing else does")
         if "contains" in rule and "lacks" in rule:
@@ -201,6 +220,13 @@ def runner(entry):
             elif "bodyLacks" in rule:
                 ok = rule["bodyLacks"].lower() not in answer.body.lower()
                 default = "WORD_FOUND"
+            elif "noKey" in rule:
+                # A refusal reads as nothing listed, whatever its status says.
+                found = [] if not in_class(answer.status, "2xx") or run.declined(answer) \
+                    else listed(answer.body, rule["under"], rule["noKey"])
+                ok = not found
+                values = {"listed": found} if found else {}
+                default = "KEYS_LISTED"
             elif "noAnswer" in rule:
                 answered = {path: a.status for path, a in answers if in_class(a.status, rule["noAnswer"])
                             and counts(a.body, words_of.get(path, ("", "")))}

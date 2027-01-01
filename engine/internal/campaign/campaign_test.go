@@ -254,6 +254,63 @@ func TestADataCheckJudgesTheAnswerByItsRules(t *testing.T) {
 	}
 }
 
+// The index of the management endpoints is read once. What it lists is named, and never called.
+func TestAnIndexIsReadAndWhatItListsIsNeverCalled(t *testing.T) {
+	built := engine(t, nil)
+	asked := []string{}
+	index := `{"_links":{"self":{"href":"/actuator"},"health":{"href":"/actuator/health"}}}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.Method+" "+r.URL.Path)
+		if r.URL.Path == "/actuator" {
+			fmt.Fprint(w, index)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(server.Close)
+	layers := []string{"server", "application"}
+	name := func(key string) string { return "app.manage/" + built.Catalogue.Name("app.manage", key) }
+	manage := func(failed map[string]Verdict) []string {
+		keys := []string{}
+		for _, key := range []string{"memory", "control", "activity"} {
+			if _, said := failed[name(key)]; said {
+				keys = append(keys, key)
+			}
+		}
+		return keys
+	}
+
+	failed, _ := played(t, NewRun(built, target(server.URL, "spring"), layers))
+	if len(manage(failed)) != 0 {
+		t.Errorf("an index that lists the health endpoint only holds: %v", manage(failed))
+	}
+	index = `{"_links":{"self":{"href":"/actuator"},"heapdump":{"href":"/actuator/heapdump"},"shutdown":{"href":"/actuator/shutdown"}}}`
+	asked = asked[:0]
+	weak := NewRun(built, target(server.URL, "spring"), layers)
+	failed, _ = played(t, weak)
+	if !slices.Equal(manage(failed), []string{"memory", "control"}) {
+		t.Errorf("what the index lists: %v", manage(failed))
+	}
+	memory, _ := json.Marshal(failed[name("memory")].Observed)
+	if string(memory) != `{"code":"KEYS_LISTED","values":{"listed":["heapdump"]}}` {
+		t.Errorf("the memory endpoints: %s", memory)
+	}
+	if failed[name("memory")].Proof != "declared" || len(weak.Capabilities) != 0 {
+		t.Errorf("listed is not called: proof %q, granted %v", failed[name("memory")].Proof, weak.Capabilities)
+	}
+	for _, one := range asked {
+		if strings.Contains(one, "heapdump") || strings.Contains(one, "shutdown") || !strings.HasPrefix(one, "GET ") && !strings.HasPrefix(one, "TRACE ") {
+			t.Errorf("nothing that dumps or stops is asked for: %s", one)
+		}
+	}
+	// A page that is not the index lists nothing.
+	index = "<html>welcome</html>"
+	failed, _ = played(t, NewRun(built, target(server.URL, "spring"), layers))
+	if len(manage(failed)) != 0 {
+		t.Errorf("a page is not an index: %v", manage(failed))
+	}
+}
+
 // A gate may answer a fake file to catch a scanner. Declared as a decoy, it is not read.
 func TestADeclaredDecoyIsNotReadAsAServedFile(t *testing.T) {
 	built := engine(t, nil)

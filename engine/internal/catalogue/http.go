@@ -134,9 +134,12 @@ type Rule struct {
 	StatusNot *Status     `json:"statusNot,omitempty"`
 	BodyLacks *string     `json:"bodyLacks,omitempty"`
 	NoAnswer  *Status     `json:"noAnswer,omitempty"`
-	Grants    string      `json:"grants,omitempty"`
-	Held      string      `json:"held,omitempty"`
-	Failed    string      `json:"failed,omitempty"`
+	// NoKey, with Under: the answer is not a JSON object that lists one of these keys under that key.
+	NoKey  []string `json:"noKey,omitempty"`
+	Under  *string  `json:"under,omitempty"`
+	Grants string   `json:"grants,omitempty"`
+	Held   string   `json:"held,omitempty"`
+	Failed string   `json:"failed,omitempty"`
 	// Secret, with noAnswer: the code the rule fails with when a file that answered holds a secret.
 	Secret string `json:"secret,omitempty"`
 }
@@ -154,7 +157,7 @@ func (r *Rule) Name() string {
 
 func (r *Rule) conditions() int {
 	count := 0
-	for _, given := range []bool{r.Header != nil, r.Any != nil, r.StatusIs != nil, r.StatusNot != nil, r.BodyLacks != nil, r.NoAnswer != nil} {
+	for _, given := range []bool{r.Header != nil, r.Any != nil, r.StatusIs != nil, r.StatusNot != nil, r.BodyLacks != nil, r.NoAnswer != nil, r.NoKey != nil} {
 		if given {
 			count++
 		}
@@ -230,7 +233,7 @@ func (c *Check) validate(group *Group, technologies map[string]bool, where strin
 		}
 		given := rule.conditions()
 		if given > 1 || (given == 0 && rule.Key != nil) {
-			return fault(at, "one condition among header, any, statusIs, statusNot, bodyLacks, noAnswer")
+			return fault(at, "one condition among header, any, statusIs, statusNot, bodyLacks, noAnswer, noKey")
 		}
 		for _, status := range []*Status{rule.StatusIs, rule.StatusNot, rule.NoAnswer} {
 			if status != nil && !status.valid() {
@@ -247,6 +250,12 @@ func (c *Check) validate(group *Group, technologies map[string]bool, where strin
 		}
 		if rule.BodyLacks != nil && *rule.BodyLacks == "" {
 			return fault(at, "bodyLacks names a word")
+		}
+		if (rule.NoKey != nil) != (rule.Under != nil) {
+			return fault(at, "noKey goes with under, the key of the object it reads")
+		}
+		if rule.NoKey != nil && (*rule.Under == "" || len(rule.NoKey) == 0 || slices.Contains(rule.NoKey, "")) {
+			return fault(at, "noKey lists keys, under names one")
 		}
 		if several != (rule.NoAnswer != nil) && (rule.Key != nil || rule.NoAnswer != nil) {
 			return fault(at, "noAnswer goes with paths or pathsBy, and nothing else does")

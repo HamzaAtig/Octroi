@@ -28,6 +28,22 @@
    }
   },
   {
+   "id": "spring-cloud-config",
+   "label": "Spring Cloud Config",
+   "adds": {
+    "en": "The configuration it serves to every application, and its encryption endpoints, read with no token.",
+    "fr": "La configuration qu'il sert à chaque application, et ses points de chiffrement, lus sans jeton."
+   }
+  },
+  {
+   "id": "spring-boot-admin",
+   "label": "Spring Boot Admin",
+   "adds": {
+    "en": "The list of the registered applications and of their management addresses, read with no token.",
+    "fr": "La liste des applications enregistrées et de leurs adresses de gestion, lue sans jeton."
+   }
+  },
+  {
    "id": "struts",
    "label": "Struts",
    "adds": {
@@ -142,6 +158,38 @@
   "WSTG-v42-INPV-05": {
    "title": "OWASP WSTG: Testing for SQL Injection",
    "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/07-Input_Validation_Testing/05-Testing_for_SQL_Injection/"
+  },
+  "SPRING-ACTUATOR-SOURCE": {
+   "title": "Spring Boot source: the links of the actuator discovery page",
+   "url": "https://github.com/spring-projects/spring-boot/blob/3.5.x/spring-boot-project/spring-boot-actuator/src/main/java/org/springframework/boot/actuate/endpoint/web/EndpointLinksResolver.java"
+  },
+  "SPRING-CONFIG-QUICKSTART": {
+   "title": "Spring Cloud Config reference: Quick Start",
+   "url": "https://docs.spring.io/spring-cloud-config/reference/quickstart.html"
+  },
+  "SPRING-CONFIG-ENCRYPTION": {
+   "title": "Spring Cloud Config reference: Encryption and Decryption",
+   "url": "https://docs.spring.io/spring-cloud-config/reference/server/encryption-and-decryption.html"
+  },
+  "SPRING-CONFIG-SECURITY": {
+   "title": "Spring Cloud Config reference: Security",
+   "url": "https://docs.spring.io/spring-cloud-config/reference/server/security.html"
+  },
+  "SPRING-BOOT-ADMIN": {
+   "title": "Spring Boot Admin: source of the instances API",
+   "url": "https://github.com/codecentric/spring-boot-admin/blob/master/spring-boot-admin-server/src/main/java/de/codecentric/boot/admin/server/web/InstancesController.java"
+  },
+  "CWE-528": {
+   "title": "CWE-528: Exposure of Core Dump File to an Unauthorized Control Sphere",
+   "url": "https://cwe.mitre.org/data/definitions/528.html"
+  },
+  "CWE-522": {
+   "title": "CWE-522: Insufficiently Protected Credentials",
+   "url": "https://cwe.mitre.org/data/definitions/522.html"
+  },
+  "CWE-306": {
+   "title": "CWE-306: Missing Authentication for Critical Function",
+   "url": "https://cwe.mitre.org/data/definitions/306.html"
   }
  },
  "groups": {
@@ -150,13 +198,195 @@
    "family": "exposure",
    "read": [
     "SPRING-ACTUATOR",
+    "SPRING-ACTUATOR-SOURCE",
     "WSTG-v42-CONF-05",
-    "CWE-497"
+    "CWE-497",
+    "CWE-528"
    ],
    "maps": {
     "iso27002": [
      "8.9",
      "8.3"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "attack": [
+     "T1592",
+     "T1529"
+    ],
+    "owasp-top10": [
+     "A02:2025"
+    ],
+    "owasp-api": [
+     "API8:2023"
+    ],
+    "owasp-wstg": [
+     "WSTG-v42-CONF-05"
+    ],
+    "cwe": [
+     "CWE-497",
+     "CWE-528"
+    ]
+   },
+   "title": {
+    "en": "Management endpoints open to anyone",
+    "fr": "Points de gestion ouverts à tous"
+   },
+   "goal": {
+    "en": "The management endpoints of the application do not answer a caller with no token.",
+    "fr": "Les points de gestion de l'application ne répondent pas à un appelant sans jeton."
+   },
+   "how": {
+    "en": "The environment and the configuration endpoints of the framework are read with no token. An answer counts only when its body has the shape of that endpoint. Then the index of the management endpoints is read once. What it lists is named, and never called: a heap dump or a shutdown is not asked for.",
+    "fr": "Les points environnement et configuration du framework sont lus sans jeton. Une réponse ne compte que si son corps a la forme de ce point. Puis l'index des points de gestion est lu une fois. Ce qu'il liste est nommé, et jamais appelé : un dump mémoire ou un arrêt n'est pas demandé."
+   },
+   "attack": {
+    "en": "These endpoints list the settings of the application: the names of its properties, its data sources, its internal addresses. Values are masked by default, but the names alone tell an attacker where to look, and a setting changed for convenience shows the values too. Other endpoints do more. A heap dump holds everything the application has in memory: passwords, tokens, sessions. Some stop the application, change its log levels or delete the sessions of its users. Some show the last requests of other users.",
+    "fr": "Ces points listent les réglages de l'application : les noms de ses propriétés, ses sources de données, ses adresses internes. Les valeurs sont masquées par défaut, mais les noms seuls disent à un attaquant où chercher, et un réglage changé par confort montre aussi les valeurs. D'autres points font plus. Un dump mémoire contient tout ce que l'application a en mémoire : mots de passe, jetons, sessions. Certains arrêtent l'application, changent ses niveaux de journalisation ou suppriment les sessions de ses utilisateurs. Certains montrent les dernières requêtes d'autres utilisateurs."
+   },
+   "control": {
+    "en": "Only the health endpoint is exposed, and the others ask for an operator account.",
+    "fr": "Seul le point de santé est exposé, et les autres demandent un compte d'exploitation."
+   },
+   "fix": {
+    "en": "Expose over HTTP only the endpoints that are used. Put the others behind authentication and the internal network. Keep the values masked.",
+    "fr": "N'exposer en HTTP que les points utilisés. Mettre les autres derrière une authentification et le réseau interne. Garder les valeurs masquées."
+   },
+   "limits": {
+    "en": "Read at the declared address, under /actuator, the default base path. A base path moved elsewhere, or a separate management port, is not read. An endpoint the index lists is exposed over HTTP. Whether it answers with no token is not tried for the endpoints that dump, stop or change: play that with the owner of the application, on a test instance. An index that was turned off lists nothing, and says nothing of what is exposed.",
+    "fr": "Lu à l'adresse déclarée, sous /actuator, le chemin de base par défaut. Un chemin de base déplacé, ou un port de gestion séparé, n'est pas lu. Un point que l'index liste est exposé en HTTP. Le fait qu'il réponde sans jeton n'est pas essayé pour les points qui font un dump, arrêtent ou modifient : à jouer avec le propriétaire de l'application, sur une instance de test. Un index désactivé ne liste rien, et ne dit rien de ce qui est exposé."
+   },
+   "fixBy": {
+    "spring": {
+     "en": "Spring Boot: keep management.endpoints.web.exposure.include to health, its default. Secure the other endpoints with Spring Security. Leave show-values to its default so that the values stay masked. Never expose heapdump, shutdown, loggers, sessions or httpexchanges to a caller with no operator role.",
+     "fr": "Spring Boot : garder management.endpoints.web.exposure.include à health, sa valeur par défaut. Protéger les autres points avec Spring Security. Laisser show-values à sa valeur par défaut pour que les valeurs restent masquées. Ne jamais exposer heapdump, shutdown, loggers, sessions ou httpexchanges à un appelant sans rôle d'exploitation."
+    }
+   },
+   "checks": {
+    "anonymous": {
+     "en": "no management endpoint answers without a token",
+     "fr": "aucun point de gestion ne répond sans jeton"
+    },
+    "reachable": {
+     "en": "the address answers",
+     "fr": "l'adresse répond"
+    },
+    "memory": {
+     "en": "the management index lists no endpoint that dumps the memory or the threads",
+     "fr": "l'index de gestion ne liste aucun point qui fait un dump de la mémoire ou des fils d'exécution"
+    },
+    "control": {
+     "en": "the management index lists no endpoint that stops or changes the application",
+     "fr": "l'index de gestion ne liste aucun point qui arrête ou modifie l'application"
+    },
+    "activity": {
+     "en": "the management index lists no endpoint that shows what users did",
+     "fr": "l'index de gestion ne liste aucun point qui montre ce que les utilisateurs ont fait"
+    }
+   }
+  },
+  "app.config": {
+   "severity": "high",
+   "family": "exposure",
+   "read": [
+    "SPRING-CONFIG-QUICKSTART",
+    "SPRING-CONFIG-SECURITY",
+    "SPRING-CONFIG-ENCRYPTION",
+    "WSTG-v42-CONF-05",
+    "CWE-306",
+    "CWE-522"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.9",
+     "8.3"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "attack": [
+     "T1552.001",
+     "T1213"
+    ],
+    "owasp-top10": [
+     "A02:2025"
+    ],
+    "owasp-api": [
+     "API8:2023"
+    ],
+    "owasp-wstg": [
+     "WSTG-v42-CONF-05"
+    ],
+    "cwe": [
+     "CWE-306",
+     "CWE-522",
+     "CWE-312"
+    ]
+   },
+   "title": {
+    "en": "Configuration server open to anyone",
+    "fr": "Serveur de configuration ouvert à tous"
+   },
+   "goal": {
+    "en": "The configuration server gives nothing to a caller with no credential.",
+    "fr": "Le serveur de configuration ne donne rien à un appelant sans identifiant."
+   },
+   "how": {
+    "en": "The configuration every application shares is asked for with no credential, at the address the server serves it. An answer counts only when its body has the shape of a configuration. Its content is screened for secrets of a known shape: the kind is named, never the value. Then the state of the encryption endpoints is read. Nothing is sent to encrypt or to decrypt.",
+    "fr": "La configuration que toutes les applications partagent est demandée sans identifiant, à l'adresse où le serveur la sert. Une réponse ne compte que si son corps a la forme d'une configuration. Son contenu passe par l'écran de secrets : le type est nommé, jamais la valeur. Puis l'état des points de chiffrement est lu. Rien n'est envoyé à chiffrer ni à déchiffrer."
+   },
+   "attack": {
+    "en": "A configuration server holds the settings of every application it serves: database addresses and passwords, keys of other services, internal addresses. Whoever can ask it reads them all, for any application and any environment, by changing two words in the address. Its encryption endpoints are written for operators: open to anyone, they let a caller who found an encrypted value ask the server to decrypt it.",
+    "fr": "Un serveur de configuration contient les réglages de chaque application qu'il sert : adresses et mots de passe de bases, clés d'autres services, adresses internes. Qui peut l'interroger les lit tous, pour n'importe quelle application et n'importe quel environnement, en changeant deux mots de l'adresse. Ses points de chiffrement sont faits pour les exploitants : ouverts à tous, ils permettent à un appelant qui a trouvé une valeur chiffrée de demander au serveur de la déchiffrer."
+   },
+   "control": {
+    "en": "The server asks every caller for a credential, and is reachable from the applications only.",
+    "fr": "Le serveur demande un identifiant à chaque appelant, et n'est joignable que depuis les applications."
+   },
+   "fix": {
+    "en": "Put the server behind authentication, with one credential per application, and close it at the network level to everything but the applications. If it answered with no credential, treat what it served as known: change the secrets the report names first, then the others. Keep secrets in a vault, or encrypted in the repository.",
+    "fr": "Mettre le serveur derrière une authentification, avec un identifiant par application, et le fermer au niveau réseau à tout sauf aux applications. S'il a répondu sans identifiant, considérer ce qu'il a servi comme connu : changer d'abord les secrets que le rapport nomme, puis les autres. Garder les secrets dans un coffre, ou chiffrés dans le dépôt."
+   },
+   "limits": {
+    "en": "Read at the declared address, with no prefix, for the shared name `application` and the profile `default`. A server under a prefix, or one that serves only named applications, is not read. The state of the encryption endpoints says they answer: whether the server would decrypt for this caller is not tried.",
+    "fr": "Lu à l'adresse déclarée, sans préfixe, pour le nom partagé `application` et le profil `default`. Un serveur sous un préfixe, ou qui ne sert que des applications nommées, n'est pas lu. L'état des points de chiffrement dit qu'ils répondent : le fait que le serveur déchiffre pour cet appelant n'est pas essayé."
+   },
+   "fixBy": {
+    "spring-cloud-config": {
+     "en": "Spring Cloud Config: secure the server with Spring Security (HTTP Basic once it is on the classpath). Give each application its own account and limit what it may ask for. Secure /encrypt and /decrypt, or remove the key from a server that does not need to decrypt.",
+     "fr": "Spring Cloud Config : protéger le serveur avec Spring Security (HTTP Basic dès qu'il est sur le classpath). Donner à chaque application son propre compte et limiter ce qu'elle peut demander. Protéger /encrypt et /decrypt, ou retirer la clé d'un serveur qui n'a pas besoin de déchiffrer."
+    }
+   },
+   "checks": {
+    "anonymous": {
+     "en": "the server gives no configuration without a credential",
+     "fr": "le serveur ne donne aucune configuration sans identifiant"
+    },
+    "crypto": {
+     "en": "the encryption endpoints do not answer without a credential",
+     "fr": "les points de chiffrement ne répondent pas sans identifiant"
+    },
+    "reachable": {
+     "en": "the address answers",
+     "fr": "l'adresse répond"
+    }
+   }
+  },
+  "app.admin": {
+   "severity": "high",
+   "family": "exposure",
+   "read": [
+    "SPRING-BOOT-ADMIN",
+    "WSTG-v42-CONF-05",
+    "CWE-306",
+    "CWE-497"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.9",
+     "8.3",
+     "8.2"
     ],
     "dora": [
      "art9"
@@ -174,47 +404,48 @@
      "WSTG-v42-CONF-05"
     ],
     "cwe": [
+     "CWE-306",
      "CWE-497"
     ]
    },
    "title": {
-    "en": "Management endpoints open to anyone",
-    "fr": "Points de gestion ouverts à tous"
+    "en": "Administration console of the applications open to anyone",
+    "fr": "Console d'administration des applications ouverte à tous"
    },
    "goal": {
-    "en": "The management endpoints of the application do not answer a caller with no token.",
-    "fr": "Les points de gestion de l'application ne répondent pas à un appelant sans jeton."
+    "en": "The administration console lists nothing to a caller with no credential.",
+    "fr": "La console d'administration ne liste rien à un appelant sans identifiant."
    },
    "how": {
-    "en": "The environment and the configuration endpoints of the framework are read with no token. An answer counts only when its body has the shape of that endpoint.",
-    "fr": "Les points environnement et configuration du framework sont lus sans jeton. Une réponse ne compte que si son corps a la forme de ce point."
+    "en": "The list of the registered applications is asked for with no credential. An answer counts only when its body has the shape of that list. Nothing is registered, removed or forwarded.",
+    "fr": "La liste des applications enregistrées est demandée sans identifiant. Une réponse ne compte que si son corps a la forme de cette liste. Rien n'est enregistré, retiré ni relayé."
    },
    "attack": {
-    "en": "These endpoints list the settings of the application: the names of its properties, its data sources, its internal addresses. Values are masked by default, but the names alone tell an attacker where to look, and a setting changed for convenience shows the values too.",
-    "fr": "Ces points listent les réglages de l'application : les noms de ses propriétés, ses sources de données, ses adresses internes. Les valeurs sont masquées par défaut, mais les noms seuls disent à un attaquant où chercher, et un réglage changé par confort montre aussi les valeurs."
+    "en": "The console knows every application registered with it, and the address of its management endpoints. Read by anyone, the list is a map of the inside. The console also forwards calls to the management endpoints of each application: a caller who reaches it with no credential may reach them through it, from a place the applications trust.",
+    "fr": "La console connaît chaque application enregistrée, et l'adresse de ses points de gestion. Lue par n'importe qui, la liste est une carte de l'intérieur. La console relaie aussi les appels vers les points de gestion de chaque application : un appelant qui l'atteint sans identifiant peut les atteindre à travers elle, depuis un endroit auquel les applications font confiance."
    },
    "control": {
-    "en": "Only the health endpoint is exposed, and the others ask for an operator account.",
-    "fr": "Seul le point de santé est exposé, et les autres demandent un compte d'exploitation."
+    "en": "The console asks every caller for an operator account, and is reachable from the internal network only.",
+    "fr": "La console demande un compte d'exploitation à chaque appelant, et n'est joignable que depuis le réseau interne."
    },
    "fix": {
-    "en": "Expose over HTTP only the endpoints that are used. Put the others behind authentication and the internal network. Keep the values masked.",
-    "fr": "N'exposer en HTTP que les points utilisés. Mettre les autres derrière une authentification et le réseau interne. Garder les valeurs masquées."
+    "en": "Put the console behind authentication with an operator role, and close it at the network level. Then check the management endpoints of each application: they must ask for a credential from the console too.",
+    "fr": "Mettre la console derrière une authentification avec un rôle d'exploitation, et la fermer au niveau réseau. Puis vérifier les points de gestion de chaque application : ils doivent demander un identifiant à la console aussi."
    },
    "limits": {
-    "en": "Read at the declared address, under /actuator, the default base path. A base path moved elsewhere, or a separate management port, is not read.",
-    "fr": "Lu à l'adresse déclarée, sous /actuator, le chemin de base par défaut. Un chemin de base déplacé, ou un port de gestion séparé, n'est pas lu."
+    "en": "Read at the declared address, at /instances. A console under another path is not read. A console with no application registered answers an empty list, which does not count. The forwarding to the management endpoints is not tried.",
+    "fr": "Lu à l'adresse déclarée, sur /instances. Une console sous un autre chemin n'est pas lue. Une console sans application enregistrée répond une liste vide, qui ne compte pas. Le relais vers les points de gestion n'est pas essayé."
    },
    "fixBy": {
-    "spring": {
-     "en": "Spring Boot: keep management.endpoints.web.exposure.include to health, its default. Secure the other endpoints with Spring Security. Leave show-values to its default so that the values stay masked.",
-     "fr": "Spring Boot : garder management.endpoints.web.exposure.include à health, sa valeur par défaut. Protéger les autres points avec Spring Security. Laisser show-values à sa valeur par défaut pour que les valeurs restent masquées."
+    "spring-boot-admin": {
+     "en": "Spring Boot Admin: add Spring Security to the server and require a role on every path but its login and its static files. Register the applications with credentials for their management endpoints.",
+     "fr": "Spring Boot Admin : ajouter Spring Security au serveur et exiger un rôle sur chaque chemin sauf sa connexion et ses fichiers statiques. Enregistrer les applications avec des identifiants pour leurs points de gestion."
     }
    },
    "checks": {
     "anonymous": {
-     "en": "no management endpoint answers without a token",
-     "fr": "aucun point de gestion ne répond sans jeton"
+     "en": "the console lists no application without a credential",
+     "fr": "la console ne liste aucune application sans identifiant"
     },
     "reachable": {
      "en": "the address answers",
@@ -545,6 +776,163 @@
    ]
   },
   {
+   "id": "application.manage.index",
+   "group": "app.manage",
+   "needs": [
+    "root"
+   ],
+   "selectedBy": [
+    "spring"
+   ],
+   "kind": "http",
+   "unreachable": "reachable",
+   "request": {
+    "method": "GET",
+    "at": "root",
+    "path": "/actuator",
+    "note": "the index of the management endpoints, with no token"
+   },
+   "rules": [
+    {
+     "key": "memory",
+     "noKey": [
+      "heapdump",
+      "threaddump"
+     ],
+     "under": "_links",
+     "held": "KEYS_NOT_LISTED",
+     "failed": "KEYS_LISTED"
+    },
+    {
+     "key": "control",
+     "noKey": [
+      "shutdown",
+      "loggers",
+      "sessions"
+     ],
+     "under": "_links",
+     "held": "KEYS_NOT_LISTED",
+     "failed": "KEYS_LISTED"
+    },
+    {
+     "key": "activity",
+     "noKey": [
+      "httpexchanges",
+      "auditevents",
+      "logfile"
+     ],
+     "under": "_links",
+     "held": "KEYS_NOT_LISTED",
+     "failed": "KEYS_LISTED"
+    }
+   ]
+  },
+  {
+   "id": "application.config.served",
+   "group": "app.config",
+   "needs": [
+    "root"
+   ],
+   "selectedBy": [
+    "spring-cloud-config"
+   ],
+   "kind": "http",
+   "unreachable": "reachable",
+   "request": {
+    "method": "GET",
+    "at": "root",
+    "note": "the shared configuration, with no credential",
+    "pathsBy": {
+     "spring-cloud-config": [
+      {
+       "path": "/application/default",
+       "has": "propertySources"
+      }
+     ]
+    }
+   },
+   "rules": [
+    {
+     "key": "anonymous",
+     "noAnswer": "2xx",
+     "grants": "read_all_settings",
+     "held": "NOTHING_ANSWERS",
+     "failed": "PATHS_ANSWER",
+     "secret": "SECRET_SERVED_CLEAR"
+    }
+   ]
+  },
+  {
+   "id": "application.config.crypto",
+   "group": "app.config",
+   "needs": [
+    "root"
+   ],
+   "selectedBy": [
+    "spring-cloud-config"
+   ],
+   "kind": "http",
+   "unreachable": "reachable",
+   "request": {
+    "method": "GET",
+    "at": "root",
+    "note": "the state of the encryption endpoints, with no credential",
+    "pathsBy": {
+     "spring-cloud-config": [
+      {
+       "path": "/encrypt/status",
+       "has": "\"status\":\"OK\""
+      }
+     ]
+    }
+   },
+   "rules": [
+    {
+     "key": "crypto",
+     "noAnswer": "2xx",
+     "held": "NOTHING_ANSWERS",
+     "failed": "PATHS_ANSWER"
+    }
+   ]
+  },
+  {
+   "id": "application.admin.instances",
+   "group": "app.admin",
+   "needs": [
+    "root"
+   ],
+   "selectedBy": [
+    "spring-boot-admin"
+   ],
+   "kind": "http",
+   "unreachable": "reachable",
+   "request": {
+    "method": "GET",
+    "at": "root",
+    "note": "the list of the registered applications, with no credential",
+    "headers": {
+     "accept": "application/json"
+    },
+    "pathsBy": {
+     "spring-boot-admin": [
+      {
+       "path": "/instances",
+       "has": "healthUrl"
+      }
+     ]
+    }
+   },
+   "rules": [
+    {
+     "key": "anonymous",
+     "noAnswer": "2xx",
+     "grants": "read_app_inventory",
+     "held": "NOTHING_ANSWERS",
+     "failed": "PATHS_ANSWER"
+    }
+   ]
+  },
+  {
    "id": "application.docs",
    "group": "app.docs",
    "needs": [
@@ -658,6 +1046,14 @@
   "change_a_query": {
    "en": "Change a query the application sends to its database, to read or change rows the caller may not.",
    "fr": "Changer une requête que l'application envoie à sa base, pour lire ou modifier des lignes que l'appelant ne devrait pas."
+  },
+  "read_all_settings": {
+   "en": "Read the configuration of every application the server serves, with the secrets kept there.",
+   "fr": "Lire la configuration de chaque application que le serveur sert, avec les secrets qui s'y trouvent."
+  },
+  "read_app_inventory": {
+   "en": "Know every registered application, and the address of its management endpoints.",
+   "fr": "Connaître chaque application enregistrée, et l'adresse de ses points de gestion."
   }
  },
  "chains": [

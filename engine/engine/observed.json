@@ -208,6 +208,15 @@
    "fr": "Chemins qui répondent",
    "proof": "proven"
   },
+  "KEYS_LISTED": {
+   "en": "Listed by the index, not called",
+   "fr": "Listé par l'index, non appelé",
+   "proof": "declared"
+  },
+  "KEYS_NOT_LISTED": {
+   "en": "Not listed by the index",
+   "fr": "Non listé par l'index"
+  },
   "LOGIN_REACHABLE": {
    "en": "Management login reachable",
    "fr": "Connexion d'administration joignable",
@@ -579,6 +588,10 @@
   "paths": {
    "en": "paths",
    "fr": "chemins"
+  },
+  "listed": {
+   "en": "listed",
+   "fr": "listés"
   },
   "secrets": {
    "en": "secrets",

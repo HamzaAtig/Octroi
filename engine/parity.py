@@ -27,7 +27,8 @@ import training  # noqa: E402
 from engine import core  # noqa: E402
 
 # The weaknesses of the layers the Go engine plays today.
-PORTED_WEAK = ["banner", "stacktrace", "headers", "trace", "manager", "git", "env-file", "key-file", "actuator", "api-docs", "cors", "no-csp",
+PORTED_WEAK = ["banner", "stacktrace", "headers", "trace", "manager", "git", "env-file", "key-file", "actuator", "actuator-index", "config-server", "config-crypto",
+               "boot-admin", "api-docs", "cors", "no-csp",
                "vectors-open", "model-open", "behind-open", "forwarded-host", "db-dump", "db-file", "db-console", "store-open"]
 # The weaknesses of identity the ported checks read: each names its control, its attack and its variant.
 IDENTITY_WEAK = ["admin-user", "admin-open", "tenant-open", "tenant-named", "head-open", "write-open", "path-slash", "null-token",

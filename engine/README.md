@@ -101,7 +101,7 @@ the file says how each framework was read. The words of the schema follow ISO/IE
 (layers, technologies), threat (attack), vulnerability (a failed check), control, treatment (fix),
 consequence (capability), risk scenario (chain).
 
-Written today: 47 checks in 41 groups, on the nine layers of the catalogue: survey, hosting, server,
+Written today: 51 checks in 43 groups, on the nine layers of the catalogue: survey, hosting, server,
 front, identity, application, database, AI stack and model. On the server one check reads the
 transport of the first declared https address (below). On the front the checks read whether the
 server answers around it and whether a forwarded host is trusted from anyone. On the application one
@@ -238,23 +238,54 @@ What it does not do: it tries no secret, it does not say whether a key is still 
 the shapes of its reference. A secret of another shape is served without being named, and the file is
 still reported as served.
 
+## Spring: the index, the configuration server, the console
+
+Three Spring products are read with no token, each only when the target declares it.
+
+`spring`: the check `application.manage.index` reads the discovery page of Spring Boot, `GET /actuator`,
+once. That page links every exposed endpoint under `_links`. The check names what it lists, in three
+verdicts: endpoints that dump (`heapdump`, `threaddump`), endpoints that stop or change (`shutdown`,
+`loggers`, `sessions`), endpoints that show what users did (`httpexchanges`, `auditevents`, `logfile`).
+None of them is called: asking for a heap dump makes one, and a shutdown is a POST. So the verdict
+fails with `KEYS_LISTED`, its proof level is `declared`, and it grants no capability. A rule written as
+data asks for this with `noKey` and `under`: the answer is not a JSON object that lists one of these
+keys under that key.
+
+`spring-cloud-config`: `application.config.served` asks for `/application/default`, the configuration
+every application shares. An answer counts when it has the shape of a configuration, and its body goes
+through the screen of secrets. `application.config.crypto` reads `GET /encrypt/status`. Nothing is sent
+to `/encrypt` or `/decrypt`.
+
+`spring-boot-admin`: `application.admin.instances` asks for `GET /instances`, the list of the registered
+applications with the address of their management endpoints. Nothing is registered or removed, and the
+forwarding to the endpoints of an application is not tried.
+
+Each path and each key was read on its source before it was written: the Spring Boot reference and the
+source of its links resolver, the Spring Cloud Config reference and the source of its encryption
+controller, the source of the Spring Boot Admin instances controller. The references are in the pack.
+
+What it does not do: a management base path moved away from `/actuator`, a separate management port, a
+configuration server under a prefix and a console under another path are not read. A discovery page
+turned off lists nothing, and that says nothing of what is exposed. These checks were played on the
+practice target only: no real Spring Boot, Spring Cloud Config or Spring Boot Admin instance was run.
+
 ## What was measured
 
 The practice target shares the assumptions of the engine: a refusal is a 401, an address that does not
 exist is a 404, the same request gets the same body. A real deployment breaks each of them. So
-`measure.py` plays the hardened target and each of its 60 weaknesses again behind five conditions, and
-counts every verdict against what was expected. 366 campaigns, 73 checks, played on 2027-01-01:
+`measure.py` plays the hardened target and each of its 64 weaknesses again behind five conditions, and
+counts every verdict against what was expected. 390 campaigns, 79 checks, played on 2027-01-01:
 
 ![The measure: the practice target behind each condition, the real instances, and what the counts feed](../docs/img/measure.svg)
 
 | Condition | Found | Missed | Failed with nothing open | No verdict |
 |---|---|---|---|---|
-| The practice target as it is | 68 | 0 | 0 | 16 |
-| `soft-refusal`: a refusal is answered 200, with its error in the body | 67 | 0 | 0 | 76 |
-| `catch-all`: an address that does not exist is answered 200 | 67 | 0 | 0 | 137 |
-| `dynamic-body`: every answer carries a value that changes | 65 | 0 | 0 | 195 |
-| `expired-tokens`: the tokens of the test accounts are expired | 48 | 0 | 0 | 1101 |
-| `waf`: a front answers 403 to everything after 60 requests | 23 | 0 | 0 | 3027 |
+| The practice target as it is | 74 | 0 | 0 | 16 |
+| `soft-refusal`: a refusal is answered 200, with its error in the body | 73 | 0 | 0 | 80 |
+| `catch-all`: an address that does not exist is answered 200 | 73 | 0 | 0 | 145 |
+| `dynamic-body`: every answer carries a value that changes | 71 | 0 | 0 | 207 |
+| `expired-tokens`: the tokens of the test accounts are expired | 54 | 0 | 0 | 1173 |
+| `waf`: a front answers 403 to everything after 60 requests | 23 | 0 | 0 | 3612 |
 
 Missed is a false negative: the weakness was open and its check held. Failed with nothing open is a
 false positive. No verdict means the check said a limit, or was not played. The first run of this
@@ -513,7 +544,7 @@ same `observed.json` (`engine/`): a pack is written once.
 |---|---|---|
 | Catalogue | The packs, their checks of shape, the frameworks, the closed list of observations | The French guide of the battery (`build_fr.py`) |
 | Rules of a request | Scope, rate, no redirect followed, the record without secrets | |
-| Checks | The 18 checks written as data, the 2 of the survey, 10 of identity (entry, issuer, OpenID metadata and flows, token hygiene, audience, admin and tenant rights, the closed door, clean refusal), the protected route asked at the direct address, and the transport of an https address: 32 of 47 | The 5 that forge a token, the 2 of the single-sign-on return address, the 7 that speak to an assistant, and the one that sends injection payloads over declared fields |
+| Checks | The 22 checks written as data, the 2 of the survey, 10 of identity (entry, issuer, OpenID metadata and flows, token hygiene, audience, admin and tenant rights, the closed door, clean refusal), the protected route asked at the direct address, and the transport of an https address: 36 of 51 | The 5 that forge a token, the 2 of the single-sign-on return address, the 7 that speak to an assistant, and the one that sends injection payloads over declared fields |
 | Steering | The engine alone, a person who chooses, retest | A model that may add checks |
 | Around a campaign | Attack paths | The console server, the ledger, the tickets, the practice target |
 

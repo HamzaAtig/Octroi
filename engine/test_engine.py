@@ -80,7 +80,7 @@ class IdentityTest(unittest.TestCase):
     def test_the_hardened_target_holds_everywhere(self):
         target, result = self.played()
         self.assertEqual([], [v for v in result["verdicts"] if not v["ok"]])
-        self.assertEqual(73, result["total"])
+        self.assertEqual(79, result["total"])
         self.assertEqual([], result["capabilities"])
         self.assertEqual([], [row for row in result["plan"] if row["state"] != "played"])
 
@@ -921,6 +921,39 @@ class MeasureTest(unittest.TestCase):
         repository = seen_in(self.played(["git"]), "no Git repository is served")
         self.assertEqual(("FILES_SERVED", False), (repository["code"], "secrets" in repository["values"]))
 
+    def test_the_management_index_is_read_and_what_it_lists_is_never_called(self):
+        result = self.played(["actuator-index"])
+        self.assertEqual({("app.manage", "memory"), ("app.manage", "control"), ("app.manage", "activity")}, failed(result))
+        seen = {v["name"]: v for v in result["verdicts"] if v["finding"] == "app.manage" and not v["ok"]}
+        memory = seen[NAMES["app.manage", "memory"]]
+        self.assertEqual(("KEYS_LISTED", ["heapdump", "threaddump"]), (memory["observed"]["code"], memory["observed"]["values"]["listed"]))
+        self.assertEqual(["shutdown", "loggers"], seen[NAMES["app.manage", "control"]]["observed"]["values"]["listed"])
+        # The index says an endpoint is exposed. Nobody called it: the proof level says so, and no capability is claimed.
+        self.assertEqual({"declared"}, {v["proof"] for v in seen.values()})
+        self.assertEqual([], result["capabilities"])
+        # Nothing that dumps, stops or changes was asked for, with any method.
+        asked = {e["url"].split("/actuator", 1)[1] for e in result["evidence"] if "/actuator" in e["url"]}
+        self.assertEqual({"", "/env", "/configprops"}, asked)
+        # An index that lists the health endpoint only holds, and so does a server that answers any address with a page.
+        self.assertEqual(set(), failed(self.played()))
+        self.assertEqual(set(), {key for key in failed(self.played(adverse=["catch-all"])) if key[0] == "app.manage"})
+
+    def test_a_configuration_server_and_an_administration_console_are_read_with_no_credential(self):
+        result = self.played(["config-server", "config-crypto", "boot-admin"])
+        self.assertEqual({("app.config", "anonymous"), ("app.config", "crypto"), ("app.admin", "anonymous")}, failed(result))
+        self.assertEqual({("read_all_settings", "app.config"), ("read_app_inventory", "app.admin")},
+                         {(c["id"], c["by"]) for c in result["capabilities"]})
+        # Reads only: nothing is sent to encrypt or to decrypt, nothing is registered.
+        sent = {(e["method"], e["url"].rsplit("/", 2)[-2] + "/" + e["url"].rsplit("/", 1)[-1]) for e in result["evidence"]
+                if any(word in e["url"] for word in ("/encrypt", "/decrypt", "/instances", "/application/"))}
+        self.assertEqual({"GET"}, {method for method, _ in sent})
+        self.assertFalse([path for _, path in sent if "decrypt" in path])
+        # Nobody declared these products: nothing is asked of them.
+        stack = [t for t in training.target_of.__defaults__[2] if not t.startswith("spring-")]
+        plan = {row["check"]: row["state"] for row in self.played(["config-server", "boot-admin"], stack=stack)["plan"]}
+        self.assertEqual({"skipped"}, {plan[check] for check in ("application.config.served", "application.config.crypto",
+                                                                  "application.admin.instances")})
+
     def test_the_screen_names_a_kind_and_leaves_a_placeholder_alone(self):
         self.assertEqual(["private-key"], secrets.kinds_in(training.KEY_STAND_IN))
         self.assertEqual("<masked>", secrets.mask(" ".join(training.KEY_STAND_IN.split())))
@@ -986,7 +1019,7 @@ class MeasureTest(unittest.TestCase):
         self.assertEqual(set(measure.CONDITIONS), set(kept["conditions"]))
         for condition, counts in kept["summary"].items():
             self.assertEqual((0, 0), (counts["false"], counts["miss"]), condition)
-        self.assertEqual(68, kept["summary"]["none"]["hit"])                # every weakness of the practice target
+        self.assertEqual(74, kept["summary"]["none"]["hit"])                # every weakness of the practice target
         # The product signatures, on the real instances: each said what its setting calls for.
         real = kept["real"]["instances"]
         self.assertGreaterEqual(len(real), 9)
@@ -1069,7 +1102,7 @@ class CampaignTest(unittest.TestCase):
         self.assertEqual(1, len(written))
         with open(os.path.join(self.target.folder, written[0])) as f:
             result = json.load(f)
-        self.assertEqual(("campaign", "Practice target", 72), (result["kind"], result["target"]["name"], result["passed"]))
+        self.assertEqual(("campaign", "Practice target", 78), (result["kind"], result["target"]["name"], result["passed"]))
         self.assertFalse(self.target.token in out.stdout + json.dumps(result))
 
     def test_the_human_mode_pauses_with_a_plan_and_plays_only_the_chosen_checks(self):
@@ -1575,6 +1608,10 @@ class PackTest(unittest.TestCase):
         self.assertIn("sends no credential", broken(lambda p: p["checks"][0]["request"].update(headers={"authorization": "Bearer x"})))
         self.assertIn("bodyLacks names a word", broken(
             lambda p: p["checks"][0].update(rules=[{"key": p["checks"][0]["rules"][0]["key"], "bodyLacks": ""}])))
+        self.assertIn("noKey goes with under", broken(
+            lambda p: p["checks"][0].update(rules=[{"key": p["checks"][0]["rules"][0]["key"], "noKey": ["shutdown"]}])))
+        self.assertIn("noKey lists keys", broken(
+            lambda p: p["checks"][0].update(rules=[{"key": p["checks"][0]["rules"][0]["key"], "noKey": [], "under": "_links"}])))
         self.assertIn("in two languages", broken(lambda p: p.update(capabilities=["fly"])))
         self.assertIn("unknown capability", broken(lambda p: p.update(chains=[{"id": "x", "title": {"en": "x", "fr": "x"}, "techs": [], "links": [
             {"cap": "fly", "by": "srv.extra"}, {"cap": "forge_token", "by": "id.jwt.weak"}]}])))
@@ -1612,7 +1649,7 @@ class PackTest(unittest.TestCase):
         stack = campaign.catalogue()
         self.assertEqual(["hosting", "server", "front", "identity", "application", "database", "ai", "model"],
                          [layer["id"] for layer in stack["layers"]])
-        self.assertEqual(55, len(stack["technologies"]))
+        self.assertEqual(57, len(stack["technologies"]))
         granted = set(core.CATALOGUE.capabilities)
         with open(os.path.join(HERE, "engine", "identity.py")) as f:
             self.assertTrue(set(__import__("re").findall(r'grants="([a-z_]+)"', f.read())) <= granted)

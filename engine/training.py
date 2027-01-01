@@ -56,6 +56,10 @@ WEAKNESSES = {
     "env-file": "an environment file is served at /.env",
     "key-file": "a private key file is served at /id_rsa (a stand-in: the shape of a key, not a key)",
     "actuator": "the management endpoints answer without a token",
+    "actuator-index": "the management index lists endpoints that dump, stop and show what users did",
+    "config-server": "a configuration server gives the shared configuration without a credential",
+    "config-crypto": "the encryption endpoints of a configuration server answer without a credential",
+    "boot-admin": "an administration console lists the registered applications without a credential",
     "api-docs": "the description of the API is given without a token",
     "cors": "any origin is allowed by name, with credentials",
     "no-csp": "the answers carry no content security policy",
@@ -125,6 +129,10 @@ EXPECTED = {
     "env-file": {("host.files", "environment")},
     "key-file": {("host.files", "keyfile")},
     "actuator": {("app.manage", "anonymous")},
+    "actuator-index": {("app.manage", "memory"), ("app.manage", "control"), ("app.manage", "activity")},
+    "config-server": {("app.config", "anonymous")},
+    "config-crypto": {("app.config", "crypto")},
+    "boot-admin": {("app.admin", "anonymous")},
     "api-docs": {("app.docs", "public")},
     "cors": {("app.cors", "origin")},
     "no-csp": {("app.csp", "policy")},
@@ -804,11 +812,25 @@ def handler(practice):
             anonymous = {"/actuator/env": ("actuator", {"activeProfiles": ["practice"], "defaultProfiles": ["default"], "propertySources": []}),
                          "/actuator/configprops": ("actuator", {"contexts": {"application": {"beans": {}}}}),
                          "/v3/api-docs": ("api-docs", {"openapi": "3.0.1", "paths": {"/api/me": {}, "/admin/status": {}}})}
+            anonymous.update({
+                "/application/default": ("config-server", {"name": "application", "profiles": ["default"], "label": None, "version": None,
+                                                           "state": None, "propertySources": [{"name": "practice", "source": {"app.mode": "practice"}}]}),
+                # Written as the real server writes it, with no space: the check reads that exact shape.
+                "/encrypt/status": ("config-crypto", '{"status":"OK"}'),
+                "/instances": ("boot-admin", [{"id": "practice", "version": 1, "registered": True, "registration": {
+                    "name": "practice", "managementUrl": "http://practice.invalid/actuator", "healthUrl": "http://practice.invalid/actuator/health",
+                    "serviceUrl": "http://practice.invalid/", "source": "http-api", "metadata": {}}}])})
             if path in anonymous:
                 weak, body = anonymous[path]
                 if weak in practice.weak:
                     return self.reply(200, body) or True
                 return self.reply(401, {"error": "unauthorized"}, headers=[("WWW-Authenticate", "Bearer")]) or True
+            if path == "/actuator":
+                # The index answers anyone, as the framework does by default. Hardened, it lists the health endpoint only.
+                listed = ["health"] + (["heapdump", "threaddump", "shutdown", "loggers", "httpexchanges"] if "actuator-index" in practice.weak else [])
+                links = {"self": {"href": practice.base + "/actuator", "templated": False}}
+                links.update({name: {"href": f"{practice.base}/actuator/{name}", "templated": False} for name in listed})
+                return self.reply(200, {"_links": links}) or True
             # The database of the practice target is a real one, embedded: SQLite. Its dump and its file are
             # served only when their weakness is open.
             if path in ("/backup.sql", "/db.sqlite3"):
@@ -944,7 +966,8 @@ def practice_injection():
 
 
 def target_of(practice, token_file, other_file="", tenant_file="", stack=("jwt", "oidc", "sso", "java", "tomcat", "spring", "jsp", "qdrant", "ollama",
-                                                               "apigee", "sqlite", "h2", "elasticsearch"), probes_file="", ingest_file="", injection_file=""):
+                                                               "apigee", "sqlite", "h2", "elasticsearch", "spring-cloud-config",
+                                                               "spring-boot-admin"), probes_file="", ingest_file="", injection_file=""):
     """The practice target, described the way a person would describe it on the Targets page."""
     accounts = [{"name": "alice", "role": "user", "tenant": "", "secretRef": "file:" + token_file}]
     if other_file:

@@ -3,6 +3,7 @@ package campaign
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -174,6 +175,17 @@ func httpPlay(check *catalogue.Check) Play {
 				}
 				ok = !strings.Contains(strings.ToLower(body), strings.ToLower(*rule.BodyLacks))
 				fallback = observed.WordFound
+			case rule.NoKey != nil:
+				// A refusal reads as nothing listed, whatever its status says.
+				listed := []string{}
+				if answer != nil && answer.Status/100 == 2 && !run.Declined(answer) {
+					listed = listedKeys(answer.Body, *rule.Under, rule.NoKey)
+				}
+				ok = len(listed) == 0
+				if !ok {
+					values = []observed.Pair{observed.V(observed.NameListed, listed)}
+				}
+				fallback = observed.KeysListed
 			case rule.NoAnswer != nil:
 				found := []pathAnswer{}
 				wordless := false
@@ -280,4 +292,23 @@ func randomHex(bytes int) string {
 	raw := make([]byte, bytes)
 	_, _ = rand.Read(raw)
 	return hex.EncodeToString(raw)
+}
+
+// listedKeys gives the keys of the list that a JSON answer holds in its object `under`, in the order of the list.
+func listedKeys(body, under string, keys []string) []string {
+	found := []string{}
+	var index map[string]json.RawMessage
+	if json.Unmarshal([]byte(body), &index) != nil {
+		return found
+	}
+	var inside map[string]json.RawMessage
+	if json.Unmarshal(index[under], &inside) != nil {
+		return found
+	}
+	for _, key := range keys {
+		if _, ok := inside[key]; ok {
+			found = append(found, key)
+		}
+	}
+	return found
 }
