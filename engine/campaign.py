@@ -65,6 +65,7 @@ def preview(target, layers=LAYERS):
         by = sorted(set(entry["selectedBy"]) & run.declared)
         rows.append({"check": entry["id"], "group": entry["group"], "layer": entry["layer"], "selectedBy": by,
                      "always": not entry["selectedBy"], "candidates": list(entry["selectedBy"]), "missing": missing,
+                     "optional": entry["optional"],
                      "state": "missing" if missing else "ready" if by or not entry["selectedBy"] else "discovery"})
     return {"blocked": blocked(target), "layers": [{"id": layer, "written": layer in LAYERS} for layer in catalogue_layers()],
             "checks": rows, "notes": run.notes}
@@ -122,7 +123,9 @@ def wait_for_plan(run, results, say):
         pass
     if not line.strip():                              # no answer (the process was resumed with nothing): play all
         return None
-    chosen = set(json.loads(line).get("checks") or [])
+    shown = {row["check"] for row in plan["checks"]} | {row["check"] for row in more}
+    # Nobody adds a check the packs lack, or one that was not shown: what was not shown follows below.
+    chosen = set(json.loads(line).get("checks") or []) & shown
     added = chosen & {row["check"] for row in more}
     run.forced.update({check: "human" for check in added})
     kept = chosen & {row["check"] for row in plan["checks"]}
@@ -131,7 +134,6 @@ def wait_for_plan(run, results, say):
     say(f"   the operator chose {len(kept)} of {len(plan['checks'])} checks" + (f", and added {len(added)}" if added else ""))
     # A check that was not shown could not be chosen: it waits for what another check finds (the login
     # page, for one). It follows the rule of the engine, and is not written as left aside by the person.
-    shown = {row["check"] for row in plan["checks"]} | {row["check"] for row in more}
     return chosen | {entry["id"] for entry in core.CHECKS if entry["id"] not in shown}
 
 

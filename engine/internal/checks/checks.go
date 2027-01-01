@@ -20,6 +20,7 @@ func Functions() map[string]campaign.Play {
 		"identity.authz.tenant":  identityAuthzTenant,
 		"identity.entry.closed":  identityEntryClosed,
 		"identity.entry.errors":  identityEntryErrors,
+		"front.direct.route":     frontDirectRoute,
 	}
 }
 

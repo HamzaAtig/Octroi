@@ -144,8 +144,8 @@
     "fr": "Le serveur derrière la passerelle, le pare-feu ou le répartiteur ne sert que les appels passés par lui."
    },
    "how": {
-    "en": "One call is sent to the direct address of the server, the one a person declared on the target. The server must not serve it. A refusal is said apart from no answer at all: a refusal shows that the network lets the call through.",
-    "fr": "Un appel est envoyé à l'adresse directe du serveur, celle qu'une personne a déclarée sur la cible. Le serveur ne doit pas le servir. Un refus est distingué de l'absence de réponse : un refus montre que le réseau laisse passer l'appel."
+    "en": "One call is sent to the direct address of the server, the one a person declared on the target. The server must not serve it. A refusal is said apart from no answer at all: a refusal shows that the network lets the call through. When a route the front refuses without a token is known, that same route is asked at the direct address, with no token: served there, the check of the front is skipped.",
+    "fr": "Un appel est envoyé à l'adresse directe du serveur, celle qu'une personne a déclarée sur la cible. Le serveur ne doit pas le servir. Un refus est distingué de l'absence de réponse : un refus montre que le réseau laisse passer l'appel. Quand une route que le front refuse sans jeton est connue, cette même route est demandée à l'adresse directe, sans jeton : servie là, le contrôle du front est contourné."
    },
    "attack": {
     "en": "The front checks tokens, counts calls, filters requests. A caller who reaches the server directly gets none of that: no quota, no filter, and sometimes no token check when the front was the only place it was done.",
@@ -185,6 +185,10 @@
     "silent": {
      "en": "the direct address does not answer at all",
      "fr": "l'adresse directe ne répond pas du tout"
+    },
+    "guarded": {
+     "en": "the server behind does not serve the route the front protects",
+     "fr": "le serveur derrière ne sert pas la route que le front protège"
     }
    }
   },
@@ -302,6 +306,15 @@
      "failed": "DIRECT_ADDRESS_ANSWERS"
     }
    ]
+  },
+  {
+   "id": "front.direct.route",
+   "group": "front.direct",
+   "needs": [
+    "behind",
+    "guarded"
+   ],
+   "kind": "code"
   },
   {
    "id": "front.host",

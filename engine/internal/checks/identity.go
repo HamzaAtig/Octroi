@@ -680,3 +680,24 @@ func identityEntryErrors(run *campaign.Run) error {
 	run.Verdict("id.entry", "errors", len(errors) == 0, observed.Saw(observed.ServerErrorOnForged, observed.V(observed.NameErrors, counted)), proof, "")
 	return nil
 }
+
+// frontDirectRoute asks the route the front refuses without a token at the direct address of the
+// server behind it. The control is the front's own refusal of the same route: served here, the
+// check of the front is skipped.
+func frontDirectRoute(run *campaign.Run) error {
+	guarded, err := url.Parse(run.Text("guarded"))
+	if err != nil {
+		return nil
+	}
+	direct := strings.TrimRight(run.Text("behind"), "/") + "/" + strings.TrimLeft(guarded.EscapedPath(), "/")
+	answer, err := run.Client.Send(campaign.Request{Method: "GET", URL: direct, Note: "the protected route, at the direct address, no token"})
+	if err != nil {
+		return err
+	}
+	if answer.Status == 0 {
+		return nil // no answer at all: the direct call already says so
+	}
+	run.Verdict("front.direct", "guarded", !served(answer.Status), observed.Saw(observed.DirectRouteServed, observed.V(observed.NameStatus, answer.Status)),
+		[]string{answer.Evidence}, "skip_the_front")
+	return nil
+}

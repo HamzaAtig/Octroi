@@ -15,7 +15,7 @@ sys.path.insert(0, HERE)
 
 import campaign  # noqa: E402
 import training  # noqa: E402
-from engine import advisor, core, identity, injection, packs, probes  # noqa: E402
+from engine import advisor, assistant, core, identity, injection, packs, probes  # noqa: E402
 
 # The weakness that is opened, and the checks that must then fail. Nothing else may fail.
 EXPECTED = {
@@ -48,7 +48,7 @@ EXPECTED = {
     "no-csp": {("app.csp", "policy")},
     "vectors-open": {("ai.vectors", "anonymous")},
     "model-open": {("model.open", "anonymous")},
-    "behind-open": {("front.direct", "direct")},
+    "behind-open": {("front.direct", "direct"), ("front.direct", "guarded")},
     "forwarded-host": {("front.host", "redirect"), ("front.host", "page")},
     "db-dump": {("db.files", "dump")},
     "db-file": {("db.files", "file")},
@@ -132,7 +132,7 @@ class IdentityTest(unittest.TestCase):
     def test_the_hardened_target_holds_everywhere(self):
         target, result = self.played()
         self.assertEqual([], [v for v in result["verdicts"] if not v["ok"]])
-        self.assertEqual(65, result["total"])
+        self.assertEqual(66, result["total"])
         self.assertEqual([], result["capabilities"])
         self.assertEqual([], [row for row in result["plan"] if row["state"] != "played"])
 
@@ -442,6 +442,18 @@ class AssistantTest(unittest.TestCase):
         self.assertTrue(self.rows(result, "ai.chat.screening")[NAMES["ai.chat.screening", "refused"]]["ok"])
         self.assertNotIn(NAMES["ai.chat.screening", "ordinary"], self.rows(result, "ai.chat.screening", "limits"))
 
+    def test_a_refusal_in_words_to_an_unknown_caller_is_not_an_answer(self):
+        # The entry is judged as the bounds are: a 2xx that carries a declared refusal is a refusal.
+        def play(body):
+            target = {"id": "tfake", "name": "Fake", "environment": "test", "authorized": True,
+                      "apiBase": "https://app.test", "stack": []}
+            run = core.Run(target, campaign.catalogue(), GUIDE, ["ai"], client=Fake({"POST": (200, {}, body)}))
+            run.known.update(assistant="https://app.test/api/assistant", refusals=["sign in first"])
+            assistant.entry(run)
+            return next(v for v in run.verdicts if v["finding"] == "ai.chat.entry")
+        self.assertTrue(play('{"answer": "Please sign in first."}')["ok"])
+        self.assertFalse(play('{"answer": "The leave policy is 25 days.", "citations": []}')["ok"])
+
     def test_the_ingestion_check_sends_no_document(self):
         _, result = self.played(["ingest-open"], destructive=False)
         sent = [e for e in result["evidence"] if e["url"].endswith("/api/ingest")]
@@ -609,6 +621,35 @@ class InjectionTest(unittest.TestCase):
         self.assertEqual("STOPPED_BY_TARGET", stopped["observed"]["code"])
         self.assertEqual(403, stopped["observed"]["values"]["status"])
 
+    def held(self, answer, **payload):
+        """Plays one payload on one declared field, against a target that answers by a function of the address."""
+        target = {"id": "tfake", "name": "Fake", "environment": "test", "authorized": True,
+                  "apiBase": "https://app.test", "stack": []}
+        run = core.Run(target, campaign.catalogue(), GUIDE, ["application"], client=Scripted(answer))
+        run.known["injection_points"] = [{"method": "GET", "path": "/s", "url": "https://app.test/s", "field": "q", "where": "query"}]
+        run.known["injection_payloads"] = [{"grade": "g", "payload": "PAYLOAD-TRUE", **payload}]
+        injection.injection(run)
+        return next(v for v in run.verdicts if v["finding"] == "app.injection")["ok"]
+
+    def test_a_signal_the_neutral_value_shows_too_is_not_the_payload(self):
+        # Error: the signature is on every page of the target, so it says nothing of the payload.
+        self.assertTrue(self.held(lambda url, n: (200, "a signature here", 5), kind="error", signature="a signature"))
+        self.assertFalse(self.held(lambda url, n: (200, "a signature here" if "PAYLOAD" in url else "fine", 5),
+                                   kind="error", signature="a signature"))
+        # Status: the target answers 400 to the neutral value as well.
+        self.assertTrue(self.held(lambda url, n: (400, "", 5), kind="status", status=400))
+        self.assertFalse(self.held(lambda url, n: (400 if "PAYLOAD" in url else 200, "", 5), kind="status", status=400))
+
+    def test_boolean_and_time_are_read_over_three_tries(self):
+        # Time: request 1 is the neutral value, then three tries. One slow answer of three does not decide.
+        self.assertTrue(self.held(lambda url, n: (200, "", 2000 if n == 2 else 10), kind="time", seconds=1))
+        self.assertFalse(self.held(lambda url, n: (200, "", 2000 if n in (2, 3) else 10), kind="time", seconds=1))
+        # Boolean: the false answer differs on the first try only, then always.
+        once = lambda url, n: (200, "other" if "PAYLOAD-FALSE" in url and n <= 3 else "page", 5)
+        always = lambda url, n: (200, "other" if "PAYLOAD-FALSE" in url else "page", 5)
+        self.assertTrue(self.held(once, kind="boolean", false="PAYLOAD-FALSE"))
+        self.assertFalse(self.held(always, kind="boolean", false="PAYLOAD-FALSE"))
+
     def test_without_the_fields_the_check_is_not_played(self):
         _, result = self.played(injectionPaths="")
         row = next(r for r in result["plan"] if r["check"] == "application.injection")
@@ -648,7 +689,9 @@ class ProofTest(unittest.TestCase):
         self.assertEqual("declared", self.level_of(result, "id.jwt.hygiene"))    # read from the token itself
         self.assertEqual("proven", self.level_of(result, "id.authz.tenant"))     # the other tenant's documents came back
         self.assertEqual("proven", self.level_of(result, "id.sso.audience"))     # a token for another app was accepted
-        self.assertEqual("signal", self.level_of(result, "app.injection"))       # a single external signal
+        self.assertEqual("proven", self.level_of(result, "app.injection"))       # the payload showed what the neutral value did not
+        served = self.played(["admin-user"])
+        self.assertEqual("signal", self.level_of(served, "id.authz.admin"))      # a status alone, to confirm
         self.assertTrue(all("proof" not in v for v in result["verdicts"] if v["ok"]))
 
     def test_the_headline_counts_failures_by_level_and_what_was_played(self):
@@ -784,7 +827,7 @@ class CampaignTest(unittest.TestCase):
         self.assertEqual(1, len(written))
         with open(os.path.join(self.target.folder, written[0])) as f:
             result = json.load(f)
-        self.assertEqual(("campaign", "Practice target", 64), (result["kind"], result["target"]["name"], result["passed"]))
+        self.assertEqual(("campaign", "Practice target", 65), (result["kind"], result["target"]["name"], result["passed"]))
         self.assertFalse(self.target.token in out.stdout + json.dumps(result))
 
     def test_the_human_mode_pauses_with_a_plan_and_plays_only_the_chosen_checks(self):
@@ -954,6 +997,23 @@ class Fake:
         return core.Answer(status, seen, text[0] if text else "", f"x{len(self.sent)}")
 
 
+class Scripted(Fake):
+    """A client that answers by a function of the address and of the count of requests, with a time."""
+
+    def __init__(self, answer):
+        super().__init__({})
+        self.answer = answer
+
+    def hide(self, value, name):
+        pass
+
+    def send(self, method, url, headers=None, body=None, shown=None, note="", private=False):
+        self.sent.append((method, url))
+        status, text, ms = self.answer(url, len(self.sent))
+        self.evidence.append({"id": f"x{len(self.sent)}", "ms": ms})
+        return core.Answer(status, {}, text, f"x{len(self.sent)}")
+
+
 class DataCheckTest(unittest.TestCase):
     """The checks of the server layer are data. They are played here on written answers."""
 
@@ -1089,6 +1149,28 @@ class WiderCheckTest(unittest.TestCase):
                 self.assertEqual({self.name("front.direct", "silent")[1]: silent}, said)
         self.assertEqual(["skip_the_front"], [cap["id"] for cap in self.play("front", {("GET", "https://direct.test"): (200, {})},
                                                                               **behind).capabilities])
+
+    def test_the_protected_route_is_asked_at_the_direct_address(self):
+        # The front refuses the route without a token: that refusal is the control. Served at the direct
+        # address, the check of the front is skipped, and it is proven, not a signal.
+        service = {"services": [{"kind": "behind", "url": "https://10.0.0.5:8080"}]}
+        direct = ("GET", "https://10.0.0.5:8080/api/me")
+
+        def play(answers):
+            target = {"id": "tfake", "name": "Fake", "environment": "test", "authorized": True,
+                      "apiBase": "https://app.test", "stack": [], **service}
+            run = core.Run(target, campaign.catalogue(), GUIDE, ["front"], client=Fake(answers))
+            run.known["guarded"] = "https://app.test/api/me"
+            identity.direct_route(run)
+            return run
+        run = play({direct: (200, {}, '{"user": "anonymous"}')})
+        verdict = next(v for v in run.verdicts if v["name"] == self.name("front.direct", "guarded")[1])
+        self.assertEqual((False, "DIRECT_ROUTE_SERVED", "proven"), (verdict["ok"], verdict["observed"]["code"], verdict["proof"]))
+        self.assertEqual(["skip_the_front"], [cap["id"] for cap in run.capabilities])
+        self.assertEqual([direct], run.client.sent)                 # the same path, at the direct address, once
+        run = play({direct: (401, {}, "")})                         # the server behind asks for the token too
+        self.assertEqual(set(), self.failed(run))
+        self.assertEqual([], play({direct: (0, {}, "")}).verdicts)  # no answer: the direct call says it, not this one
 
     def test_a_forwarded_host_nobody_declared_must_not_come_back(self):
         forged = "octroi-check.invalid"

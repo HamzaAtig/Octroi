@@ -23,6 +23,7 @@ const (
 	DirectAddressAnswers         Code = "DIRECT_ADDRESS_ANSWERS"
 	DirectCallRefused            Code = "DIRECT_CALL_REFUSED"
 	DirectCallServed             Code = "DIRECT_CALL_SERVED"
+	DirectRouteServed            Code = "DIRECT_ROUTE_SERVED"
 	DocumentsGivenOtherTenant    Code = "DOCUMENTS_GIVEN_OTHER_TENANT"
 	ErrorPageGeneric             Code = "ERROR_PAGE_GENERIC"
 	ErrorPageNamesStack          Code = "ERROR_PAGE_NAMES_STACK"

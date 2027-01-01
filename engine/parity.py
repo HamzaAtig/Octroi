@@ -35,7 +35,7 @@ FACTS = ("banner_", "error_", "decoy_")
 PLAYED_CODE = {"survey.banner", "survey.errors",
                "identity.entry", "identity.issuer", "identity.oidc.metadata", "identity.oidc.flows",
                "identity.jwt.hygiene", "identity.sso.audience", "identity.authz.admin", "identity.authz.tenant",
-               "identity.entry.closed", "identity.entry.errors"}
+               "identity.entry.closed", "identity.entry.errors", "front.direct.route"}
 # The checks of kind code the Go engine does not play yet. A check that waits for what one of them finds
 # cannot be compared either, so their groups are left out. The Go tests hold the same list (checks_test.go).
 WAITS = {entry["id"] for entry in core.CHECKS if entry["kind"] == "code" and entry["id"] not in PLAYED_CODE}

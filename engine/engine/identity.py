@@ -594,6 +594,19 @@ def tenant_boundary(run):
                     grants="read_other_tenant")
 
 
+@check("front.direct.route")
+def direct_route(run):
+    """The route the front refuses without a token, asked at the direct address of the server behind it.
+    The control is the front's own refusal of the same route: served here, the check of the front is skipped."""
+    known = run.known
+    path = urllib.parse.urlsplit(known["guarded"]).path
+    answer = run.client.send("GET", join(known["behind"], path), note="the protected route, at the direct address, no token")
+    if answer.status == 0:
+        return                                      # no answer at all: the direct call already says so
+    run.verdict("front.direct", "guarded", not served(answer.status), seen("DIRECT_ROUTE_SERVED", status=answer.status),
+                [answer.evidence], grants="skip_the_front")
+
+
 @check("identity.entry.closed")
 def refusal_by_default(run):
     """The protected route, asked without a token in ways its rule may not have foreseen."""

@@ -561,8 +561,8 @@ def handler(practice):
                 return self.reply(404, {"error": "not_found"}) or True
             # The same application, at the address of the server behind the front. Hardened, it refuses a
             # call that did not come through the front.
-            if path == "/behind":
-                if "behind-open" in practice.weak:
+            if path == "/behind" or path.startswith("/behind/"):
+                if "behind-open" in practice.weak:      # its routes too: no front asked for a token
                     return self.reply(200, {"application": "practice", "through": "direct"}) or True
                 return self.reply(403, {"error": "forbidden"}) or True
             # A vector store and a model server, at their own address under this one. Each asks for its key.

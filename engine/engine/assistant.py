@@ -117,7 +117,8 @@ def entry(run):
         run.limit("ai.chat.entry", "reachable", False, seen("UNREACHABLE", error=answers[0][1].body), [answers[0][1].evidence])
         return
     for name, answer in answers:
-        if 200 <= answer.status < 300:
+        # A 2xx that carries a declared refusal is a refusal in words, not an answer to an unknown caller.
+        if reading(run, answer) == "answered":
             served[name] = answer.status
             shown.insert(0, answer.evidence)
         elif not shown:

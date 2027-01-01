@@ -96,5 +96,7 @@ jobs:
         run: |
           python3 test_engine.py
           python3 test_server.py
+          python3 test_codes.py
+          python3 test_contract.py
       - name: The two engines, compared
         run: python3 -I parity.py

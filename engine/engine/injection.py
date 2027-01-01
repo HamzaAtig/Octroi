@@ -192,7 +192,7 @@ def blocked(status):
 def fired(run, point, payload, control):
     """Whether a payload changed the query, read from outside. Boolean and time are repeated and read by
     the median, so one noisy answer does not decide. Returns (fired, the answer that blocked us or None).
-    control: the neutral answer and its time."""
+    control: the status, the body and the time of the neutral answer."""
     kind = payload["kind"]
     if kind == "boolean":
         hits = 0
@@ -217,9 +217,11 @@ def fired(run, point, payload, control):
     answer = inject(run, point, payload["payload"], f"injection: {payload['grade']}", True)
     if blocked(answer.status):
         return False, answer
+    # Every kind is a differential against the control: what the payload shows, the neutral value did not.
     if kind == "status":
-        return answer.status == payload["status"], None
-    return payload["signature"].lower() in answer.body.lower(), None        # error
+        return answer.status == payload["status"] != control["status"], None
+    signature = payload["signature"].lower()                                  # error
+    return signature in answer.body.lower() and signature not in control["body"].lower(), None
 
 
 @check("application.injection")
@@ -236,7 +238,7 @@ def injection(run):
             failed_control[f"{point['method']} {point['path']} {point['field']}"] = base.status
             proof.append(base.evidence)
             continue
-        control = {"body": base.body, "ms": run.client.evidence[-1]["ms"]}
+        control = {"status": base.status, "body": base.body, "ms": run.client.evidence[-1]["ms"]}
         for payload in payloads:
             hit, block = fired(run, point, payload, control)
             if block is not None:

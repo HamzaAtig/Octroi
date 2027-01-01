@@ -31,8 +31,11 @@ export default function CampaignLaunch({ run, onChanged }: { run: LaunchState["r
   const mine = run.kind === "campaign";
   const running = run.state === "running";
   const waiting = mine && run.state === "waiting" && Boolean(run.plan);
+  // What the engine leaves aside and a person may add: optional checks, and those no technology calls for.
+  const offer = run.plan?.offer ?? [];
 
-  // When the human mode pauses, start with every proposed check chosen; clear it when it resumes.
+  // When the human mode pauses, start with every proposed check chosen, and none of the offer: adding
+  // one is a decision. Clear it when it resumes.
   useEffect(() => {
     if (waiting && run.plan && picked === null) setPicked(new Set(run.plan.checks.map((row) => row.check)));
     if (!waiting && picked !== null) setPicked(null);
@@ -76,11 +79,26 @@ export default function CampaignLaunch({ run, onChanged }: { run: LaunchState["r
   };
 
   const label = (id: string) => { const tech = stack.technologies.find((item) => item.id === id); return tech ? said(tech.label, lang) : id; };
-  const why = (row: PreviewRow) => row.state === "missing"
-    ? t("campaign.plan.missing", { what: row.missing.map((need) => t(`need.${need}` as MessageKey)).join(", ") })
-    : row.always ? t("campaign.plan.always")
-    : row.selectedBy.length ? t("campaign.plan.by", { what: row.selectedBy.map(label).join(", ") })
-    : t("campaign.plan.discovery");
+  // A need is named in the messages, or it is a kind of service the packs name, or a field of the target.
+  const needLabel = (need: string) => {
+    const service = stack.services?.find((item) => item.id === need);
+    if (service) return said(service.label, lang);
+    if (need === "base" || need === "root") return t("need.route");
+    if (need === "injection_points") return t("targets.injectionPaths");
+    if (need === "injection_payloads") return t("targets.injectionRef");
+    if (need === "tenant_token") return t("targets.account.role.other-tenant");
+    if (need === "other_tenant") return t("targets.otherTenant");
+    if (need === "admin_token") return t("targets.account.role.admin");
+    return t(`need.${need}` as MessageKey);
+  };
+  const why = (row: PreviewRow) => {
+    const base = row.state === "missing"
+      ? t("campaign.plan.missing", { what: row.missing.map(needLabel).join(", ") })
+      : row.always ? t("campaign.plan.always")
+      : row.selectedBy.length ? t("campaign.plan.by", { what: row.selectedBy.map(label).join(", ") })
+      : t("campaign.plan.discovery");
+    return row.optional ? `${base} · ${t("reason.optional")}` : base;
+  };
   const written = plan?.layers.filter((layer) => layer.written).map((layer) => guide.layer(layer.id)) ?? [];
   const later = plan?.layers.filter((layer) => !layer.written)
     .map((layer) => stack.layers.find((item) => item.id === layer.id)?.title[lang] ?? layer.id) ?? [];
@@ -168,10 +186,28 @@ export default function CampaignLaunch({ run, onChanged }: { run: LaunchState["r
                 </li>
               );
             })}
+            {offer.map((row) => {
+              const group = guide.group(row.group);
+              return (
+                <li key={row.check} className="py-2 flex items-start gap-2">
+                  <input type="checkbox" className="mt-1" checked={picked?.has(row.check) ?? false}
+                         onChange={() => toggle(row.check)} aria-label={group.title} />
+                  <div className="min-w-0">
+                    <div className="text-lab-ink2">{group.title} <span className="text-xs text-lab-muted">· {guide.layer(row.layer)}</span></div>
+                    <div className="text-xs text-lab-muted">{group.how}</div>
+                    <div className="text-xs text-lab-muted">
+                      {t(`reason.${row.aside}` as MessageKey)}
+                      {row.aside === "not_in_context" && row.candidates.length > 0
+                        ? ` : ${row.candidates.map(label).join(", ")}` : ""}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
           <div className="flex items-center gap-3 pt-3">
             <Button tone="primary" onClick={decide} disabled={busy}><Play size={14} aria-hidden="true" />{t("campaign.wait.confirm")}</Button>
-            <span className="text-xs text-lab-muted">{t("campaign.wait.chosen", { n: picked?.size ?? 0, total: run.plan.checks.length })}</span>
+            <span className="text-xs text-lab-muted">{t("campaign.wait.chosen", { n: picked?.size ?? 0, total: run.plan.checks.length + offer.length })}</span>
           </div>
         </Panel>
       )}
@@ -188,8 +224,8 @@ export default function CampaignLaunch({ run, onChanged }: { run: LaunchState["r
                     <div className="text-xs text-lab-muted">{group.how}</div>
                   </div>
                   <div className="md:text-right">
-                    {row.state === "ready" && <StateWord kind="check" tone="success">{t("campaign.plan.ready")}</StateWord>}
-                    {row.state === "discovery" && <StateWord kind="ring" tone="muted">{t("campaign.plan.maybe")}</StateWord>}
+                    {row.state === "ready" && !row.optional && <StateWord kind="check" tone="success">{t("campaign.plan.ready")}</StateWord>}
+                    {(row.state === "discovery" || (row.state === "ready" && row.optional)) && <StateWord kind="ring" tone="muted">{t("campaign.plan.maybe")}</StateWord>}
                     {row.state === "missing" && <StateWord kind="triangle" tone="warn">{t("campaign.plan.notready")}</StateWord>}
                     <div className="text-xs text-lab-muted">{why(row)}</div>
                   </div>

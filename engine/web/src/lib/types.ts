@@ -85,6 +85,8 @@ export interface Subject { id: string; kind: "battery" | "campaign"; name: strin
 export interface PreviewRow {
   check: string; group: string; layer: string; selectedBy: string[]; always: boolean; candidates: string[]; missing: string[];
   state: "ready" | "missing" | "discovery";
+  /** Left aside by the engine alone: a person or a model may ask for it. Absent from an older preview. */
+  optional?: boolean;
 }
 export interface Preview {
   blocked: string | null; layers: { id: string; written: boolean }[]; checks: PreviewRow[]; notes: { code: string; about: string }[];
@@ -148,10 +150,16 @@ export interface Guides { en: GuideLang; fr: GuideLang }
 
 export type StepState = "pending" | "running" | "done" | "failed" | "stopped";
 export interface PlanProposalRow { check: string; group: string; layer: string; selectedBy: string[] }
+/** A check the engine leaves aside and a person may add, and why it is aside. */
+export interface PlanOfferRow {
+  check: string; group: string; layer: string; aside: "optional" | "not_in_context"; candidates: string[];
+}
 export interface PlanProposal {
   target: string; layers: string[];
   technologies: { declared: string[]; discovered: string[] };
   checks: PlanProposalRow[];
+  /** Absent from a plan written before the offer was shown: then there is nothing to add. */
+  offer?: PlanOfferRow[];
 }
 export interface LaunchState {
   run: {

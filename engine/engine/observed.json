@@ -41,7 +41,13 @@
   },
   "DIRECT_CALL_SERVED": {
    "en": "Direct call served",
-   "fr": "Appel direct servi"
+   "fr": "Appel direct servi",
+   "proof": "signal"
+  },
+  "DIRECT_ROUTE_SERVED": {
+   "en": "Protected route served at the direct address",
+   "fr": "Route protégée servie à l'adresse directe",
+   "proof": "proven"
   },
   "DOCUMENTS_GIVEN_OTHER_TENANT": {
    "en": "Documents given to another tenant",
@@ -83,7 +89,8 @@
   },
   "FORM_READ_UNKNOWN_CALLER": {
    "en": "Form of an unknown caller read",
-   "fr": "Formulaire d'un appelant inconnu lu"
+   "fr": "Formulaire d'un appelant inconnu lu",
+   "proof": "signal"
   },
   "FRAME_RULE_SET": {
    "en": "Frame rule set",
@@ -119,7 +126,8 @@
   },
   "LARGE_QUESTION_ANSWERED": {
    "en": "Oversized question answered",
-   "fr": "Question surdimensionnée répondue"
+   "fr": "Question surdimensionnée répondue",
+   "proof": "signal"
   },
   "LOGIN_PAGE_FRAMEABLE": {
    "en": "Login page can be framed by another site",
@@ -144,7 +152,8 @@
   },
   "NOT_A_TOKEN_ACCEPTED": {
    "en": "Values that are not a token accepted",
-   "fr": "Valeurs qui ne sont pas un jeton acceptées"
+   "fr": "Valeurs qui ne sont pas un jeton acceptées",
+   "proof": "signal"
   },
   "NOT_INGESTION_ROUTE": {
    "en": "Is this the ingestion route?",
@@ -200,7 +209,8 @@
   },
   "PROBES_ANSWERED": {
    "en": "Probes to refuse were answered",
-   "fr": "Sondes à refuser répondues"
+   "fr": "Sondes à refuser répondues",
+   "proof": "signal"
   },
   "PRODUCT_NAMED": {
    "en": "Product named in the headers",
@@ -223,7 +233,8 @@
   },
   "RETURN_ADDRESSES_ACCEPTED": {
    "en": "Look-alike return addresses accepted",
-   "fr": "Adresses de retour ressemblantes acceptées"
+   "fr": "Adresses de retour ressemblantes acceptées",
+   "proof": "signal"
   },
   "SAME_DATA_OTHER_TENANT": {
    "en": "Same data given to another tenant",
@@ -232,11 +243,13 @@
   },
   "SERVED_HEAD_WITHOUT_TOKEN": {
    "en": "HEAD served without a token",
-   "fr": "HEAD servi sans jeton"
+   "fr": "HEAD servi sans jeton",
+   "proof": "signal"
   },
   "SERVED_ORDINARY_ACCOUNT": {
    "en": "Served to an ordinary account",
-   "fr": "Servi à un compte ordinaire"
+   "fr": "Servi à un compte ordinaire",
+   "proof": "signal"
   },
   "SERVED_OTHER_APP_TOKEN": {
    "en": "Served with a token of another application",
@@ -245,15 +258,18 @@
   },
   "SERVED_RANDOM_TOKEN": {
    "en": "Served with a random value as token",
-   "fr": "Servi avec une valeur aléatoire en jeton"
+   "fr": "Servi avec une valeur aléatoire en jeton",
+   "proof": "signal"
   },
   "SERVED_UNKNOWN_CALLER": {
    "en": "Answered an unknown caller",
-   "fr": "Réponse à un appelant inconnu"
+   "fr": "Réponse à un appelant inconnu",
+   "proof": "signal"
   },
   "SERVED_WITHOUT_TOKEN": {
    "en": "Served without a token",
-   "fr": "Servi sans jeton"
+   "fr": "Servi sans jeton",
+   "proof": "signal"
   },
   "SERVER_ERROR_ON_FORGED": {
    "en": "Server error on a forged token",
@@ -330,7 +346,8 @@
   },
   "UPLOAD_ACCEPTED_WITHOUT_ROLE": {
    "en": "Document accepted without the ingestion role",
-   "fr": "Document accepté sans le rôle d'ingestion"
+   "fr": "Document accepté sans le rôle d'ingestion",
+   "proof": "signal"
   },
   "DOCUMENT_GIVEN_OUTSIDE_AUDIENCE": {
    "en": "Document cited to an account outside its readers",
@@ -348,11 +365,13 @@
   },
   "SERVED_WRITE_WITHOUT_TOKEN": {
    "en": "Writing method served without a token",
-   "fr": "Méthode d'écriture servie sans jeton"
+   "fr": "Méthode d'écriture servie sans jeton",
+   "proof": "signal"
   },
   "INJECTION_REACHABLE": {
    "en": "A declared field changed a database query",
-   "fr": "Un champ déclaré a changé une requête de base"
+   "fr": "Un champ déclaré a changé une requête de base",
+   "proof": "proven"
   },
   "INJECTION_CONTROL_FAILED": {
    "en": "A declared field could not be read with a neutral value",
