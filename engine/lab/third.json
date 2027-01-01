@@ -92,6 +92,73 @@
    ]
   },
   {
+   "name": "WebSphere Liberty, set the convenient way",
+   "product": "liberty",
+   "image": "icr.io/appcafe/websphere-liberty:latest",
+   "port": 9443,
+   "scheme": "https",
+   "env": {},
+   "mounts": [
+    {
+     "from": "lab/third/liberty/server.xml",
+     "to": "/config/server.xml"
+    }
+   ],
+   "ready": "/adminCenter/login.jsp",
+   "readyStatus": 200,
+   "stack": [
+    "liberty",
+    "java"
+   ],
+   "note": "the default server of the image (javaee-8.0 and microProfile-3.0), with the Admin Center added and the sign-in of the metrics turned off. It listens over https only, with the certificate it made for itself",
+   "caught": [
+    {
+     "group": "survey.errors",
+     "key": "generic",
+     "weakness": "an address that no application serves is answered by a page of the product, which names it"
+    },
+    {
+     "group": "srv.manage",
+     "key": "default",
+     "weakness": "the sign-in page of the Admin Center answers at /adminCenter/login.jsp"
+    },
+    {
+     "group": "srv.manage",
+     "key": "login",
+     "weakness": "the administration connector answers at /ibm/api and asks for a password, so its sign-in is reachable"
+    },
+    {
+     "group": "app.manage",
+     "key": "metrics",
+     "weakness": "mpMetrics authentication is false, so /metrics gives the metrics to anyone"
+    },
+    {
+     "group": "app.docs",
+     "key": "public",
+     "weakness": "the mpOpenAPI feature serves the API description at /openapi with no sign-in"
+    },
+    {
+     "group": "srv.tls",
+     "key": "trusted",
+     "weakness": "the certificate is the one the server made for itself at start: no authority signed it"
+    }
+   ],
+   "outOfCatalogue": [
+    {
+     "weakness": "the welcome page at / names the product and its version",
+     "why": "the engine reads the headers and the error pages for a product name, not the text of a welcome page. The same setting turns both off"
+    },
+    {
+     "weakness": "a weak password on the account of the management role",
+     "why": "the engine tries no password: it reports that a sign-in is reachable, not whether an account is weak"
+    },
+    {
+     "weakness": "the health endpoint answers anyone at /health",
+     "why": "it is made to be read by an orchestrator and gives a status: the engine does not flag it"
+    }
+   ]
+  },
+  {
    "name": "Elasticsearch 1.4.2",
    "product": "elasticsearch",
    "image": "vulhub/elasticsearch:1.4.2",
@@ -247,6 +314,34 @@
    ],
    "expect": "clean",
    "note": "the manager and host-manager applications are hidden behind empty directories"
+  },
+  {
+   "name": "WebSphere Liberty, only the features an application needs",
+   "product": "liberty-hard",
+   "image": "icr.io/appcafe/websphere-liberty:latest",
+   "port": 9443,
+   "scheme": "https",
+   "env": {},
+   "mounts": [
+    {
+     "from": "lab/third/liberty/server-hard.xml",
+     "to": "/config/server.xml"
+    }
+   ],
+   "ready": "/",
+   "stack": [
+    "liberty",
+    "java"
+   ],
+   "expect": "clean",
+   "note": "the same image with servlet-4.0 and transportSecurity-1.0 only, the welcome page off and the server headers removed: no Admin Center, no connector, no metrics, no API description",
+   "caught": [
+    {
+     "group": "srv.tls",
+     "key": "trusted",
+     "weakness": "the certificate is the one the server made for itself at start: no authority signed it. The lab gives this server no certificate of an authority, so this one stays, and the engine must say so"
+    }
+   ]
   },
   {
    "name": "CouchDB 2.1.0, valid user required",

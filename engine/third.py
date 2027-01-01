@@ -11,11 +11,16 @@ engine plays every layer, and the run is checked against lab/third.json:
 What was seen is written by third.py --write to engine/lab/third-results.json. The tool tries no
 password and sends no code: it reads what the product answers, nothing more.
 
+A target that listens over https only (scheme: https) is read over https. Its certificate is the one
+the product made for itself at start: the bench reads it once and declares it as the authority of the
+target (caRef), the way a person declares a private authority. The engine then verifies it like any other.
+
 Run: python3 third.py [--write] [--only apache,tomcat,...]
 Needs Docker, and the images of lab/third.json already pulled: nothing is downloaded here.
 """
 import json
 import os
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -41,7 +46,11 @@ def docker(*args):
 
 
 def fetch(url):
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    # Only to know that a container of this bench is up, on this machine: the certificate it made for
+    # itself is not judged here. The engine judges it, with the authority declared to it.
+    unjudged = ssl.create_default_context()
+    unjudged.check_hostname, unjudged.verify_mode = False, ssl.CERT_NONE
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=unjudged))
     try:
         with opener.open(url, timeout=5) as answer:
             return answer.status
@@ -66,14 +75,28 @@ def started(target):
     return run.stdout.strip(), ""
 
 
-def answers(url):
-    """Waits until the address answers at all (any status under 500). False if it never does in time."""
+def answers(url, status=None):
+    """Waits until the address answers at all (any status under 500), or with the status asked for, when
+    a product serves its pages some time after its port opens. False if it never does in time."""
     until = time.monotonic() + READY_SECONDS
     while time.monotonic() < until:
-        if 0 < fetch(url) < 500:
+        got = fetch(url)
+        if got == status or (status is None and 0 < got < 500):
             return True
         time.sleep(2)
     return False
+
+
+def shown_certificate(port):
+    """The certificate the target shows, kept in a file while the run lasts. Returns the path, or ""."""
+    try:
+        pem = ssl.get_server_certificate(("127.0.0.1", port), timeout=10)
+    except (OSError, ValueError):
+        return ""
+    handle, path = tempfile.mkstemp(suffix=".pem")
+    with os.fdopen(handle, "w", encoding="utf-8") as f:
+        f.write(pem)
+    return path
 
 
 def token_from(base, request):
@@ -132,7 +155,6 @@ def play(only):
     if docker("info").returncode != 0:
         raise SystemExit("Docker does not answer: the third-party targets need it.")
     catalogue, guide = campaign.catalogue(), campaign.guide()
-    host = f"http://127.0.0.1:{HOST_PORT}"
     rows = []
     for target in lab["targets"]:
         if only and target["product"] not in only:
@@ -149,15 +171,21 @@ def play(only):
             if container is None:
                 rows.append({**row, "played": False, "why": problem})
                 continue
-            base = host
+            base = f"{target.get('scheme', 'http')}://127.0.0.1:{HOST_PORT}"
             services = [{**service, "url": base} for service in target.get("services", [])]
-        keep = None
+        keep, shown = None, ""
         try:
-            waits = [base + target["ready"]] + [service["url"] for service in services]
-            if not all(answers(url) for url in waits):        # the front, and every backend, before judging
-                rows.append({**row, "played": False, "why": "did not answer in time"})
+            waits = [service["url"] for service in services]
+            if not answers(base + target["ready"], target.get("readyStatus")) or not all(answers(url) for url in waits):
+                rows.append({**row, "played": False, "why": "did not answer in time"})     # the front, and every backend, before judging
                 continue
             declare = dict(target.get("declare", {}))
+            if base.startswith("https") and not compose:
+                shown = shown_certificate(HOST_PORT)
+                if not shown:
+                    rows.append({**row, "played": False, "why": "could not read its certificate"})
+                    continue
+                declare["caRef"] = f"file:{shown}"
             if target.get("tokenRequest"):
                 token = token_from(base, target["tokenRequest"])
                 if not token:
@@ -175,8 +203,9 @@ def play(only):
                          "caught": caught, "extra": extra, "falsePositives": falsePositives,
                          "outOfCatalogue": target.get("outOfCatalogue", [])})
         finally:
-            if keep and os.path.exists(keep):
-                os.remove(keep)                            # the test token never outlives the run
+            for left in (keep, shown):
+                if left and os.path.exists(left):
+                    os.remove(left)                        # the test token and the certificate never outlive the run
             if compose:
                 composed(compose, "down", "-t", "2")       # the containers this script started, and no others
             else:
@@ -196,6 +225,9 @@ def show(found):
         if row.get("expect") == "clean":
             fp = row["falsePositives"]
             print(f"  [{'CLEAN' if not fp else 'FALSE POSITIVE':<16}] {len(fp)} confident failure(s) where nothing is open")
+            for item in row["caught"]:                      # what the hardened configuration keeps, and says it keeps
+                mark = f"kept ({item['proof']})" if item["found"] else "MISSED"
+                print(f"  [{mark:<16}] {item['group']}/{item['key']}: {item['weakness']}")
             for item in fp:
                 print(f"      -> {item['group']} {item['name']} ({item['proof']})")
             for item in row["extra"]:

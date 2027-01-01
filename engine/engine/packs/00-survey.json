@@ -27,6 +27,18 @@
   "WSTG-v42-INFO-02": {
    "title": "OWASP WSTG 4.2: Fingerprint Web Server",
    "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/01-Information_Gathering/02-Fingerprint_Web_Server"
+  },
+  "LIBERTY-WEBCONTAINER": {
+   "title": "Open Liberty: webContainer configuration (disableXPoweredBy)",
+   "url": "https://openliberty.io/docs/latest/reference/config/webContainer.html"
+  },
+  "LIBERTY-HTTPENDPOINT": {
+   "title": "Open Liberty: httpEndpoint configuration (httpOptions, removeServerHeader)",
+   "url": "https://openliberty.io/docs/latest/reference/config/httpEndpoint.html"
+  },
+  "LIBERTY-HTTPDISPATCHER": {
+   "title": "Open Liberty: httpDispatcher configuration (enableWelcomePage, appOrContextRootMissingMessage)",
+   "url": "https://openliberty.io/docs/latest/reference/config/httpDispatcher.html"
   }
  },
  "groups": {
@@ -35,7 +47,10 @@
    "read": [
     "CWE-200",
     "SECURE-HEADERS",
-    "WSTG-v42-INFO-02"
+    "WSTG-v42-INFO-02",
+    "LIBERTY-WEBCONTAINER",
+    "LIBERTY-HTTPENDPOINT",
+    "LIBERTY-HTTPDISPATCHER"
    ],
    "maps": {
     "iso27002": [
@@ -105,6 +120,10 @@
     "apigee": {
      "en": "Apigee: an AssignMessage policy that removes Server and X-Powered-By from the response.",
      "fr": "Apigee : une politique AssignMessage qui retire Server et X-Powered-By de la réponse."
+    },
+    "liberty": {
+     "en": "Liberty: <webContainer disableXPoweredBy=\"true\"/> stops the X-Powered-By header (it is already the default from servlet-5.0 on), and <httpOptions removeServerHeader=\"true\"/> removes the server information from the headers. <httpDispatcher enableWelcomePage=\"false\"/> turns off the welcome page, which names the product and its version.",
+     "fr": "Liberty : <webContainer disableXPoweredBy=\"true\"/> retire l'en-tête X-Powered-By (c'est déjà le défaut à partir de servlet-5.0), et <httpOptions removeServerHeader=\"true\"/> retire des en-têtes l'information sur le serveur. <httpDispatcher enableWelcomePage=\"false\"/> désactive la page d'accueil, qui nomme le produit et sa version."
     }
    },
    "checks": {
@@ -127,7 +146,8 @@
    "severity": "low",
    "read": [
     "CWE-209-INFO",
-    "WSTG-v42-INFO-02"
+    "WSTG-v42-INFO-02",
+    "LIBERTY-HTTPDISPATCHER"
    ],
    "maps": {
     "iso27002": [
@@ -189,6 +209,10 @@
     "struts": {
      "en": "Struts: a global-exception-mapping to a generic result, and devMode off.",
      "fr": "Struts : un global-exception-mapping vers un résultat générique, et devMode désactivé."
+    },
+    "liberty": {
+     "en": "Liberty: <httpDispatcher enableWelcomePage=\"false\"/>. With the welcome page on, an address that no application serves is answered by a page of the product. With it off, the answer is a plain 404. appOrContextRootMissingMessage sets the text of that answer.",
+     "fr": "Liberty : <httpDispatcher enableWelcomePage=\"false\"/>. Page d'accueil active, une adresse qu'aucune application ne sert reçoit une page du produit. Désactivée, la réponse est un 404 neutre. appOrContextRootMissingMessage fixe le texte de cette réponse."
     }
    },
    "checks": {

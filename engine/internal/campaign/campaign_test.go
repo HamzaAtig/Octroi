@@ -311,6 +311,77 @@ func TestAnIndexIsReadAndWhatItListsIsNeverCalled(t *testing.T) {
 	}
 }
 
+// A Liberty server is read at the paths the product serves: its sign-in page, its administration
+// connector, its metrics and the description it publishes. Nothing is tried at a sign-in that answers.
+func TestALibertyServerIsReadAtThePathsTheProductServes(t *testing.T) {
+	built := engine(t, nil)
+	open, asked := true, []string{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.Method+" "+r.URL.Path)
+		if r.Header.Get("Authorization") != "" {
+			t.Errorf("a check written as data sends no credential: %s", r.URL.Path)
+		}
+		switch {
+		case !open:
+			http.NotFound(w, r)
+		case r.URL.Path == "/adminCenter/login.jsp":
+			fmt.Fprint(w, `<html><head><title id="loginTabTitle">Liberty Admin Center</title></head></html>`)
+		case r.URL.Path == "/ibm/api":
+			w.Header().Set("WWW-Authenticate", `Basic realm="ibm/api"`)
+			w.WriteHeader(http.StatusUnauthorized)
+		case r.URL.Path == "/metrics":
+			fmt.Fprint(w, "# TYPE practice_requests_total counter\npractice_requests_total 0\n")
+		case r.URL.Path == "/openapi":
+			fmt.Fprint(w, "openapi: 3.0.0\ninfo:\n  title: Deployed APIs\npaths: {}\n")
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+	layers := []string{"server", "application"}
+	name := func(group, key string) string { return group + "/" + built.Catalogue.Name(group, key) }
+	shot := regexp.MustCompile(`\{"label":"EXCHANGE","with":\{"id":"e\d+","status":\d+,"bytes":\d+,"sha256":"[0-9a-f]{16}"\}\}`)
+	paths := func(verdict Verdict) string {
+		seen, _ := json.Marshal(verdict.Observed)
+		return string(shot.ReplaceAll(seen, []byte("<shot>")))
+	}
+
+	failed, _ := played(t, NewRun(built, target(server.URL, "liberty"), layers))
+	for want, observed := range map[string]string{
+		name("srv.manage", "default"): `{"code":"PATHS_ANSWER","values":{"paths":{"map":[["/adminCenter/login.jsp",200]]},"attack":[<shot>]}}`,
+		name("app.manage", "metrics"): `{"code":"PATHS_ANSWER","values":{"paths":{"map":[["/metrics",200]]},"attack":[<shot>]}}`,
+		name("app.docs", "public"):    `{"code":"PATHS_ANSWER","values":{"paths":{"map":[["/openapi",200]]},"attack":[<shot>]}}`,
+	} {
+		if verdict, said := failed[want]; !said || paths(verdict) != observed {
+			t.Errorf("%s: %s", want, paths(verdict))
+		}
+	}
+	if login, said := failed[name("srv.manage", "login")]; !said || !strings.Contains(paths(login), `[["/ibm/api",401]]`) {
+		t.Errorf("a connector that asks for a password is a sign-in anyone can reach: %s", paths(login))
+	}
+	for _, one := range asked {
+		if !strings.HasPrefix(one, "GET ") && !strings.HasPrefix(one, "TRACE ") {
+			t.Errorf("a read only: %s", one)
+		}
+	}
+	// Nobody declared Liberty: none of its own paths is asked.
+	asked = asked[:0]
+	played(t, NewRun(built, target(server.URL, "tomcat"), layers))
+	for _, one := range asked {
+		if strings.Contains(one, "/adminCenter") || strings.Contains(one, "/ibm/api") || strings.Contains(one, "/metrics") || one == "GET /openapi" {
+			t.Errorf("asked of a server that is not Liberty: %s", one)
+		}
+	}
+	// The features removed, nothing answers and nothing fails.
+	open = false
+	failed, _ = played(t, NewRun(built, target(server.URL, "liberty"), layers))
+	for _, key := range []string{name("srv.manage", "default"), name("srv.manage", "login"), name("app.manage", "metrics"), name("app.docs", "public")} {
+		if _, said := failed[key]; said {
+			t.Errorf("held when nothing answers: %s", key)
+		}
+	}
+}
+
 // A gate may answer a fake file to catch a scanner. Declared as a decoy, it is not read.
 func TestADeclaredDecoyIsNotReadAsAServedFile(t *testing.T) {
 	built := engine(t, nil)

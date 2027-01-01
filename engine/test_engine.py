@@ -80,7 +80,7 @@ class IdentityTest(unittest.TestCase):
     def test_the_hardened_target_holds_everywhere(self):
         target, result = self.played()
         self.assertEqual([], [v for v in result["verdicts"] if not v["ok"]])
-        self.assertEqual(79, result["total"])
+        self.assertEqual(80, result["total"])
         self.assertEqual([], result["capabilities"])
         self.assertEqual([], [row for row in result["plan"] if row["state"] != "played"])
 
@@ -933,7 +933,8 @@ class MeasureTest(unittest.TestCase):
         self.assertEqual([], result["capabilities"])
         # Nothing that dumps, stops or changes was asked for, with any method.
         asked = {e["url"].split("/actuator", 1)[1] for e in result["evidence"] if "/actuator" in e["url"]}
-        self.assertEqual({"", "/env", "/configprops"}, asked)
+        # The metrics endpoint is a read like the two others: it dumps nothing and changes nothing.
+        self.assertEqual({"", "/env", "/configprops", "/prometheus"}, asked)
         # An index that lists the health endpoint only holds, and so does a server that answers any address with a page.
         self.assertEqual(set(), failed(self.played()))
         self.assertEqual(set(), {key for key in failed(self.played(adverse=["catch-all"])) if key[0] == "app.manage"})
@@ -953,6 +954,28 @@ class MeasureTest(unittest.TestCase):
         plan = {row["check"]: row["state"] for row in self.played(["config-server", "boot-admin"], stack=stack)["plan"]}
         self.assertEqual({"skipped"}, {plan[check] for check in ("application.config.served", "application.config.crypto",
                                                                   "application.admin.instances")})
+
+    def test_a_liberty_server_is_read_at_the_paths_the_product_serves(self):
+        result = self.played(["liberty-console", "liberty-connector", "metrics", "api-docs"])
+        self.assertEqual({("srv.manage", "default"), ("srv.manage", "login"), ("app.manage", "metrics"), ("app.docs", "public")}, failed(result))
+        seen = {v["name"]: dict(v["observed"]["values"]["paths"]["map"]) for v in result["verdicts"] if not v["ok"]}
+        # Each names the path that answered, so a person can read it again.
+        self.assertEqual({"/adminCenter/login.jsp": 200}, seen[NAMES["srv.manage", "default"]])
+        self.assertEqual({"/ibm/api": 401}, seen[NAMES["srv.manage", "login"]])
+        self.assertEqual({"/metrics": 200, "/actuator/prometheus": 200}, seen[NAMES["app.manage", "metrics"]])
+        self.assertIn("/openapi", seen[NAMES["app.docs", "public"]])
+        # Reading metrics gives no capability: nothing was changed and no setting was read.
+        self.assertEqual({"read_api_map"}, {c["id"] for c in result["capabilities"]})
+        # No password is tried at a sign-in that answers: every request to these paths is a GET with no credential.
+        asked = [e for e in result["evidence"] if any(word in e["url"] for word in ("/adminCenter", "/ibm/api", "/metrics"))]
+        self.assertEqual({"GET"}, {e["method"] for e in asked})
+        # Hardened, the features are not there, the metrics ask for a sign-in, and a catch-all server proves nothing.
+        self.assertEqual(set(), failed(self.played()))
+        self.assertEqual(set(), {key for key in failed(self.played(adverse=["catch-all"])) if key[0] in ("srv.manage", "app.manage")})
+        # Nobody declared Liberty: its paths are not asked.
+        stack = [t for t in training.target_of.__defaults__[2] if t != "liberty"]
+        urls = {e["url"] for e in self.played(["liberty-console", "metrics"], stack=stack)["evidence"]}
+        self.assertFalse([url for url in urls if "/adminCenter" in url or url.endswith("/ibm/api") or url.endswith("/metrics")])
 
     def test_the_screen_names_a_kind_and_leaves_a_placeholder_alone(self):
         self.assertEqual(["private-key"], secrets.kinds_in(training.KEY_STAND_IN))
@@ -1019,7 +1042,7 @@ class MeasureTest(unittest.TestCase):
         self.assertEqual(set(measure.CONDITIONS), set(kept["conditions"]))
         for condition, counts in kept["summary"].items():
             self.assertEqual((0, 0), (counts["false"], counts["miss"]), condition)
-        self.assertEqual(74, kept["summary"]["none"]["hit"])                # every weakness of the practice target
+        self.assertEqual(77, kept["summary"]["none"]["hit"])                # every weakness of the practice target
         # The product signatures, on the real instances: each said what its setting calls for.
         real = kept["real"]["instances"]
         self.assertGreaterEqual(len(real), 9)
@@ -1102,7 +1125,7 @@ class CampaignTest(unittest.TestCase):
         self.assertEqual(1, len(written))
         with open(os.path.join(self.target.folder, written[0])) as f:
             result = json.load(f)
-        self.assertEqual(("campaign", "Practice target", 78), (result["kind"], result["target"]["name"], result["passed"]))
+        self.assertEqual(("campaign", "Practice target", 79), (result["kind"], result["target"]["name"], result["passed"]))
         self.assertFalse(self.target.token in out.stdout + json.dumps(result))
 
     def test_the_human_mode_pauses_with_a_plan_and_plays_only_the_chosen_checks(self):
@@ -1236,7 +1259,7 @@ class CampaignTest(unittest.TestCase):
 
     def steer_by_model(self, **env):
         # No server of the target ships a default management application: that check is out of its context.
-        stack = [tech for tech in self.target.target["stack"] if tech not in ("tomcat", "jboss", "websphere")]
+        stack = [tech for tech in self.target.target["stack"] if tech not in ("tomcat", "jboss", "websphere", "liberty")]
         with open(self.targets, "w") as f:
             json.dump([{**self.target.target, "stack": stack}], f)
         time.sleep(1.1)                                           # a result is named by its second
@@ -1405,7 +1428,7 @@ class DataCheckTest(unittest.TestCase):
         row = next(row for row in run.plan if row["check"] == "server.manage")
         self.assertEqual(("played", "llm"), (row["state"], row["by"]))
         # Every known default path, then one address that does not exist: this server answers them all.
-        self.assertEqual(7, len([sent for sent in run.client.sent if sent[1] != "https://app.test"]))
+        self.assertEqual(9, len([sent for sent in run.client.sent if sent[1] != "https://app.test"]))
 
 
 PACK = {
@@ -1541,6 +1564,10 @@ class WiderCheckTest(unittest.TestCase):
         # The H2 console is looked for only where the target is said to have it.
         self.assertNotIn(("GET", "https://app.test/h2-console"), run.client.sent)
         self.assertIn(("GET", "https://app.test/h2-console"), self.play("database", {"GET": page}, stack=["h2"]).client.sent)
+        # Its address sends to its folder, and no redirect is followed: the sign-in page is read by its own name.
+        console = {"GET": page, ("GET", "https://app.test/h2-console"): (302, {"location": "https://app.test/h2-console/"}, ""),
+                   ("GET", "https://app.test/h2-console/login.jsp"): (200, {}, "<title>H2 Console</title>")}
+        self.assertEqual({self.name("db.console", "console")}, self.failed(self.play("database", console, stack=["spring"])))
 
     def test_a_data_store_is_read_by_what_its_product_answers(self):
         store = {"services": [{"kind": "datastore", "url": "https://store.test:9200"}]}
@@ -1649,7 +1676,7 @@ class PackTest(unittest.TestCase):
         stack = campaign.catalogue()
         self.assertEqual(["hosting", "server", "front", "identity", "application", "database", "ai", "model"],
                          [layer["id"] for layer in stack["layers"]])
-        self.assertEqual(57, len(stack["technologies"]))
+        self.assertEqual(58, len(stack["technologies"]))
         granted = set(core.CATALOGUE.capabilities)
         with open(os.path.join(HERE, "engine", "identity.py")) as f:
             self.assertTrue(set(__import__("re").findall(r'grants="([a-z_]+)"', f.read())) <= granted)

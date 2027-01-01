@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The same image, set for production: only the features an application needs, so no API description,
+     no metrics endpoint, no administration connector and no Admin Center are served. The welcome page
+     is off and the server does not name itself. -->
+<server description="Lab server, hardened">
+    <featureManager>
+        <feature>servlet-4.0</feature>
+        <feature>transportSecurity-1.0</feature>
+    </featureManager>
+
+    <httpDispatcher enableWelcomePage="false"/>
+    <webContainer disableXPoweredBy="true"/>
+    <httpEndpoint id="defaultHttpEndpoint" host="*" httpPort="-1" httpsPort="9443">
+        <httpOptions removeServerHeader="true"/>
+    </httpEndpoint>
+</server>

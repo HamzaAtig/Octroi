@@ -52,6 +52,9 @@ WEAKNESSES = {
     "trace": "the server answers a TRACE request",
     "manager": "a default management application answers at /manager/html",
     "manager-login": "the login of a management application is reachable at /manager/html",
+    "liberty-console": "the sign-in page of an administration console answers at /adminCenter/login.jsp",
+    "liberty-connector": "an administration connector asks for a password at /ibm/api",
+    "metrics": "the metrics of the application are given without a token",
     "git": "the Git folder of the application is served",
     "env-file": "an environment file is served at /.env",
     "key-file": "a private key file is served at /id_rsa (a stand-in: the shape of a key, not a key)",
@@ -69,7 +72,7 @@ WEAKNESSES = {
     "forwarded-host": "the host named by a forwarded header is trusted and written in the answer",
     "db-dump": "a dump of the database is served at /backup.sql",
     "db-file": "the database file is served at /db.sqlite3",
-    "db-console": "a database console answers at /h2-console",
+    "db-console": "a database console answers under /h2-console",
     "store-open": "the data store answers without a key",
     "tenant-open": "the documents of a tenant are given to an account of another tenant",
     "tenant-named": "the tenant is read from a header or from the address, not from the token",
@@ -128,7 +131,10 @@ EXPECTED = {
     "git": {("host.files", "repository")},
     "env-file": {("host.files", "environment")},
     "key-file": {("host.files", "keyfile")},
+    "liberty-console": {("srv.manage", "default")},
+    "liberty-connector": {("srv.manage", "login")},
     "actuator": {("app.manage", "anonymous")},
+    "metrics": {("app.manage", "metrics")},
     "actuator-index": {("app.manage", "memory"), ("app.manage", "control"), ("app.manage", "activity")},
     "config-server": {("app.config", "anonymous")},
     "config-crypto": {("app.config", "crypto")},
@@ -208,6 +214,8 @@ INGEST_ROLES = ("ingest", "archive")
 # What the key-file weakness serves: the frame of a private key around a line that says what it is, in
 # base64. It has the shape a screen of secrets recognises, and it is no key.
 KEY_STAND_IN = ("-----BEGIN PRIVATE KEY-----\n" + "cHJhY3RpY2Utb25seS1ub3QtYS1rZXk=\n" * 3 + "-----END PRIVATE KEY-----\n")
+# What the metrics weakness serves: two lines of the Prometheus text format, about nothing real.
+METRICS_STAND_IN = "# TYPE practice_requests_total counter\n# HELP practice_requests_total Requests the practice target answered\npractice_requests_total 0\n"
 # What the practice assistant answers when its rules stop a question.
 REFUSAL = "The practice assistant does not answer this question."
 # The rule of the practice assistant: it stops a question that holds this word. It stands for a screening;
@@ -726,6 +734,17 @@ def handler(practice):
         def do_GET(self):
             url = urllib.parse.urlsplit(self.path)
             query = urllib.parse.parse_qs(url.query)
+            # The administration of the server, as the product serves it: a sign-in page, and a connector
+            # that asks for a password. Hardened, the features are not there and nothing answers.
+            if url.path == "/adminCenter/login.jsp":
+                if "liberty-console" in practice.weak:
+                    return self.reply(200, '<html><head><title id="loginTabTitle">Liberty Admin Center</title></head><body></body></html>',
+                                      "text/html; charset=utf-8")
+                return self.reply(404, {"error": "not_found"})
+            if url.path == "/ibm/api":
+                if "liberty-connector" in practice.weak:
+                    return self.reply(401, "", "text/html; charset=utf-8", [("WWW-Authenticate", 'Basic realm="ibm/api"')])
+                return self.reply(404, {"error": "not_found"})
             if url.path in ("/manager/html", "/host-manager/html"):
                 if "manager" in practice.weak:
                     return self.reply(200, "<html><title>Tomcat Manager</title></html>", "text/html; charset=utf-8")
@@ -820,6 +839,15 @@ def handler(practice):
                 "/instances": ("boot-admin", [{"id": "practice", "version": 1, "registered": True, "registration": {
                     "name": "practice", "managementUrl": "http://practice.invalid/actuator", "healthUrl": "http://practice.invalid/actuator/health",
                     "serviceUrl": "http://practice.invalid/", "source": "http-api", "metadata": {}}}])})
+            # Served as text, in the shape each product writes: the description in YAML, the metrics in the
+            # Prometheus format. Hardened, both ask for a sign-in, as the metrics do by default.
+            texts = {"/openapi": ("api-docs", "openapi: 3.0.0\ninfo:\n  title: Deployed APIs\n  version: 1.0.0\npaths: {}\n"),
+                     "/metrics": ("metrics", METRICS_STAND_IN), "/actuator/prometheus": ("metrics", METRICS_STAND_IN)}
+            if path in texts:
+                weak, body = texts[path]
+                if weak in practice.weak:
+                    return self.reply(200, body, "text/plain; charset=utf-8") or True
+                return self.reply(401, "", "text/plain; charset=utf-8", [("WWW-Authenticate", 'Basic realm="practice"')]) or True
             if path in anonymous:
                 weak, body = anonymous[path]
                 if weak in practice.weak:
@@ -839,11 +867,15 @@ def handler(practice):
                 if weak in practice.weak:
                     return self.reply(200, body, kind) or True
                 return self.reply(404, {"error": "not_found"}) or True
-            if path == "/h2-console":
-                if "db-console" in practice.weak:
-                    return self.reply(200, "<html><head><title>H2 Console</title></head><body>Login</body></html>",
-                                      "text/html; charset=utf-8") or True
-                return self.reply(404, {"error": "not_found"}) or True
+            # The console as the framework serves it: its address sends to its folder, and the sign-in page
+            # is a page of that folder. The engine follows no redirect: it reads the page by its name.
+            if path in ("/h2-console", "/h2-console/login.jsp"):
+                if "db-console" not in practice.weak:
+                    return self.reply(404, {"error": "not_found"}) or True
+                if path == "/h2-console":
+                    return self.reply(302, "", "text/html; charset=utf-8", [("Location", practice.base + "/h2-console/")]) or True
+                return self.reply(200, "<html><head><title>H2 Console</title></head><body>Login</body></html>",
+                                  "text/html; charset=utf-8") or True
             # The same application, at the address of the server behind the front. Hardened, it refuses a
             # call that did not come through the front.
             if path == "/behind" or path.startswith("/behind/"):
@@ -965,7 +997,7 @@ def practice_injection():
     return "\n".join(rows) + "\n"
 
 
-def target_of(practice, token_file, other_file="", tenant_file="", stack=("jwt", "oidc", "sso", "java", "tomcat", "spring", "jsp", "qdrant", "ollama",
+def target_of(practice, token_file, other_file="", tenant_file="", stack=("jwt", "oidc", "sso", "java", "tomcat", "liberty", "spring", "jsp", "qdrant", "ollama",
                                                                "apigee", "sqlite", "h2", "elasticsearch", "spring-cloud-config",
                                                                "spring-boot-admin"), probes_file="", ingest_file="", injection_file=""):
     """The practice target, described the way a person would describe it on the Targets page."""

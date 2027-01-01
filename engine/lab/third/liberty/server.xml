@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A Liberty server set the convenient way, for the lab only. It is the default server of the image
+     with three changes a team makes to go faster: the metrics ask for no sign-in, the Admin Center is
+     on, and the API description stays served. Nothing here is a real account: the password below
+     exists only inside this container, which is bound to this machine and removed after the run. -->
+<server description="Lab server, weak on purpose">
+    <featureManager>
+        <feature>javaee-8.0</feature>
+        <feature>microProfile-3.0</feature>
+        <feature>adminCenter-1.0</feature>
+    </featureManager>
+
+    <basicRegistry id="basic" realm="BasicRealm">
+        <user name="lab-admin" password="lab-only-password"/>
+    </basicRegistry>
+    <administrator-role>
+        <user>lab-admin</user>
+    </administrator-role>
+
+    <mpMetrics authentication="false"/>
+
+    <httpEndpoint id="defaultHttpEndpoint" host="*" httpPort="-1" httpsPort="9443"/>
+    <applicationManager autoExpand="true"/>
+</server>

@@ -190,6 +190,22 @@
   "CWE-306": {
    "title": "CWE-306: Missing Authentication for Critical Function",
    "url": "https://cwe.mitre.org/data/definitions/306.html"
+  },
+  "LIBERTY-MPOPENAPI": {
+   "title": "Open Liberty: API documentation with OpenAPI (mpOpenAPI, docPath and uiPath)",
+   "url": "https://openliberty.io/docs/latest/documentation-openapi.html"
+  },
+  "LIBERTY-MPMETRICS": {
+   "title": "Open Liberty: mpMetrics configuration (authentication)",
+   "url": "https://openliberty.io/docs/latest/reference/config/mpMetrics.html"
+  },
+  "LIBERTY-METRICS": {
+   "title": "Open Liberty: microservice observability with metrics (/metrics)",
+   "url": "https://openliberty.io/docs/latest/microservice-observability-metrics.html"
+  },
+  "PROMETHEUS-FORMAT": {
+   "title": "Prometheus: exposition formats (HELP and TYPE lines)",
+   "url": "https://prometheus.io/docs/instrumenting/exposition_formats/"
   }
  },
  "groups": {
@@ -201,7 +217,10 @@
     "SPRING-ACTUATOR-SOURCE",
     "WSTG-v42-CONF-05",
     "CWE-497",
-    "CWE-528"
+    "CWE-528",
+    "LIBERTY-MPMETRICS",
+    "LIBERTY-METRICS",
+    "PROMETHEUS-FORMAT"
    ],
    "maps": {
     "iso27002": [
@@ -238,12 +257,12 @@
     "fr": "Les points de gestion de l'application ne répondent pas à un appelant sans jeton."
    },
    "how": {
-    "en": "The environment and the configuration endpoints of the framework are read with no token. An answer counts only when its body has the shape of that endpoint. Then the index of the management endpoints is read once. What it lists is named, and never called: a heap dump or a shutdown is not asked for.",
-    "fr": "Les points environnement et configuration du framework sont lus sans jeton. Une réponse ne compte que si son corps a la forme de ce point. Puis l'index des points de gestion est lu une fois. Ce qu'il liste est nommé, et jamais appelé : un dump mémoire ou un arrêt n'est pas demandé."
+    "en": "The environment and the configuration endpoints of the framework are read with no token. An answer counts only when its body has the shape of that endpoint. Then the index of the management endpoints is read once. What it lists is named, and never called: a heap dump or a shutdown is not asked for. The metrics endpoint is read the same way: an answer counts only when it holds metrics in the Prometheus format.",
+    "fr": "Les points environnement et configuration du framework sont lus sans jeton. Une réponse ne compte que si son corps a la forme de ce point. Puis l'index des points de gestion est lu une fois. Ce qu'il liste est nommé, et jamais appelé : un dump mémoire ou un arrêt n'est pas demandé. Le point de métriques est lu de la même façon : une réponse ne compte que si elle contient des métriques au format Prometheus."
    },
    "attack": {
-    "en": "These endpoints list the settings of the application: the names of its properties, its data sources, its internal addresses. Values are masked by default, but the names alone tell an attacker where to look, and a setting changed for convenience shows the values too. Other endpoints do more. A heap dump holds everything the application has in memory: passwords, tokens, sessions. Some stop the application, change its log levels or delete the sessions of its users. Some show the last requests of other users.",
-    "fr": "Ces points listent les réglages de l'application : les noms de ses propriétés, ses sources de données, ses adresses internes. Les valeurs sont masquées par défaut, mais les noms seuls disent à un attaquant où chercher, et un réglage changé par confort montre aussi les valeurs. D'autres points font plus. Un dump mémoire contient tout ce que l'application a en mémoire : mots de passe, jetons, sessions. Certains arrêtent l'application, changent ses niveaux de journalisation ou suppriment les sessions de ses utilisateurs. Certains montrent les dernières requêtes d'autres utilisateurs."
+    "en": "These endpoints list the settings of the application: the names of its properties, its data sources, its internal addresses. Values are masked by default, but the names alone tell an attacker where to look, and a setting changed for convenience shows the values too. Other endpoints do more. A heap dump holds everything the application has in memory: passwords, tokens, sessions. Some stop the application, change its log levels or delete the sessions of its users. Some show the last requests of other users. Metrics name the inner parts of the application: its routes with their counts, its pools, its runtime. They show its load and its errors as they happen.",
+    "fr": "Ces points listent les réglages de l'application : les noms de ses propriétés, ses sources de données, ses adresses internes. Les valeurs sont masquées par défaut, mais les noms seuls disent à un attaquant où chercher, et un réglage changé par confort montre aussi les valeurs. D'autres points font plus. Un dump mémoire contient tout ce que l'application a en mémoire : mots de passe, jetons, sessions. Certains arrêtent l'application, changent ses niveaux de journalisation ou suppriment les sessions de ses utilisateurs. Certains montrent les dernières requêtes d'autres utilisateurs. Les métriques nomment les pièces internes de l'application : ses routes avec leurs compteurs, ses pools, son environnement d'exécution. Elles montrent sa charge et ses erreurs au moment où elles arrivent."
    },
    "control": {
     "en": "Only the health endpoint is exposed, and the others ask for an operator account.",
@@ -254,13 +273,17 @@
     "fr": "N'exposer en HTTP que les points utilisés. Mettre les autres derrière une authentification et le réseau interne. Garder les valeurs masquées."
    },
    "limits": {
-    "en": "Read at the declared address, under /actuator, the default base path. A base path moved elsewhere, or a separate management port, is not read. An endpoint the index lists is exposed over HTTP. Whether it answers with no token is not tried for the endpoints that dump, stop or change: play that with the owner of the application, on a test instance. An index that was turned off lists nothing, and says nothing of what is exposed.",
-    "fr": "Lu à l'adresse déclarée, sous /actuator, le chemin de base par défaut. Un chemin de base déplacé, ou un port de gestion séparé, n'est pas lu. Un point que l'index liste est exposé en HTTP. Le fait qu'il réponde sans jeton n'est pas essayé pour les points qui font un dump, arrêtent ou modifient : à jouer avec le propriétaire de l'application, sur une instance de test. Un index désactivé ne liste rien, et ne dit rien de ce qui est exposé."
+    "en": "Read at the declared address, under /actuator, the default base path. A base path moved elsewhere, or a separate management port, is not read. An endpoint the index lists is exposed over HTTP. Whether it answers with no token is not tried for the endpoints that dump, stop or change: play that with the owner of the application, on a test instance. An index that was turned off lists nothing, and says nothing of what is exposed. For Liberty the metrics are read at /metrics, the default path.",
+    "fr": "Lu à l'adresse déclarée, sous /actuator, le chemin de base par défaut. Un chemin de base déplacé, ou un port de gestion séparé, n'est pas lu. Un point que l'index liste est exposé en HTTP. Le fait qu'il réponde sans jeton n'est pas essayé pour les points qui font un dump, arrêtent ou modifient : à jouer avec le propriétaire de l'application, sur une instance de test. Un index désactivé ne liste rien, et ne dit rien de ce qui est exposé. Pour Liberty les métriques sont lues sous /metrics, le chemin par défaut."
    },
    "fixBy": {
     "spring": {
      "en": "Spring Boot: keep management.endpoints.web.exposure.include to health, its default. Secure the other endpoints with Spring Security. Leave show-values to its default so that the values stay masked. Never expose heapdump, shutdown, loggers, sessions or httpexchanges to a caller with no operator role.",
      "fr": "Spring Boot : garder management.endpoints.web.exposure.include à health, sa valeur par défaut. Protéger les autres points avec Spring Security. Laisser show-values à sa valeur par défaut pour que les valeurs restent masquées. Ne jamais exposer heapdump, shutdown, loggers, sessions ou httpexchanges à un appelant sans rôle d'exploitation."
+    },
+    "liberty": {
+     "en": "Liberty: leave <mpMetrics authentication=\"true\"/>, its default: the metrics endpoint then asks for a user name and a password. Give the collector its own account instead of opening the endpoint.",
+     "fr": "Liberty : laisser <mpMetrics authentication=\"true\"/>, sa valeur par défaut : le point de métriques demande alors un nom d'utilisateur et un mot de passe. Donner au collecteur son propre compte plutôt que d'ouvrir le point."
     }
    },
    "checks": {
@@ -283,6 +306,10 @@
     "activity": {
      "en": "the management index lists no endpoint that shows what users did",
      "fr": "l'index de gestion ne liste aucun point qui montre ce que les utilisateurs ont fait"
+    },
+    "metrics": {
+     "en": "the metrics are not given without a token",
+     "fr": "les métriques ne sont pas données sans jeton"
     }
    }
   },
@@ -459,7 +486,8 @@
    "read": [
     "API9-2023",
     "SPRINGDOC",
-    "CWE-200"
+    "CWE-200",
+    "LIBERTY-MPOPENAPI"
    ],
    "maps": {
     "iso27002": [
@@ -514,6 +542,10 @@
     "spring": {
      "en": "springdoc: springdoc.api-docs.enabled=false and springdoc.swagger-ui.enabled=false in production, or a security rule on /v3/api-docs.",
      "fr": "springdoc : springdoc.api-docs.enabled=false et springdoc.swagger-ui.enabled=false en production, ou une règle de sécurité sur /v3/api-docs."
+    },
+    "liberty": {
+     "en": "Liberty: the mpOpenAPI feature serves the description at /openapi and its page at /openapi/ui (docPath and uiPath of the mpOpenAPI element). microProfile-3.0 enables it with the rest. Remove the feature from a production server, or keep these two paths off the front.",
+     "fr": "Liberty : la fonction mpOpenAPI sert la description sous /openapi et sa page sous /openapi/ui (docPath et uiPath de l'élément mpOpenAPI). microProfile-3.0 l'active avec le reste. Retirer la fonction d'un serveur de production, ou garder ces deux chemins hors du frontal."
     }
    },
    "checks": {
@@ -828,6 +860,46 @@
    ]
   },
   {
+   "id": "application.manage.metrics",
+   "group": "app.manage",
+   "needs": [
+    "root"
+   ],
+   "selectedBy": [
+    "liberty",
+    "spring"
+   ],
+   "kind": "http",
+   "unreachable": "reachable",
+   "request": {
+    "method": "GET",
+    "at": "root",
+    "note": "the metrics endpoint, with no token",
+    "pathsBy": {
+     "liberty": [
+      {
+       "path": "/metrics",
+       "has": "# TYPE"
+      }
+     ],
+     "spring": [
+      {
+       "path": "/actuator/prometheus",
+       "has": "# TYPE"
+      }
+     ]
+    }
+   },
+   "rules": [
+    {
+     "key": "metrics",
+     "noAnswer": "2xx",
+     "held": "NOTHING_ANSWERS",
+     "failed": "PATHS_ANSWER"
+    }
+   ]
+  },
+  {
    "id": "application.config.served",
    "group": "app.config",
    "needs": [
@@ -958,6 +1030,12 @@
      "spring": [
       {
        "path": "/v3/api-docs",
+       "has": "openapi"
+      }
+     ],
+     "liberty": [
+      {
+       "path": "/openapi",
        "has": "openapi"
       }
      ]

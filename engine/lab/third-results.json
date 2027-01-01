@@ -8,8 +8,8 @@
    "played": true,
    "expect": null,
    "coverage": {
-    "played": 13,
-    "applicable": 31
+    "played": 14,
+    "applicable": 33
    },
    "caught": [
     {
@@ -84,8 +84,8 @@
    "played": true,
    "expect": null,
    "coverage": {
-    "played": 15,
-    "applicable": 33
+    "played": 16,
+    "applicable": 35
    },
    "caught": [
     {
@@ -156,14 +156,122 @@
    ]
   },
   {
+   "name": "WebSphere Liberty, set the convenient way",
+   "product": "liberty",
+   "image": "icr.io/appcafe/websphere-liberty:latest",
+   "played": true,
+   "expect": null,
+   "coverage": {
+    "played": 17,
+    "applicable": 35
+   },
+   "caught": [
+    {
+     "group": "survey.errors",
+     "key": "generic",
+     "weakness": "an address that no application serves is answered by a page of the product, which names it",
+     "found": true,
+     "proof": "present",
+     "code": "ERROR_PAGE_NAMES_STACK"
+    },
+    {
+     "group": "srv.manage",
+     "key": "default",
+     "weakness": "the sign-in page of the Admin Center answers at /adminCenter/login.jsp",
+     "found": true,
+     "proof": "proven",
+     "code": "PATHS_ANSWER"
+    },
+    {
+     "group": "srv.manage",
+     "key": "login",
+     "weakness": "the administration connector answers at /ibm/api and asks for a password, so its sign-in is reachable",
+     "found": true,
+     "proof": "present",
+     "code": "LOGIN_REACHABLE"
+    },
+    {
+     "group": "app.manage",
+     "key": "metrics",
+     "weakness": "mpMetrics authentication is false, so /metrics gives the metrics to anyone",
+     "found": true,
+     "proof": "proven",
+     "code": "PATHS_ANSWER"
+    },
+    {
+     "group": "app.docs",
+     "key": "public",
+     "weakness": "the mpOpenAPI feature serves the API description at /openapi with no sign-in",
+     "found": true,
+     "proof": "proven",
+     "code": "PATHS_ANSWER"
+    },
+    {
+     "group": "srv.tls",
+     "key": "trusted",
+     "weakness": "the certificate is the one the server made for itself at start: no authority signed it",
+     "found": true,
+     "proof": "declared",
+     "code": "CERT_SELF_SIGNED"
+    }
+   ],
+   "extra": [
+    {
+     "group": "srv.headers",
+     "name": "X-Content-Type-Options is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    },
+    {
+     "group": "srv.headers",
+     "name": "Referrer-Policy is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    },
+    {
+     "group": "srv.headers",
+     "name": "Permissions-Policy is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    },
+    {
+     "group": "srv.headers",
+     "name": "a frame rule keeps the page out of other sites",
+     "proof": "present",
+     "code": "NO_FRAME_RULE"
+    },
+    {
+     "group": "srv.headers",
+     "name": "transport security is set over https",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    }
+   ],
+   "falsePositives": [],
+   "outOfCatalogue": [
+    {
+     "weakness": "the welcome page at / names the product and its version",
+     "why": "the engine reads the headers and the error pages for a product name, not the text of a welcome page. The same setting turns both off"
+    },
+    {
+     "weakness": "a weak password on the account of the management role",
+     "why": "the engine tries no password: it reports that a sign-in is reachable, not whether an account is weak"
+    },
+    {
+     "weakness": "the health endpoint answers anyone at /health",
+     "why": "it is made to be read by an orchestrator and gives a status: the engine does not flag it"
+    }
+   ]
+  },
+  {
    "name": "Elasticsearch 1.4.2",
    "product": "elasticsearch",
    "image": "vulhub/elasticsearch:1.4.2",
    "played": true,
    "expect": null,
    "coverage": {
-    "played": 14,
-    "applicable": 32
+    "played": 15,
+    "applicable": 34
    },
    "caught": [
     {
@@ -216,8 +324,8 @@
    "played": true,
    "expect": null,
    "coverage": {
-    "played": 14,
-    "applicable": 32
+    "played": 15,
+    "applicable": 34
    },
    "caught": [
     {
@@ -270,8 +378,8 @@
    "played": true,
    "expect": null,
    "coverage": {
-    "played": 15,
-    "applicable": 32
+    "played": 16,
+    "applicable": 34
    },
    "caught": [
     {
@@ -320,8 +428,8 @@
    "played": true,
    "expect": "clean",
    "coverage": {
-    "played": 13,
-    "applicable": 31
+    "played": 14,
+    "applicable": 33
    },
    "caught": [],
    "extra": [
@@ -342,8 +450,8 @@
    "played": true,
    "expect": "clean",
    "coverage": {
-    "played": 15,
-    "applicable": 33
+    "played": 16,
+    "applicable": 35
    },
    "caught": [],
    "extra": [
@@ -394,14 +502,69 @@
    "outOfCatalogue": []
   },
   {
+   "name": "WebSphere Liberty, only the features an application needs",
+   "product": "liberty-hard",
+   "image": "icr.io/appcafe/websphere-liberty:latest",
+   "played": true,
+   "expect": "clean",
+   "coverage": {
+    "played": 17,
+    "applicable": 35
+   },
+   "caught": [
+    {
+     "group": "srv.tls",
+     "key": "trusted",
+     "weakness": "the certificate is the one the server made for itself at start: no authority signed it. The lab gives this server no certificate of an authority, so this one stays, and the engine must say so",
+     "found": true,
+     "proof": "declared",
+     "code": "CERT_SELF_SIGNED"
+    }
+   ],
+   "extra": [
+    {
+     "group": "srv.headers",
+     "name": "X-Content-Type-Options is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    },
+    {
+     "group": "srv.headers",
+     "name": "Referrer-Policy is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    },
+    {
+     "group": "srv.headers",
+     "name": "Permissions-Policy is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    },
+    {
+     "group": "srv.headers",
+     "name": "a frame rule keeps the page out of other sites",
+     "proof": "present",
+     "code": "NO_FRAME_RULE"
+    },
+    {
+     "group": "srv.headers",
+     "name": "transport security is set over https",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    }
+   ],
+   "falsePositives": [],
+   "outOfCatalogue": []
+  },
+  {
    "name": "CouchDB 2.1.0, valid user required",
    "product": "couchdb-hard",
    "image": "vulhub/couchdb:2.1.0",
    "played": true,
    "expect": "clean",
    "coverage": {
-    "played": 14,
-    "applicable": 32
+    "played": 15,
+    "applicable": 34
    },
    "caught": [],
    "extra": [
@@ -440,8 +603,8 @@
    "played": true,
    "expect": "clean",
    "coverage": {
-    "played": 24,
-    "applicable": 39
+    "played": 25,
+    "applicable": 41
    },
    "caught": [],
    "extra": [
@@ -467,8 +630,8 @@
    "played": true,
    "expect": null,
    "coverage": {
-    "played": 13,
-    "applicable": 31
+    "played": 14,
+    "applicable": 33
    },
    "caught": [
     {

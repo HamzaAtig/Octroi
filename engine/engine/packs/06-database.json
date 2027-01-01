@@ -173,6 +173,10 @@
   "CWE-1188": {
    "title": "CWE-1188: Initialization of a Resource with an Insecure Default",
    "url": "https://cwe.mitre.org/data/definitions/1188.html"
+  },
+  "H2-CONSOLE-PAGE": {
+   "title": "H2 database source: the sign-in page of the console (login.jsp)",
+   "url": "https://github.com/h2database/h2database/blob/master/h2/src/main/org/h2/server/web/res/login.jsp"
   }
  },
  "groups": {
@@ -268,7 +272,8 @@
     "WSTG-v42-CONF-05",
     "SPRING-H2",
     "H2-TUTORIAL",
-    "ADMINER"
+    "ADMINER",
+    "H2-CONSOLE-PAGE"
    ],
    "maps": {
     "iso27002": [
@@ -527,11 +532,19 @@
       {
        "path": "/h2-console",
        "has": "H2 Console"
+      },
+      {
+       "path": "/h2-console/login.jsp",
+       "has": "H2 Console"
       }
      ],
      "spring": [
       {
        "path": "/h2-console",
+       "has": "H2 Console"
+      },
+      {
+       "path": "/h2-console/login.jsp",
        "has": "H2 Console"
       }
      ]

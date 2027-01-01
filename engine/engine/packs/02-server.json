@@ -20,6 +20,14 @@
    }
   },
   {
+   "id": "liberty",
+   "label": "Open Liberty, WebSphere Liberty",
+   "adds": {
+    "en": "A read of its Admin Center and of its administration connector, of its metrics endpoint, and of the API description it publishes.",
+    "fr": "Une lecture de son Admin Center et de son connecteur d'administration, de son point de métriques, et de la description d'API qu'il publie."
+   }
+  },
+  {
    "id": "tomcat",
    "label": "Apache Tomcat",
    "adds": {
@@ -84,6 +92,14 @@
   "CWE-327": {
    "title": "CWE-327: Use of a Broken or Risky Cryptographic Algorithm",
    "url": "https://cwe.mitre.org/data/definitions/327.html"
+  },
+  "LIBERTY-ADMIN-CENTER": {
+   "title": "Open Liberty: Admin Center",
+   "url": "https://openliberty.io/docs/latest/admin-center.html"
+  },
+  "LIBERTY-REST-CONNECTOR": {
+   "title": "Open Liberty: Admin REST Connector (restConnector-2.0)",
+   "url": "https://openliberty.io/docs/latest/reference/feature/restConnector-2.0.html"
   }
  },
  "groups": {
@@ -273,7 +289,9 @@
    "severity": "high",
    "read": [
     "WSTG-v42-CONF-02",
-    "CWE-693"
+    "CWE-693",
+    "LIBERTY-ADMIN-CENTER",
+    "LIBERTY-REST-CONNECTOR"
    ],
    "maps": {
     "iso27002": [
@@ -335,6 +353,10 @@
     "websphere": {
      "en": "WebSphere: the admin console (/ibm/console) is reachable only from the management network.",
      "fr": "WebSphere : la console d'administration (/ibm/console) n'est joignable que depuis le réseau de gestion."
+    },
+    "liberty": {
+     "en": "Liberty: list in featureManager only the features the application uses. A server that enables a whole platform (javaee-8.0, microProfile-3.0) also serves the administration connector at /ibm/api. Add adminCenter-1.0 only where it is used: it answers over HTTPS, at /adminCenter, to the management roles. Keep that port on the management network.",
+     "fr": "Liberty : ne lister dans featureManager que les fonctions dont l'application se sert. Un serveur qui active une plateforme entière (javaee-8.0, microProfile-3.0) sert aussi le connecteur d'administration sous /ibm/api. N'ajouter adminCenter-1.0 que là où il sert : il répond en HTTPS, sous /adminCenter, aux rôles de gestion. Garder ce port sur le réseau de gestion."
     }
    },
    "checks": {
@@ -351,7 +373,11 @@
      "fr": "le serveur répond"
     }
    },
-   "family": "hardening"
+   "family": "hardening",
+   "limits": {
+    "en": "Only the default paths of the declared or found servers are read. A console moved to another path or another port is not seen. A sign-in that answers is reported as reachable: no password is tried.",
+    "fr": "Seuls les chemins par défaut des serveurs déclarés ou trouvés sont lus. Une console déplacée sur un autre chemin ou un autre port n'est pas vue. Une connexion qui répond est signalée comme joignable : aucun mot de passe n'est essayé."
+   }
   },
   "srv.tls": {
    "severity": "high",
@@ -431,6 +457,10 @@
     "jboss": {
      "en": "JBoss or WildFly: protocols=\"TLSv1.2 TLSv1.3\" on the server-ssl-context of Elytron, and its key-store holds the new certificate.",
      "fr": "JBoss ou WildFly : protocols=\"TLSv1.2 TLSv1.3\" sur le server-ssl-context d'Elytron, et son key-store contient le nouveau certificat."
+    },
+    "liberty": {
+     "en": "WebSphere and Liberty: sslProtocol=\"TLSv1.2,TLSv1.3\" on the ssl element (Liberty server.xml) or in the SSL configuration (traditional), and replace the default self-signed certificate of the keystore with one signed by the authority of the organisation.",
+     "fr": "WebSphere et Liberty : sslProtocol=\"TLSv1.2,TLSv1.3\" sur l'élément ssl (server.xml de Liberty) ou dans la configuration SSL (traditionnel), et remplacer le certificat autosigné par défaut du keystore par un certificat signé par l'autorité de l'organisation."
     }
    },
    "checks": {
@@ -565,7 +595,8 @@
    "selectedBy": [
     "tomcat",
     "jboss",
-    "websphere"
+    "websphere",
+    "liberty"
    ],
    "kind": "http",
    "request": {
@@ -584,6 +615,13 @@
      "websphere": [
       "/ibm/console",
       "/admin"
+     ],
+     "liberty": [
+      {
+       "path": "/adminCenter/login.jsp",
+       "has": "Admin Center"
+      },
+      "/ibm/api"
      ]
     }
    },

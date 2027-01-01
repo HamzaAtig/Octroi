@@ -101,7 +101,7 @@ the file says how each framework was read. The words of the schema follow ISO/IE
 (layers, technologies), threat (attack), vulnerability (a failed check), control, treatment (fix),
 consequence (capability), risk scenario (chain).
 
-Written today: 51 checks in 43 groups, on the nine layers of the catalogue: survey, hosting, server,
+Written today: 52 checks in 43 groups, on the nine layers of the catalogue: survey, hosting, server,
 front, identity, application, database, AI stack and model. On the server one check reads the
 transport of the first declared https address (below). On the front the checks read whether the
 server answers around it and whether a forwarded host is trusted from anyone. On the application one
@@ -269,23 +269,62 @@ configuration server under a prefix and a console under another path are not rea
 turned off lists nothing, and that says nothing of what is exposed. These checks were played on the
 practice target only: no real Spring Boot, Spring Cloud Config or Spring Boot Admin instance was run.
 
+## Liberty, and the paths a Java product serves
+
+The engine does not crawl. It reads the addresses a person declared, and the paths each declared
+product is known to serve. So a product with no path written in the catalogue is read like any server,
+and its own doors are not looked at. A default Liberty was in that case: played with nothing written
+for it, the engine found nothing on it that was its own.
+
+`liberty` (Open Liberty, WebSphere Liberty) is now a technology of the server layer. Liberty sends no
+Server header, so the survey does not name it: it has to be declared. Declared, it adds four reads, all
+with no credential:
+
+| Read | Path | What fails |
+|---|---|---|
+| `server.manage` | `/adminCenter/login.jsp` | the sign-in page of the Admin Center answers (`srv.manage`, proven) |
+| `server.manage` | `/ibm/api` | the administration connector asks for a password: its sign-in is reachable (`srv.manage`, present) |
+| `application.manage.metrics` | `/metrics` | the metrics are given to anyone, in the Prometheus format (`app.manage`, proven) |
+| `application.docs` | `/openapi` | the API description is given to anyone (`app.docs`, proven) |
+
+No password is tried at a sign-in that answers. The metrics check is new and is shared with Spring: for
+`spring` it reads `/actuator/prometheus`. It grants no capability. The health endpoint (`/health`) is
+not flagged: it is made to be read by an orchestrator, and it gives a status.
+
+Each remediation names the setting of the product: the features listed in `featureManager`,
+`mpMetrics authentication`, `mpOpenAPI docPath`, `webContainer disableXPoweredBy`, `httpOptions
+removeServerHeader`, `httpDispatcher enableWelcomePage`. The paths and the settings were read on the
+Open Liberty documentation and on the descriptions of its configuration in its source, then on the
+product itself (WebSphere Liberty 26.0.0.11, the image of `lab/third.json`). Two facts come from the
+product only, not from a page: the connector answers 401 at `/ibm/api` on a server that enables
+`javaee-8.0`, and the page that names the product on an unknown address goes away with the welcome page.
+
+Two paths of Spring were corrected by the same reading. The H2 console of Spring Boot answers its
+address with a redirect to its folder, and the engine follows no redirect: the check now reads its
+sign-in page by name (`/h2-console/login.jsp`, recognised by its title). The practice target serves the
+console that way too.
+
+What it does not do: a path moved by configuration (`docPath`, a context root, a separate port) is not
+read. The welcome page of Liberty names the product and its version, and the engine does not read the
+text of a welcome page. The H2 and springdoc paths were not played on a real Spring application.
+
 ## What was measured
 
 The practice target shares the assumptions of the engine: a refusal is a 401, an address that does not
 exist is a 404, the same request gets the same body. A real deployment breaks each of them. So
-`measure.py` plays the hardened target and each of its 64 weaknesses again behind five conditions, and
-counts every verdict against what was expected. 390 campaigns, 79 checks, played on 2027-01-01:
+`measure.py` plays the hardened target and each of its 67 weaknesses again behind five conditions, and
+counts every verdict against what was expected. 408 campaigns, 80 checks, played on 2027-01-01:
 
 ![The measure: the practice target behind each condition, the real instances, and what the counts feed](../docs/img/measure.svg)
 
 | Condition | Found | Missed | Failed with nothing open | No verdict |
 |---|---|---|---|---|
-| The practice target as it is | 74 | 0 | 0 | 16 |
-| `soft-refusal`: a refusal is answered 200, with its error in the body | 73 | 0 | 0 | 80 |
-| `catch-all`: an address that does not exist is answered 200 | 73 | 0 | 0 | 145 |
-| `dynamic-body`: every answer carries a value that changes | 71 | 0 | 0 | 207 |
-| `expired-tokens`: the tokens of the test accounts are expired | 54 | 0 | 0 | 1173 |
-| `waf`: a front answers 403 to everything after 60 requests | 23 | 0 | 0 | 3612 |
+| The practice target as it is | 77 | 0 | 0 | 16 |
+| `soft-refusal`: a refusal is answered 200, with its error in the body | 76 | 0 | 0 | 83 |
+| `catch-all`: an address that does not exist is answered 200 | 76 | 0 | 0 | 150 |
+| `dynamic-body`: every answer carries a value that changes | 74 | 0 | 0 | 216 |
+| `expired-tokens`: the tokens of the test accounts are expired | 57 | 0 | 0 | 1227 |
+| `waf`: a front answers 403 to everything after 60 requests | 23 | 0 | 0 | 3849 |
 
 Missed is a false negative: the weakness was open and its check held. Failed with nothing open is a
 false positive. No verdict means the check said a limit, or was not played. The first run of this
@@ -355,12 +394,20 @@ what is observable, not by a framework identifier. `third.py --write` keeps the 
 | Apache httpd, weak config | a `.env` file is served | proven | found |
 | Apache Tomcat 8.0 | the connector names itself | present | found |
 | Apache Tomcat 8.0 | the manager login is reachable | present | found |
+| WebSphere Liberty, convenient | an unknown address is answered by a page that names the product | present | found |
+| WebSphere Liberty, convenient | the sign-in page of the Admin Center answers | proven | found |
+| WebSphere Liberty, convenient | the administration connector asks for a password | present | found |
+| WebSphere Liberty, convenient | the metrics are given with no sign-in | proven | found |
+| WebSphere Liberty, convenient | the API description is given with no sign-in | proven | found |
+| WebSphere Liberty, convenient | the certificate is the one the server made for itself | declared | found |
 | Elasticsearch 1.4.2 | the datastore answers a read with no credential | proven | found |
 | CouchDB 2.1.0 | the database list answers with no credential | proven | found |
 | Lab network, direct backends | the server behind the front answers a direct call | signal | found |
 | Lab network, direct backends | the data store behind the front answers with no credential | proven | found |
 
-Ten of ten found. The last target is a small network, not one product: a front (nginx) that is meant to
+Sixteen of sixteen found. Liberty listens over https only, so the bench reads it over https: it takes
+the certificate the server shows and declares it as the authority of the target (`caRef`), the way a
+person declares a private authority. The last target is a small network, not one product: a front (nginx) that is meant to
 be the only way in, with an application and a data store on an internal network behind it, both also
 published straight to this machine (`lab/third/network`, a compose file `third.py` starts and stops).
 The engine is given the front as the base and the backends as the addresses behind it, and it sees that
@@ -385,10 +432,13 @@ is true, such as a server naming itself, is not a false positive. Played on 2027
 |---|---|---|
 | Apache httpd | version hidden, TRACE off, dot files denied, headers set | 0 |
 | Apache Tomcat 8.0 | manager and host-manager removed | 0 |
+| WebSphere Liberty | only `servlet-4.0` and the transport, welcome page off, server headers removed | 0 |
 | CouchDB 2.1.0 | `require_valid_user` on | 0 |
 | Keycloak 26 (admin API) | a real identity provider, strict RS256 | 0 |
 
-Zero on all four. The first three cover the checks the bench changed: the management login holds once
+Zero on all five. The hardened Liberty keeps the certificate it made for itself, because the lab gives
+it none: the bench declares that one as kept, and the engine says it (`srv.tls`, declared). The others
+cover the checks the bench changed: the management login holds once
 the manager is gone, the data store holds once a credential is asked, TRACE and the headers hold once
 the server is fixed. An Elasticsearch with security on was already measured this way (`measure.py
 --real`: `/` 401, held). What stays is present-level only: a product still names itself, a datastore
@@ -428,8 +478,8 @@ The transport check and the declared authority came from this target. Played aga
 server layer alone, both engines say the same. With nothing declared: the certificate is signed by
 itself (`srv.tls`, declared), its five other verdicts hold, and the requests are limits. With its
 certificate declared (`caRef`), the requests are answered: the error page names WebSphere, four
-browser headers and HSTS are absent, and the self-signed certificate still fails. Liberty is not in
-`third.py` yet: the bench starts its targets over http.
+browser headers and HSTS are absent, and the self-signed certificate still fails. Liberty is now in
+`third.py`, read over https (above).
 
 crAPI (OWASP) is several containers with a vehicle registered through a mail, so it is run by hand, not
 by `third.py`. Played on 2027-01-01, with two test accounts of the lab, the engine found, each verified
@@ -586,7 +636,7 @@ same `observed.json` (`engine/`): a pack is written once.
 |---|---|---|
 | Catalogue | The packs, their checks of shape, the frameworks, the closed list of observations | The French guide of the battery (`build_fr.py`) |
 | Rules of a request | Scope, rate, no redirect followed, the record without secrets | |
-| Checks | The 22 checks written as data, the 2 of the survey, 10 of identity (entry, issuer, OpenID metadata and flows, token hygiene, audience, admin and tenant rights, the closed door, clean refusal), the protected route asked at the direct address, and the transport of an https address: 36 of 51 | The 5 that forge a token, the 2 of the single-sign-on return address, the 7 that speak to an assistant, and the one that sends injection payloads over declared fields |
+| Checks | The 23 checks written as data, the 2 of the survey, 10 of identity (entry, issuer, OpenID metadata and flows, token hygiene, audience, admin and tenant rights, the closed door, clean refusal), the protected route asked at the direct address, and the transport of an https address: 37 of 52 | The 5 that forge a token, the 2 of the single-sign-on return address, the 7 that speak to an assistant, and the one that sends injection payloads over declared fields |
 | Steering | The engine alone, a person who chooses, retest | A model that may add checks |
 | Around a campaign | Attack paths | The console server, the ledger, the tickets, the practice target |
 
