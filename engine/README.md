@@ -16,6 +16,8 @@ battery/         the texts of an earlier fixed battery, kept so that its results
 web/             the pages (React, TypeScript)
 ```
 
+![How a campaign runs, from a declared target to remediation tickets](../docs/img/campaign.svg)
+
 ## Rules every request follows
 
 - It goes only to an address the target declares, never further by a redirect.
@@ -133,6 +135,8 @@ played by the check on the assistant, above.
 A failed check says how well it is demonstrated. The level is written with its observation in
 `engine/observed.json`, one place for both engines.
 
+![What a check can say: held, failed with its level of proof, or a limit](../docs/img/proof.svg)
+
 | Level | What it means |
 |---|---|
 | `proven` | A differential against a control, or a body that was read |
@@ -169,6 +173,8 @@ The practice target shares the assumptions of the engine: a refusal is a 401, an
 exist is a 404, the same request gets the same body. A real deployment breaks each of them. So
 `measure.py` plays the hardened target and each of its 53 weaknesses again behind five conditions, and
 counts every verdict against what was expected. 324 campaigns, 65 checks, played on 2027-01-01:
+
+![The measure: the practice target behind each condition, the real instances, and what the counts feed](../docs/img/measure.svg)
 
 | Condition | Found | Missed | Failed with nothing open | No verdict |
 |---|---|---|---|---|

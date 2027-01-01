@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 616" width="800" height="616" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" role="img">
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#52606d"/></marker></defs>
+<rect x="1" y="1" width="798" height="614" rx="12" fill="#ffffff" stroke="#d9e2ec"/>
+<text x="32" y="40" font-size="19" fill="#1f2933" text-anchor="start" font-weight="600">Octroi</text>
+<text x="32" y="62" font-size="12.5" fill="#52606d" text-anchor="start">A gate that defends an AI application, and an engine that audits it.</text>
+<rect x="30" y="90" width="310" height="40" rx="8" fill="#ffffff" stroke="#52606d" stroke-width="1.4"/>
+<text x="44" y="118" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">The application and its users</text>
+<path d="M185.0 130 L185.0 170" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<text x="193.0" y="154.0" font-size="11.5" fill="#52606d" text-anchor="start" font-style="italic">every call</text>
+<rect x="30" y="170" width="310" height="151" rx="8" fill="#e6f6f4" stroke="#0f766e" stroke-width="1.4"/>
+<text x="44" y="198" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">The gate</text>
+<text x="44" y="213" font-size="11" fill="#52606d" text-anchor="start">gate/  Go, one binary: octroid</text>
+<text x="44" y="237" font-size="12.5" fill="#1f2933" text-anchor="start">checks the token, binds caller and tenant</text>
+<text x="44" y="255" font-size="12.5" fill="#1f2933" text-anchor="start">limits by address, by account, by tenant</text>
+<text x="44" y="273" font-size="12.5" fill="#1f2933" text-anchor="start">decoys, scoring, quarantine</text>
+<text x="44" y="291" font-size="12.5" fill="#1f2933" text-anchor="start">screens questions, documents and answers</text>
+<text x="44" y="309" font-size="12.5" fill="#1f2933" text-anchor="start">writes an audit trail</text>
+<path d="M185.0 321 L185.0 361" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<text x="193.0" y="345.0" font-size="11.5" fill="#52606d" text-anchor="start" font-style="italic">reads and writes</text>
+<rect x="30" y="361" width="310" height="100" rx="8" fill="#f4f1ea" stroke="#8a6d3b" stroke-width="1.4"/>
+<text x="44" y="389" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">What it stands on</text>
+<text x="44" y="413" font-size="12.5" fill="#1f2933" text-anchor="start">OpenID Connect issuer: the token keys</text>
+<text x="44" y="431" font-size="12.5" fill="#1f2933" text-anchor="start">Postgres: corpus, vectors, audit, quotas</text>
+<text x="44" y="449" font-size="12.5" fill="#1f2933" text-anchor="start">Model provider: Mistral or Ollama</text>
+<rect x="460" y="90" width="310" height="40" rx="8" fill="#ffffff" stroke="#52606d" stroke-width="1.4"/>
+<text x="474" y="118" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">A person with the right to test</text>
+<path d="M615.0 130 L615.0 170" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<text x="607.0" y="154" font-size="11.5" fill="#52606d" text-anchor="end" font-style="italic">declares a target</text>
+<text x="623.0" y="154" font-size="11.5" fill="#52606d" text-anchor="start" font-style="italic">picks a steering</text>
+<rect x="460" y="170" width="310" height="79" rx="8" fill="#e8effd" stroke="#1d4ed8" stroke-width="1.4"/>
+<text x="474" y="198" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">The console</text>
+<text x="474" y="213" font-size="11" fill="#52606d" text-anchor="start">engine/server.py, engine/web</text>
+<text x="474" y="237" font-size="12.5" fill="#1f2933" text-anchor="start">targets, launch, report, tickets, history</text>
+<path d="M570 249 L570 293" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<text x="562" y="275" font-size="11.5" fill="#52606d" text-anchor="end" font-style="italic">starts a campaign</text>
+<path d="M660 293 L660 249" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<text x="668" y="275" font-size="11.5" fill="#52606d" text-anchor="start" font-style="italic">writes the result</text>
+<rect x="460" y="293" width="310" height="115" rx="8" fill="#e8effd" stroke="#1d4ed8" stroke-width="1.4"/>
+<text x="474" y="321" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">The engine</text>
+<text x="474" y="336" font-size="11" fill="#52606d" text-anchor="start">engine/  Python, Go port in progress</text>
+<text x="474" y="360" font-size="12.5" fill="#1f2933" text-anchor="start">plays the checks the target calls for</text>
+<text x="474" y="378" font-size="12.5" fill="#1f2933" text-anchor="start">every request in scope, rated, recorded</text>
+<text x="474" y="396" font-size="12.5" fill="#1f2933" text-anchor="start">a failure says how well it is proven</text>
+<path d="M615.0 448 L615.0 408" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<text x="623.0" y="432" font-size="11.5" fill="#52606d" text-anchor="start" font-style="italic">read at start</text>
+<rect x="460" y="448" width="310" height="97" rx="8" fill="#f4f1ea" stroke="#8a6d3b" stroke-width="1.4"/>
+<text x="474" y="476" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">The catalogue</text>
+<text x="474" y="491" font-size="11" fill="#52606d" text-anchor="start">engine/engine/packs  JSON</text>
+<text x="474" y="515" font-size="12.5" fill="#1f2933" text-anchor="start">layers, checks, fixes, attack paths,</text>
+<text x="474" y="533" font-size="12.5" fill="#1f2933" text-anchor="start">framework entries, in English and French</text>
+<path d="M460 337 L342 337" fill="none" stroke="#52606d" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#head)"/>
+<text x="400" y="313" font-size="11.5" fill="#52606d" text-anchor="middle" font-style="italic">tests the target</text>
+<text x="400" y="327" font-size="11.5" fill="#52606d" text-anchor="middle" font-style="italic">as an attacker would</text>
+<text x="400" y="355" font-size="11.5" fill="#52606d" text-anchor="middle" font-style="italic">never production</text>
+<text x="32" y="566" font-size="12" fill="#52606d" text-anchor="start">The gate runs in front of the application. The engine is run on a test or pre-production target,</text>
+<text x="32" y="582" font-size="12" fill="#52606d" text-anchor="start">with the gate in front of it or without.</text>
+</svg>

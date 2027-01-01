@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 832" width="800" height="832" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" role="img">
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#52606d"/></marker></defs>
+<rect x="1" y="1" width="798" height="830" rx="12" fill="#ffffff" stroke="#d9e2ec"/>
+<text x="32" y="40" font-size="19" fill="#1f2933" text-anchor="start" font-weight="600">Measured, not claimed</text>
+<text x="32" y="62" font-size="12.5" fill="#52606d" text-anchor="start">Each check is counted against what was expected, then its counts hold its level of proof.</text>
+<rect x="40" y="90" width="340" height="79" rx="8" fill="#e8effd" stroke="#1d4ed8" stroke-width="1.4"/>
+<text x="54" y="118" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">The practice target</text>
+<text x="54" y="133" font-size="11" fill="#52606d" text-anchor="start">engine/training.py</text>
+<text x="54" y="157" font-size="12.5" fill="#1f2933" text-anchor="start">hardened, then one weakness open at a time</text>
+<path d="M210.0 169 L210.0 209" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<text x="218.0" y="193.0" font-size="11.5" fill="#52606d" text-anchor="start" font-style="italic">as it is, then behind each one</text>
+<rect x="40" y="209" width="340" height="136" rx="8" fill="#fff6dd" stroke="#9a6700" stroke-width="1.4"/>
+<text x="54" y="237" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">Conditions of a real deployment</text>
+<text x="54" y="261" font-size="12.5" fill="#1f2933" text-anchor="start">a refusal answered 200</text>
+<text x="54" y="279" font-size="12.5" fill="#1f2933" text-anchor="start">any address answers 200</text>
+<text x="54" y="297" font-size="12.5" fill="#1f2933" text-anchor="start">a body that changes with each request</text>
+<text x="54" y="315" font-size="12.5" fill="#1f2933" text-anchor="start">a front that stops the caller</text>
+<text x="54" y="333" font-size="12.5" fill="#1f2933" text-anchor="start">expired test tokens</text>
+<path d="M210.0 345 L210.0 385" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<text x="218.0" y="369.0" font-size="11.5" fill="#52606d" text-anchor="start" font-style="italic">one campaign for each pair</text>
+<rect x="40" y="385" width="340" height="151" rx="8" fill="#f5f7fa" stroke="#9aa5b1" stroke-width="1.4"/>
+<text x="54" y="413" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">Each verdict, against what was expected</text>
+<text x="54" y="428" font-size="11" fill="#52606d" text-anchor="start">engine/measure.py</text>
+<text x="54" y="452" font-size="12.5" fill="#1f2933" text-anchor="start">found: open, and the check failed</text>
+<text x="54" y="470" font-size="12.5" fill="#1f2933" text-anchor="start">missed: open, and the check held</text>
+<text x="54" y="488" font-size="12.5" fill="#1f2933" text-anchor="start">false: nothing open, and the check failed</text>
+<text x="54" y="506" font-size="12.5" fill="#1f2933" text-anchor="start">quiet: nothing open, and the check held</text>
+<text x="54" y="524" font-size="12.5" fill="#1f2933" text-anchor="start">no verdict: a limit was said</text>
+<rect x="430" y="90" width="330" height="115" rx="8" fill="#e8effd" stroke="#1d4ed8" stroke-width="1.4"/>
+<text x="444" y="118" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">Real instances of the products</text>
+<text x="444" y="133" font-size="11" fill="#52606d" text-anchor="start">engine/real.py, engine/lab/real.json</text>
+<text x="444" y="157" font-size="12.5" fill="#1f2933" text-anchor="start">one container at a time, on this machine</text>
+<text x="444" y="175" font-size="12.5" fill="#1f2933" text-anchor="start">open: the check must fail</text>
+<text x="444" y="193" font-size="12.5" fill="#1f2933" text-anchor="start">with its own key: the check must hold</text>
+<text x="436" y="231" font-size="11.5" fill="#52606d" text-anchor="start">Qdrant, Weaviate, Chroma, Ollama,</text>
+<text x="436" y="247" font-size="11.5" fill="#52606d" text-anchor="start">Elasticsearch, CouchDB.</text>
+<path d="M210.0 536 L210.0 580" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<text x="218.0" y="562.0" font-size="11.5" fill="#52606d" text-anchor="start" font-style="italic">counts and rates, check by check</text>
+<path d="M595.0 261 L595.0 556 L440 556 L440 580" fill="none" stroke="#52606d" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#head)"/>
+<text x="603.0" y="420.5" font-size="11.5" fill="#52606d" text-anchor="start" font-style="italic">what each setting said</text>
+<rect x="40" y="580" width="720" height="82" rx="8" fill="#f4f1ea" stroke="#8a6d3b" stroke-width="1.4"/>
+<text x="54" y="608" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">engine/engine/measured.json</text>
+<text x="54" y="632" font-size="12.5" fill="#1f2933" text-anchor="start">for each check: its counts, its rate of false positives and of false negatives,</text>
+<text x="54" y="650" font-size="12.5" fill="#1f2933" text-anchor="start">and the codes its failures carry</text>
+<path d="M154 662 L154 706" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<rect x="40" y="706" width="228" height="100" rx="8" fill="#fdecea" stroke="#b42318" stroke-width="1.4"/>
+<text x="54" y="734" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">The level of proof</text>
+<text x="54" y="758" font-size="12.5" fill="#1f2933" text-anchor="start">a code called proven whose</text>
+<text x="54" y="776" font-size="12.5" fill="#1f2933" text-anchor="start">check was wrong once</text>
+<text x="54" y="794" font-size="12.5" fill="#1f2933" text-anchor="start">fails the tests</text>
+<path d="M400 662 L400 706" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<rect x="286" y="706" width="228" height="100" rx="8" fill="#e8effd" stroke="#1d4ed8" stroke-width="1.4"/>
+<text x="300" y="734" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">The console</text>
+<text x="300" y="758" font-size="12.5" fill="#1f2933" text-anchor="start">its catalogue shows the</text>
+<text x="300" y="776" font-size="12.5" fill="#1f2933" text-anchor="start">counts of each group</text>
+<text x="300" y="794" font-size="12.5" fill="#1f2933" text-anchor="start">of checks</text>
+<path d="M646 662 L646 706" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<rect x="532" y="706" width="228" height="100" rx="8" fill="#e8effd" stroke="#1d4ed8" stroke-width="1.4"/>
+<text x="546" y="734" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">The practice targets</text>
+<text x="546" y="758" font-size="12.5" fill="#1f2933" text-anchor="start">one more behind each</text>
+<text x="546" y="776" font-size="12.5" fill="#1f2933" text-anchor="start">condition, to play in</text>
+<text x="546" y="794" font-size="12.5" fill="#1f2933" text-anchor="start">the three steerings</text>
+</svg>

@@ -92,6 +92,10 @@ jobs:
         run: |
           python3 internal/observed/gen.py
           git diff --exit-code internal/observed/codes.go
+      - name: The diagrams of the documentation are up to date
+        run: |
+          python3 ../docs/img/draw.py
+          git diff --exit-code ../docs/img
       - name: Engine in Python
         run: |
           python3 test_engine.py

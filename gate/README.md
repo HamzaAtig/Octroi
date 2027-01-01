@@ -80,6 +80,8 @@ data plane, when the same rules are needed by the chat and ingest paths.
 
 ## Request chain
 
+![The request chain of the gate, step by step, with the refusal of each step](../docs/img/request-chain.svg)
+
 Every request goes through, in this order:
 
 1. correlation id (`X-Correlation-Id`, kept or generated)

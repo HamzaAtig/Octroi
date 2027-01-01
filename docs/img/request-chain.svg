@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 990" width="800" height="990" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" role="img">
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#52606d"/></marker></defs>
+<rect x="1" y="1" width="798" height="988" rx="12" fill="#ffffff" stroke="#d9e2ec"/>
+<text x="32" y="40" font-size="19" fill="#1f2933" text-anchor="start" font-weight="600">The request chain of the gate</text>
+<text x="32" y="62" font-size="12.5" fill="#52606d" text-anchor="start">Every request goes through these steps, in this order. The first refusal ends it.</text>
+<rect x="40" y="90" width="430" height="64" rx="8" fill="#f5f7fa" stroke="#9aa5b1" stroke-width="1.4"/>
+<circle cx="62" cy="113" r="11" fill="#9aa5b1"/>
+<text x="62" y="117.5" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="600">1</text>
+<text x="80" y="118" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">Correlation id</text>
+<text x="80" y="142" font-size="12.5" fill="#1f2933" text-anchor="start">X-Correlation-Id, kept or generated</text>
+<path d="M255.0 154 L255.0 176" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<rect x="40" y="176" width="430" height="64" rx="8" fill="#f5f7fa" stroke="#9aa5b1" stroke-width="1.4"/>
+<circle cx="62" cy="199" r="11" fill="#9aa5b1"/>
+<text x="62" y="203.5" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="600">2</text>
+<text x="80" y="204" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">Response headers</text>
+<text x="80" y="228" font-size="12.5" fill="#1f2933" text-anchor="start">never cached, never framed, type never guessed</text>
+<path d="M255.0 240 L255.0 262" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<rect x="40" y="262" width="430" height="82" rx="8" fill="#e6f6f4" stroke="#0f766e" stroke-width="1.4"/>
+<circle cx="62" cy="285" r="11" fill="#0f766e"/>
+<text x="62" y="289.5" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="600">3</text>
+<text x="80" y="290" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">Sentinel</text>
+<text x="80" y="314" font-size="12.5" fill="#1f2933" text-anchor="start">quarantine check, header inspection, decoys</text>
+<text x="80" y="332" font-size="12.5" fill="#1f2933" text-anchor="start">scoring when the request is over</text>
+<path d="M470 303.0 L492 303.0" fill="none" stroke="#52606d" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#head)"/>
+<text x="500" y="299.0" font-size="11.5" fill="#52606d" text-anchor="start">A quarantined caller</text>
+<text x="500" y="315.0" font-size="11.5" fill="#52606d" text-anchor="start">is refused.</text>
+<path d="M255.0 344 L255.0 366" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<rect x="40" y="366" width="430" height="64" rx="8" fill="#e6f6f4" stroke="#0f766e" stroke-width="1.4"/>
+<circle cx="62" cy="389" r="11" fill="#0f766e"/>
+<text x="62" y="393.5" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="600">4</text>
+<text x="80" y="394" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">Rate by address</text>
+<text x="80" y="418" font-size="12.5" fill="#1f2933" text-anchor="start">on /api/v1/ only, counted before the token is read</text>
+<path d="M470 398.0 L492 398.0" fill="none" stroke="#52606d" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#head)"/>
+<text x="500" y="402.0" font-size="11.5" fill="#52606d" text-anchor="start">429 rate_limit_exceeded</text>
+<path d="M255.0 430 L255.0 452" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<rect x="40" y="452" width="430" height="64" rx="8" fill="#e6f6f4" stroke="#0f766e" stroke-width="1.4"/>
+<circle cx="62" cy="475" r="11" fill="#0f766e"/>
+<text x="62" y="479.5" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="600">5</text>
+<text x="80" y="480" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">Token</text>
+<text x="80" y="504" font-size="12.5" fill="#1f2933" text-anchor="start">issuer, audience, tenant, roles</text>
+<path d="M470 484.0 L492 484.0" fill="none" stroke="#52606d" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#head)"/>
+<text x="500" y="480.0" font-size="11.5" fill="#52606d" text-anchor="start">401: the same answer for</text>
+<text x="500" y="496.0" font-size="11.5" fill="#52606d" text-anchor="start">every path, known or not.</text>
+<path d="M255.0 516 L255.0 538" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<rect x="40" y="538" width="430" height="64" rx="8" fill="#e6f6f4" stroke="#0f766e" stroke-width="1.4"/>
+<circle cx="62" cy="561" r="11" fill="#0f766e"/>
+<text x="62" y="565.5" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="600">6</text>
+<text x="80" y="566" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">Account gate</text>
+<text x="80" y="590" font-size="12.5" fill="#1f2933" text-anchor="start">a quarantined account, wherever it connects from</text>
+<path d="M470 570.0 L492 570.0" fill="none" stroke="#52606d" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#head)"/>
+<text x="500" y="574.0" font-size="11.5" fill="#52606d" text-anchor="start">Refused.</text>
+<path d="M255.0 602 L255.0 624" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<rect x="40" y="624" width="430" height="64" rx="8" fill="#e6f6f4" stroke="#0f766e" stroke-width="1.4"/>
+<circle cx="62" cy="647" r="11" fill="#0f766e"/>
+<text x="62" y="651.5" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="600">7</text>
+<text x="80" y="652" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">Rate by account</text>
+<text x="80" y="676" font-size="12.5" fill="#1f2933" text-anchor="start">on /api/v1/ only</text>
+<path d="M470 656.0 L492 656.0" fill="none" stroke="#52606d" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#head)"/>
+<text x="500" y="660.0" font-size="11.5" fill="#52606d" text-anchor="start">429 rate_limit_exceeded</text>
+<path d="M255.0 688 L255.0 710" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<rect x="40" y="710" width="430" height="64" rx="8" fill="#e6f6f4" stroke="#0f766e" stroke-width="1.4"/>
+<circle cx="62" cy="733" r="11" fill="#0f766e"/>
+<text x="62" y="737.5" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="600">8</text>
+<text x="80" y="738" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">Tenant quota</text>
+<text x="80" y="762" font-size="12.5" fill="#1f2933" text-anchor="start">requests and estimated tokens of the minute</text>
+<path d="M470 742.0 L492 742.0" fill="none" stroke="#52606d" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#head)"/>
+<text x="500" y="738.0" font-size="11.5" fill="#52606d" text-anchor="start">429 tenant_rate_limit_exceeded</text>
+<text x="500" y="754.0" font-size="11.5" fill="#52606d" text-anchor="start">429 tenant_token_budget_exceeded</text>
+<path d="M255.0 774 L255.0 796" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<rect x="40" y="796" width="430" height="82" rx="8" fill="#e6f6f4" stroke="#0f766e" stroke-width="1.4"/>
+<circle cx="62" cy="819" r="11" fill="#0f766e"/>
+<text x="62" y="823.5" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="600">9</text>
+<text x="80" y="824" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">Authorization on the path</text>
+<text x="80" y="848" font-size="12.5" fill="#1f2933" text-anchor="start">health is open, /actuator/** needs OPS,</text>
+<text x="80" y="866" font-size="12.5" fill="#1f2933" text-anchor="start">POST /api/v1/ingest needs INGEST</text>
+<path d="M470 837.0 L492 837.0" fill="none" stroke="#52606d" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#head)"/>
+<text x="500" y="841.0" font-size="11.5" fill="#52606d" text-anchor="start">A missing role is refused.</text>
+<path d="M255.0 878 L255.0 900" fill="none" stroke="#52606d" stroke-width="1.5" marker-end="url(#head)"/>
+<rect x="40" y="900" width="430" height="64" rx="8" fill="#e7f6ec" stroke="#1a7f37" stroke-width="1.4"/>
+<circle cx="62" cy="923" r="11" fill="#1a7f37"/>
+<text x="62" y="927.5" font-size="11.5" fill="#ffffff" text-anchor="middle" font-weight="600">10</text>
+<text x="80" y="928" font-size="13.5" fill="#1f2933" text-anchor="start" font-weight="600">Route</text>
+<text x="80" y="952" font-size="12.5" fill="#1f2933" text-anchor="start">JSON answers, also for an unknown path or method</text>
+</svg>
