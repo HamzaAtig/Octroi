@@ -158,6 +158,46 @@
      "why": "the engine does not write documents or test privilege changes on a target"
     }
    ]
+  },
+  {
+   "name": "Lab network, backends reachable directly",
+   "product": "network",
+   "compose": "lab/third/network",
+   "base": "http://127.0.0.1:18810",
+   "ready": "/",
+   "stack": [
+    "nginx",
+    "apache",
+    "elasticsearch"
+   ],
+   "services": [
+    {
+     "kind": "behind",
+     "url": "http://127.0.0.1:18811"
+    },
+    {
+     "kind": "datastore",
+     "url": "http://127.0.0.1:18812"
+    }
+   ],
+   "caught": [
+    {
+     "group": "front.direct",
+     "key": "direct",
+     "weakness": "the application behind the front answers a direct call, so the front can be stepped around"
+    },
+    {
+     "group": "db.store",
+     "key": "anonymous",
+     "weakness": "the data store behind the front answers a read with no credential, reached directly"
+    }
+   ],
+   "outOfCatalogue": [
+    {
+     "weakness": "which host or firewall rule leaves the backend ports open",
+     "why": "the engine reads what answers on a declared address; it does not scan the network or read firewall rules"
+    }
+   ]
   }
  ],
  "manual": [

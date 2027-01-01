@@ -6,7 +6,6 @@
    "product": "apache",
    "image": "httpd:2.4",
    "played": true,
-   "digest": "sha256:1d8c9f08f254",
    "coverage": {
     "played": 13,
     "applicable": 31
@@ -81,7 +80,6 @@
    "product": "tomcat",
    "image": "vulhub/tomcat:8.0",
    "played": true,
-   "digest": "sha256:a59ad8f82f6b",
    "coverage": {
     "played": 15,
     "applicable": 33
@@ -158,7 +156,6 @@
    "product": "elasticsearch",
    "image": "vulhub/elasticsearch:1.4.2",
    "played": true,
-   "digest": "sha256:df18e56d6ca1",
    "coverage": {
     "played": 14,
     "applicable": 32
@@ -211,7 +208,6 @@
    "product": "couchdb",
    "image": "vulhub/couchdb:2.1.0",
    "played": true,
-   "digest": "sha256:8311286db5b1",
    "coverage": {
     "played": 14,
     "applicable": 32
@@ -256,6 +252,54 @@
     {
      "weakness": "a flaw in this version lets a role be raised through a crafted user document",
      "why": "the engine does not write documents or test privilege changes on a target"
+    }
+   ]
+  },
+  {
+   "name": "Lab network, backends reachable directly",
+   "product": "network",
+   "image": "compose: lab/third/network",
+   "played": true,
+   "coverage": {
+    "played": 15,
+    "applicable": 32
+   },
+   "caught": [
+    {
+     "group": "front.direct",
+     "key": "direct",
+     "weakness": "the application behind the front answers a direct call, so the front can be stepped around",
+     "found": true,
+     "proof": "signal",
+     "code": "DIRECT_CALL_SERVED"
+    },
+    {
+     "group": "db.store",
+     "key": "anonymous",
+     "weakness": "the data store behind the front answers a read with no credential, reached directly",
+     "found": true,
+     "proof": "proven",
+     "code": "ANSWERS_WITHOUT_CREDENTIAL"
+    }
+   ],
+   "extra": [
+    {
+     "group": "survey.banner",
+     "name": "the headers name no product",
+     "proof": "present",
+     "code": "PRODUCT_NAMED"
+    },
+    {
+     "group": "srv.headers",
+     "name": "Permissions-Policy is set",
+     "proof": "present",
+     "code": "HEADER_SEEN"
+    }
+   ],
+   "outOfCatalogue": [
+    {
+     "weakness": "which host or firewall rule leaves the backend ports open",
+     "why": "the engine reads what answers on a declared address; it does not scan the network or read firewall rules"
     }
    ]
   }

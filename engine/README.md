@@ -256,8 +256,17 @@ what is observable, not by a framework identifier. `third.py --write` keeps the 
 | Apache Tomcat 8.0 | the manager login is reachable | present | found |
 | Elasticsearch 1.4.2 | the datastore answers a read with no credential | proven | found |
 | CouchDB 2.1.0 | the database list answers with no credential | proven | found |
+| Lab network, direct backends | the server behind the front answers a direct call | signal | found |
+| Lab network, direct backends | the data store behind the front answers with no credential | proven | found |
 
-Eight of eight found. What the engine does not test is stated next to each target in `lab/third.json`,
+Ten of ten found. The last target is a small network, not one product: a front (nginx) that is meant to
+be the only way in, with an application and a data store on an internal network behind it, both also
+published straight to this machine (`lab/third/network`, a compose file `third.py` starts and stops).
+The engine is given the front as the base and the backends as the addresses behind it, and it sees that
+the front can be stepped around and that the store answers with no key. The direct call is a signal, not
+proven: an answer at the direct address does not by itself prove it is the same server as behind the
+front. What leaves the ports open, a host or a firewall rule, is not something the engine reads: it
+reads what answers on a declared address, it does not scan the network. What the engine does not test is stated next to each target in `lab/third.json`,
 not hidden: an open status page and directory listing on Apache; a weak manager account or a deployed
 web application on Tomcat (the engine tries no password and runs no code); code sent in a search query
 on Elasticsearch; a crafted user document on CouchDB (the engine writes nothing). Elasticsearch 1.4.2

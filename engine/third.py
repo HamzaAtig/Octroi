@@ -65,22 +65,27 @@ def started(target):
     return run.stdout.strip(), ""
 
 
-def ready(base, target):
+def answers(url):
+    """Waits until the address answers at all (any status under 500). False if it never does in time."""
     until = time.monotonic() + READY_SECONDS
     while time.monotonic() < until:
-        if 0 < fetch(base + target["ready"]) < 500:
+        if 0 < fetch(url) < 500:
             return True
         time.sleep(2)
     return False
 
 
-def judge(base, target, catalogue, guide):
-    """Plays every layer on the target. Returns the failures, by (group, check text)."""
-    declared = {"id": "tthird", "name": target["name"], "environment": "test", "authorized": True, "authorizationRef": "lab",
-                "apiBase": base, "stack": target["stack"], "maxRate": "20"}
-    services = target.get("services")
+def composed(path, *args):
+    return subprocess.run(["docker", "compose", "-f", os.path.join(HERE, path, "docker-compose.yml"), *args],
+                          capture_output=True, text=True)
+
+
+def judge(base, services, stack, name, catalogue, guide):
+    """Plays every layer at base, with the services declared. Returns the failures, by (group, check text)."""
+    declared = {"id": "tthird", "name": name, "environment": "test", "authorized": True, "authorizationRef": "lab",
+                "apiBase": base, "stack": stack, "maxRate": "20"}
     if services:
-        declared["services"] = [{**service, "url": base} for service in services]
+        declared["services"] = services
     run = core.Run(declared, catalogue, guide, LAYERS)
     run.play("discover", say=lambda text: None)           # the banner and the errors are read here
     run.play("checks", say=lambda text: None)
@@ -109,27 +114,40 @@ def play(only):
     lab = core.read_json(LAB)
     if docker("info").returncode != 0:
         raise SystemExit("Docker does not answer: the third-party targets need it.")
-    catalogue, guide, base = campaign.catalogue(), campaign.guide(), f"http://127.0.0.1:{HOST_PORT}"
+    catalogue, guide = campaign.catalogue(), campaign.guide()
+    host = f"http://127.0.0.1:{HOST_PORT}"
     rows = []
     for target in lab["targets"]:
         if only and target["product"] not in only:
             continue
-        row = {"name": target["name"], "product": target["product"], "image": target["image"]}
-        container, problem = started(target)
-        if container is None:
-            rows.append({**row, "played": False, "why": problem})
-            continue
+        compose = target.get("compose")
+        row = {"name": target["name"], "product": target["product"], "image": target.get("image") or f"compose: {compose}"}
+        if compose:
+            if composed(compose, "up", "-d").returncode != 0:
+                rows.append({**row, "played": False, "why": "compose did not start"})
+                continue
+            base, services = target["base"], target["services"]
+        else:
+            container, problem = started(target)
+            if container is None:
+                rows.append({**row, "played": False, "why": problem})
+                continue
+            base = host
+            services = [{**service, "url": base} for service in target.get("services", [])]
         try:
-            if not ready(base, target):
+            waits = [base + target["ready"]] + [service["url"] for service in services]
+            if not all(answers(url) for url in waits):        # the front, and every backend, before judging
                 rows.append({**row, "played": False, "why": "did not answer in time"})
                 continue
-            digest = docker("image", "inspect", "--format", "{{index .RepoDigests 0}}", target["image"]).stdout.strip()
-            failed, coverage = judge(base, target, catalogue, guide)
+            failed, coverage = judge(base, services, target["stack"], target["name"], catalogue, guide)
             caught, extra = check(target, failed, guide)
-            rows.append({**row, "played": True, "digest": digest.split("@")[-1][:19], "coverage": coverage,
+            rows.append({**row, "played": True, "coverage": coverage,
                          "caught": caught, "extra": extra, "outOfCatalogue": target.get("outOfCatalogue", [])})
         finally:
-            docker("stop", "-t", "2", container)           # the container this script started, and no other
+            if compose:
+                composed(compose, "down", "-t", "2")       # the containers this script started, and no others
+            else:
+                docker("stop", "-t", "2", container)       # the container this script started, and no other
             time.sleep(1)
     return {"played": time.strftime("%Y-%m-%d"), "targets": rows, "manual": lab.get("manual", [])}
 

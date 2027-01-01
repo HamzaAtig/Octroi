@@ -1,0 +1,24 @@
+# A lab network with a defect. The front (nginx) is meant to be the only way in. The application and
+# the data store sit on an internal network behind it. The defect: both are also published straight to
+# this machine, so a caller can step around the front and reach them directly. Everything is bound to
+# 127.0.0.1 only. Run: docker compose -f docker-compose.yml up -d  (needs the images pulled).
+services:
+  front:
+    image: nginx:alpine
+    ports: ["127.0.0.1:18810:80"]
+    volumes: ["./nginx.conf:/etc/nginx/nginx.conf:ro"]
+    networks: [lab]
+    depends_on: [app, store]
+  app:
+    image: httpd:2.4
+    # The defect: the application is reachable directly, not only through the front.
+    ports: ["127.0.0.1:18811:80"]
+    networks: [lab]
+  store:
+    image: vulhub/elasticsearch:1.4.2
+    environment: { ES_JAVA_OPTS: "-Xms256m -Xmx256m" }
+    # The defect: the data store is reachable directly, with no credential asked.
+    ports: ["127.0.0.1:18812:9200"]
+    networks: [lab]
+networks:
+  lab: {}
