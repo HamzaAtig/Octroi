@@ -59,6 +59,18 @@ a host isolation) is the thing an authorized test must not provoke into a crisis
 no brake: the lab measures every check. The result carries a timestamped journal of what the campaign
 did, start to finish, each brake action on its own line, for a SOC to read beside its own alerts.
 
+The bench puts the profile to a real WAF. `lab/third/waf` runs the OWASP Core Rule Set (ModSecurity) in
+front of the weak Apache, and a campaign is played through it at the prudent profile and the standard
+profile. The two give the same result: 23 requests, 14 checks of 33 played, 13 of 17 held, four
+findings, all of them the benign leaks that pass the WAF (the product named in the banner, the missing
+hardening headers). The rule set answers 403 to the reads that look like an attack (`.env`,
+`/.git/HEAD`, a path spelled another way); seven in a row trip the brake, which widens the gap and then
+pauses, and a plain answer breaks the run so the campaign finishes. Nothing is proven and nothing is a
+false positive: the weaknesses the WAF blocks are written as limits, not as a posture that held. The
+profile changes only the wall time, 54 seconds prudent against 19 standard, not what is found. This
+replays with `docker compose -f lab/third/waf/docker-compose.yml up -d`, then a campaign on
+`http://127.0.0.1:18840` under each profile, measured on 2027-01-01.
+
 ## The catalogue is data
 
 A pack holds a layer, its technologies, its sources, its groups of checks with their texts in English
