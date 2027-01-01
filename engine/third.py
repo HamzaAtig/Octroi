@@ -95,16 +95,18 @@ def judge(base, services, stack, name, catalogue, guide):
     return failed, result["coverage"]
 
 
+CONFIDENT = ("signal", "proven", "declared")        # a failure at one of these says a real weakness; present is an observation
+
+
 def check(target, failed, guide):
     """What the target declared against what the engine raised."""
-    raised = {(v["group"], v["name"]) for v in failed}
     caught = []
-    for want in target["caught"]:
+    for want in target.get("caught", []):
         text = guide["groups"][want["group"]]["checks"][want["key"]]["en"]
         hit = next((v for v in failed if v["group"] == want["group"] and v["name"] == text), None)
         caught.append({"group": want["group"], "key": want["key"], "weakness": want["weakness"],
                        "found": hit is not None, "proof": (hit or {}).get("proof", ""), "code": (hit or {}).get("code")})
-    declared = {(want["group"], guide["groups"][want["group"]]["checks"][want["key"]]["en"]) for want in target["caught"]}
+    declared = {(want["group"], guide["groups"][want["group"]]["checks"][want["key"]]["en"]) for want in target.get("caught", [])}
     extra = [{"group": v["group"], "name": v["name"], "proof": v["proof"], "code": v["code"]}
              for v in failed if (v["group"], v["name"]) not in declared]
     return caught, extra
@@ -141,8 +143,11 @@ def play(only):
                 continue
             failed, coverage = judge(base, services, target["stack"], target["name"], catalogue, guide)
             caught, extra = check(target, failed, guide)
-            rows.append({**row, "played": True, "coverage": coverage,
-                         "caught": caught, "extra": extra, "outOfCatalogue": target.get("outOfCatalogue", [])})
+            clean = target.get("expect") == "clean"
+            falsePositives = [v for v in extra if v["proof"] in CONFIDENT] if clean else []
+            rows.append({**row, "played": True, "expect": target.get("expect"), "coverage": coverage,
+                         "caught": caught, "extra": extra, "falsePositives": falsePositives,
+                         "outOfCatalogue": target.get("outOfCatalogue", [])})
         finally:
             if compose:
                 composed(compose, "down", "-t", "2")       # the containers this script started, and no others
@@ -160,6 +165,15 @@ def show(found):
             continue
         cov = row["coverage"]
         print(f"  coverage: {cov['played']} of {cov['applicable']} applicable checks played")
+        if row.get("expect") == "clean":
+            fp = row["falsePositives"]
+            print(f"  [{'CLEAN' if not fp else 'FALSE POSITIVE':<16}] {len(fp)} confident failure(s) where nothing is open")
+            for item in fp:
+                print(f"      -> {item['group']} {item['name']} ({item['proof']})")
+            for item in row["extra"]:
+                if item["proof"] not in CONFIDENT:
+                    print(f"  [observed (present)] {item['group']} {item['name']}")
+            continue
         for item in row["caught"]:
             mark = f"found ({item['proof']})" if item["found"] else "MISSED"
             print(f"  [{mark:<16}] {item['group']}/{item['key']}: {item['weakness']}")

@@ -1,5 +1,5 @@
 {
- "about": "Third-party targets for the bench. Each is a real product with a known weakness, run one at a time, bound to this machine only, removed after. third.py plays a full campaign on each and checks that the engine sees the weaknesses the product is documented to have. The documented weaknesses are described by what is observable, not by a framework identifier: an identifier is written only after it is read on its source. caught lists what the catalogue covers and the check that should fail; outOfCatalogue lists what the product is also known for and that the engine does not test, so the gap is stated and not hidden.",
+ "about": "Third-party targets for the bench. Each is a real product with a known weakness, run one at a time, bound to this machine only, removed after. third.py plays a full campaign on each and checks that the engine sees the weaknesses the product is documented to have. The documented weaknesses are described by what is observable, not by a framework identifier: an identifier is written only after it is read on its source. caught lists what the catalogue covers and the check that should fail; outOfCatalogue lists what the product is also known for and that the engine does not test, so the gap is stated and not hidden. A target with expect=clean is a hardened product: the engine should raise no confident finding (signal, proven or declared) on it; a present-level observation that is true, such as a server naming itself, is not a false positive.",
  "targets": [
   {
    "name": "Apache httpd, weak configuration",
@@ -198,6 +198,82 @@
      "why": "the engine reads what answers on a declared address; it does not scan the network or read firewall rules"
     }
    ]
+  },
+  {
+   "name": "Apache httpd, hardened",
+   "product": "apache-hard",
+   "image": "httpd:2.4",
+   "port": 80,
+   "env": {},
+   "mounts": [
+    {
+     "from": "lab/third/apache/httpd-hard.conf",
+     "to": "/usr/local/apache2/conf/httpd.conf"
+    },
+    {
+     "from": "lab/third/apache/dotenv.fixture",
+     "to": "/usr/local/apache2/htdocs/.env"
+    }
+   ],
+   "ready": "/",
+   "stack": [
+    "apache",
+    "httpd"
+   ],
+   "expect": "clean",
+   "note": "the same image as the weak Apache, with version hidden, TRACE off, dot files denied, and the security headers set"
+  },
+  {
+   "name": "Apache Tomcat 8.0, manager removed",
+   "product": "tomcat-hard",
+   "image": "vulhub/tomcat:8.0",
+   "port": 8080,
+   "env": {},
+   "mounts": [
+    {
+     "from": "lab/third/tomcat/empty",
+     "to": "/usr/local/tomcat/webapps/manager"
+    },
+    {
+     "from": "lab/third/tomcat/empty",
+     "to": "/usr/local/tomcat/webapps/host-manager"
+    }
+   ],
+   "ready": "/",
+   "stack": [
+    "tomcat",
+    "java",
+    "jsp"
+   ],
+   "expect": "clean",
+   "note": "the manager and host-manager applications are hidden behind empty directories"
+  },
+  {
+   "name": "CouchDB 2.1.0, valid user required",
+   "product": "couchdb-hard",
+   "image": "vulhub/couchdb:2.1.0",
+   "port": 5984,
+   "env": {
+    "COUCHDB_USER": "admin",
+    "COUCHDB_PASSWORD": "lab-only-password"
+   },
+   "mounts": [
+    {
+     "from": "lab/third/couchdb/local.ini",
+     "to": "/opt/couchdb/etc/local.d/10-lab.ini"
+    }
+   ],
+   "ready": "/",
+   "stack": [
+    "couchdb"
+   ],
+   "services": [
+    {
+     "kind": "datastore"
+    }
+   ],
+   "expect": "clean",
+   "note": "require_valid_user is on, so the database list no longer answers anonymously"
   }
  ],
  "manual": [

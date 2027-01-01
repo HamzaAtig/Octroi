@@ -273,6 +273,25 @@ on Elasticsearch; a crafted user document on CouchDB (the engine writes nothing)
 answers TRACE with its ordinary page but does not echo the request, so it is not the XST weakness: the
 engine reads the body, sees no echo, and does not flag it.
 
+#### The quiet side: hardened twins
+
+Finding a weakness is half of being reliable. The other half is staying quiet when there is nothing.
+The bench runs the same products with a hardened config (`expect: clean` in `lab/third.json`) and the
+engine must raise no confident finding, at signal, proven or declared. A present-level observation that
+is true, such as a server naming itself, is not a false positive. Played on 2027-01-01:
+
+| Hardened target | What changed | Confident findings |
+|---|---|---|
+| Apache httpd | version hidden, TRACE off, dot files denied, headers set | 0 |
+| Apache Tomcat 8.0 | manager and host-manager removed | 0 |
+| CouchDB 2.1.0 | `require_valid_user` on | 0 |
+
+Zero on all three, and they are the checks the bench changed: the management login holds once the
+manager is gone, the data store holds once a credential is asked, TRACE and the headers hold once the
+server is fixed. An Elasticsearch with security on was already measured this way (`measure.py --real`:
+`/` 401, held). What stays is present-level only: a product still names itself, a datastore still sends
+no browser headers. The engine observes it and does not cry wolf.
+
 crAPI (OWASP) is several containers with a vehicle registered through a mail, so it is run by hand, not
 by `third.py`. Played on 2027-01-01, with two test accounts of the lab, the engine found, each verified
 by hand the same day:
