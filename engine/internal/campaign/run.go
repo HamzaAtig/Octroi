@@ -185,7 +185,12 @@ func (r *Run) settle() {
 		return
 	}
 	r.settled = true
-	records := r.Client.Evidence
+	records := make([]Exchange, 0, len(r.Client.Evidence))
+	for _, record := range r.Client.Evidence {
+		if record.Method != "TLS" { // a handshake is not an answer of the front
+			records = append(records, record)
+		}
+	}
 	tail := 0
 	for tail < len(records) && blocked(records[len(records)-1-tail].Status) {
 		tail++
@@ -244,6 +249,13 @@ func NewRun(engine *Engine, target Target, layers []string) *Run {
 		if text = strings.ToLower(strings.TrimSpace(text)); text != "" {
 			run.Refusals = append(run.Refusals, text)
 		}
+	}
+	pool, problem := TrustOf(target)
+	if pool != nil {
+		run.Client.Trust(pool)
+	}
+	if problem != "" {
+		run.Note(problem, "caRef") // the authority the target declares could not be read
 	}
 	for _, technology := range target.Stack() {
 		run.Declared[technology] = true

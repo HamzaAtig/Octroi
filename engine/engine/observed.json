@@ -386,6 +386,48 @@
   "INJECTION_CONTROL_FAILED": {
    "en": "A declared field could not be read with a neutral value",
    "fr": "Un champ déclaré n'a pas pu être lu avec une valeur neutre"
+  },
+  "OLD_PROTOCOL_ACCEPTED": {
+   "en": "Handshake accepted in a deprecated protocol",
+   "fr": "Poignée de main acceptée dans un protocole déprécié",
+   "proof": "declared"
+  },
+  "OLD_PROTOCOL_NOT_OFFERED": {
+   "en": "This engine cannot offer TLS 1.0 or 1.1",
+   "fr": "Ce moteur ne peut pas proposer TLS 1.0 ni 1.1"
+  },
+  "CERT_UNREADABLE": {
+   "en": "Certificate this reader cannot follow",
+   "fr": "Certificat que ce lecteur ne sait pas suivre"
+  },
+  "CERT_OUTSIDE_DATES": {
+   "en": "Certificate outside its validity dates",
+   "fr": "Certificat hors de ses dates de validité",
+   "proof": "declared"
+  },
+  "CERT_NAME_MISMATCH": {
+   "en": "Certificate does not name the address",
+   "fr": "Le certificat ne nomme pas l'adresse",
+   "proof": "declared"
+  },
+  "CERT_KEY_WEAK": {
+   "en": "Certificate key under 2048 bits",
+   "fr": "Clé du certificat sous 2048 bits",
+   "proof": "declared"
+  },
+  "CERT_SIGNATURE_WEAK": {
+   "en": "Certificate signed with a broken hash",
+   "fr": "Certificat signé avec un hachage cassé",
+   "proof": "declared"
+  },
+  "CERT_SELF_SIGNED": {
+   "en": "Certificate signed by itself",
+   "fr": "Certificat signé par lui-même",
+   "proof": "declared"
+  },
+  "CERT_AUTHORITY_UNKNOWN": {
+   "en": "Certificate authority not known here",
+   "fr": "Autorité de certification inconnue ici"
   }
  },
  "values": {
@@ -572,6 +614,34 @@
   "variant": {
    "en": "Variant",
    "fr": "Variante"
+  },
+  "protocol": {
+   "en": "protocol",
+   "fr": "protocole"
+  },
+  "since": {
+   "en": "valid from",
+   "fr": "valide à partir du"
+  },
+  "until": {
+   "en": "valid until",
+   "fr": "valide jusqu'au"
+  },
+  "names": {
+   "en": "names",
+   "fr": "noms"
+  },
+  "bits": {
+   "en": "bits",
+   "fr": "bits"
+  },
+  "subject": {
+   "en": "subject",
+   "fr": "sujet"
+  },
+  "issuer": {
+   "en": "issuer",
+   "fr": "émetteur"
   }
  },
  "labels": {

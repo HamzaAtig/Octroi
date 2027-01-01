@@ -80,7 +80,7 @@ class IdentityTest(unittest.TestCase):
     def test_the_hardened_target_holds_everywhere(self):
         target, result = self.played()
         self.assertEqual([], [v for v in result["verdicts"] if not v["ok"]])
-        self.assertEqual(66, result["total"])
+        self.assertEqual(72, result["total"])
         self.assertEqual([], result["capabilities"])
         self.assertEqual([], [row for row in result["plan"] if row["state"] != "played"])
 
@@ -108,7 +108,7 @@ class IdentityTest(unittest.TestCase):
         # Found on a real product whose certificate the engine did not trust: no request was answered, and
         # the management paths, the administration routes and the injection still said "held". Only the
         # issuer answers here, so only its checks may hold. The rest is said as a limit, and not judged.
-        target, result = self.played(apiBase="http://127.0.0.1:1", services=[])
+        target, result = self.played(apiBase="http://127.0.0.1:1", appUrls="", services=[])
         self.assertEqual(set(), {v["finding"] for v in result["verdicts"] if not v["finding"].startswith(("id.oidc", "id.sso"))})
         silent = {row["finding"] for row in result["limits"] if (row.get("observed") or {}).get("code") == "UNREACHABLE"}
         self.assertTrue({"srv.manage", "id.authz.admin"} <= silent, silent)
@@ -121,6 +121,65 @@ class IdentityTest(unittest.TestCase):
         self.assertEqual([], alone["verdicts"])
         self.assertEqual({"srv.headers", "srv.methods", "srv.manage"}, {row["finding"] for row in alone["limits"]})
         self.assertEqual({"UNREACHABLE"}, {row["observed"]["code"] for row in alone["limits"]})
+
+    def test_the_transport_is_read_from_the_handshake_and_the_certificate(self):
+        # The hardened https address: three handshakes, no request, every verdict of the group holds.
+        target, result = self.played()
+        rows = [v for v in result["verdicts"] if v["finding"] == "srv.tls"]
+        self.assertEqual({NAMES["srv.tls", key] for key in ("legacy", "validity", "name", "key", "signature", "trusted")},
+                         {v["name"] for v in rows})
+        shown = [e for e in result["evidence"] if e["method"] == "TLS"]
+        self.assertEqual([1, 0, 1], [e["status"] for e in shown])              # read, the old protocols refused, chained
+        self.assertEqual({target.practice.secure}, {e["url"] for e in shown})
+        self.assertEqual(({}, ""), (shown[0]["sent"], shown[0]["sentBody"]))    # nothing is sent after a handshake
+        # A failure says what was read, as a code and its values, at the level of what a target says of itself.
+        _, old = self.played(["tls-legacy", "tls-weak-key"])
+        failed_rows = {v["name"]: v for v in old["verdicts"] if v["finding"] == "srv.tls" and not v["ok"]}
+        self.assertEqual({NAMES["srv.tls", "legacy"], NAMES["srv.tls", "key"]}, set(failed_rows))
+        key = failed_rows[NAMES["srv.tls", "key"]]
+        self.assertEqual(("declared", "CERT_KEY_WEAK", {"algorithm": "rsa", "bits": 1024}),
+                         (key["proof"], key["observed"]["code"], key["observed"]["values"]))
+        self.assertIn(failed_rows[NAMES["srv.tls", "legacy"]]["observed"]["values"]["protocol"], ("TLS 1.0", "TLS 1.1"))
+        self.assertEqual([], old["capabilities"])                               # a posture proves no foothold
+
+    def test_an_internal_authority_is_a_failure_only_when_nothing_answers_for_it(self):
+        # Nobody declared the authority of the lab: the chain is not followed, and that is a limit, not a failure.
+        _, alone = self.played(caRef="")
+        self.assertEqual([], [v for v in alone["verdicts"] if not v["ok"]])
+        self.assertNotIn(NAMES["srv.tls", "trusted"], {v["name"] for v in alone["verdicts"]})
+        limit = next(row for row in alone["limits"] if row["finding"] == "srv.tls")
+        self.assertEqual((NAMES["srv.tls", "authority"], False, "CERT_AUTHORITY_UNKNOWN"), (limit["name"], limit["held"], limit["observed"]["code"]))
+        # A reference that cannot be read is said, and the target is verified against the system alone.
+        for reference, code in (("file:/nowhere/authority.pem", "ca_unreadable"), ("authority.pem", "ca_reference")):
+            _, result = self.played(caRef=reference)
+            self.assertIn({"code": code, "about": "caRef"}, result["notes"])
+            self.assertIn("CERT_AUTHORITY_UNKNOWN", {(row.get("observed") or {}).get("code") for row in result["limits"]})
+        # A certificate signed by itself fails even when the person declares it to reach the target.
+        practice, server = training.start(["tls-self-signed"])
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        run = core.Run({**training.target_of(practice, os.devnull), "caRef": "file:" + training.tls_files("tls-self-signed")[1]},
+                       campaign.catalogue(), GUIDE, ["server"])
+        run.client.gap = 0
+        run.play("checks", say=lambda text: None)
+        self.assertEqual(["CERT_SELF_SIGNED"], [v["observed"]["code"] for v in run.verdicts if not v["ok"]])
+
+    def test_a_certificate_is_read_from_its_bytes(self):
+        from engine import transport
+        import ssl
+        with open(training.tls_files("tls-wrong-name")[1], encoding="ascii") as f:
+            found = transport.read(ssl.PEM_cert_to_DER_cert(f.read()))
+        self.assertEqual((training.SECURE_HOST, "Practice lab authority", False, [training.OTHER_HOST], "sha256-rsa", "rsa", 2048),
+                         (found["subject"], found["issuer"], found["self"], found["names"], found["signature"], found["key"], found["bits"]))
+        self.assertLess(found["since"], found["until"])
+        self.assertIsNone(transport.read(b"not a certificate"))
+        self.assertIsNone(transport.read(b""))
+        # A name is matched to the alternative names only: a star covers one label, an address is an address.
+        for host, names, expected in (("api.example.test", ["api.example.test"], True), ("API.example.test.", ["api.example.test"], True),
+                                      ("api.example.test", ["*.example.test"], True), ("a.b.example.test", ["*.example.test"], False),
+                                      ("example.test", ["*.example.test"], False), ("127.0.0.1", ["127.0.0.1"], True),
+                                      ("127.0.0.1", ["localhost"], False), ("localhost", [], False)):
+            self.assertIs(transport.names_it(host, names), expected, (host, names))
 
     def test_each_weakness_fails_its_own_checks_and_nothing_else(self):
         for weak, expected in EXPECTED.items():
@@ -163,14 +222,14 @@ class IdentityTest(unittest.TestCase):
                            "values": {"methods": {"map": [["POST", 200], ["PUT", 200], ["PATCH", 200], ["DELETE", 200]]}}}], seen)
         _, reads = self.played(["write-open"], destructive=False)
         self.assertEqual(set(), failed(reads))
-        self.assertLessEqual({e["method"] for e in reads["evidence"]}, {"GET", "HEAD", "OPTIONS", "TRACE", "POST"})
+        self.assertLessEqual({e["method"] for e in reads["evidence"]}, {"GET", "HEAD", "OPTIONS", "TRACE", "POST", "TLS"})
 
     def test_what_falls_beside_the_rule_is_asked_with_reads_only(self):
         _, result = self.played(destructive=False)
         # Only the checks that speak to the assistant send anything else than a read, and only to its two routes.
         posted = {e["url"].rsplit("/", 1)[-1] for e in result["evidence"] if e["method"] == "POST"}
         self.assertEqual({"assistant", "ingest"}, posted)
-        self.assertLessEqual({e["method"] for e in result["evidence"]}, {"GET", "HEAD", "OPTIONS", "TRACE", "POST"})
+        self.assertLessEqual({e["method"] for e in result["evidence"]}, {"GET", "HEAD", "OPTIONS", "TRACE", "POST", "TLS"})
         asked = [e for e in result["evidence"] if e["note"].startswith("no token, ") or e["note"] == "HEAD, no token"]
         self.assertEqual(11, len(asked))                      # HEAD, six spellings, four values that are not a token
         self.assertTrue(all(e["status"] in (401, 404) for e in asked), [(e["note"], e["status"]) for e in asked])
@@ -859,7 +918,8 @@ class MeasureTest(unittest.TestCase):
         self.assertIn(NAMES["db.store", "anonymous"], {limit["name"] for limit in stopped})
         self.assertEqual({False}, {limit["held"] for limit in stopped})         # not judged is not held
         # No verdict that held rests only on answers given after the stop.
-        after = {record["id"] for record in result["evidence"][training.WAF_AFTER:]}
+        answered = [record for record in result["evidence"] if record["method"] != "TLS"]      # a handshake is not a request
+        after = {record["id"] for record in answered[training.WAF_AFTER:]}
         self.assertEqual([], [v["name"] for v in result["verdicts"] if v["ok"] and v["evidence"] and set(v["evidence"]) <= after])
         # A target whose own rule is to answer 403 is not a target that stopped anybody.
         calm = self.played()
@@ -877,7 +937,7 @@ class MeasureTest(unittest.TestCase):
         self.assertEqual(set(measure.CONDITIONS), set(kept["conditions"]))
         for condition, counts in kept["summary"].items():
             self.assertEqual((0, 0), (counts["false"], counts["miss"]), condition)
-        self.assertEqual(61, kept["summary"]["none"]["hit"])                # every weakness of the practice target
+        self.assertEqual(67, kept["summary"]["none"]["hit"])                # every weakness of the practice target
         # The product signatures, on the real instances: each said what its setting calls for.
         real = kept["real"]["instances"]
         self.assertGreaterEqual(len(real), 9)
@@ -960,7 +1020,7 @@ class CampaignTest(unittest.TestCase):
         self.assertEqual(1, len(written))
         with open(os.path.join(self.target.folder, written[0])) as f:
             result = json.load(f)
-        self.assertEqual(("campaign", "Practice target", 65), (result["kind"], result["target"]["name"], result["passed"]))
+        self.assertEqual(("campaign", "Practice target", 71), (result["kind"], result["target"]["name"], result["passed"]))
         self.assertFalse(self.target.token in out.stdout + json.dumps(result))
 
     def test_the_human_mode_pauses_with_a_plan_and_plays_only_the_chosen_checks(self):
@@ -1092,7 +1152,7 @@ class CampaignTest(unittest.TestCase):
 
     def test_a_campaign_does_not_start_without_the_right_to_test(self):
         for changes, reason in (({"authorized": False}, "not_authorized"), ({"environment": "production"}, "environment"),
-                                ({"apiBase": "", "issuer": "", "redirectUri": "", "services": []}, "no_address")):
+                                ({"apiBase": "", "appUrls": "", "issuer": "", "redirectUri": "", "services": []}, "no_address")):
             out = self.start(**changes)
             self.assertNotEqual(0, out.returncode)
             self.assertIn(reason, out.stderr)
@@ -1121,6 +1181,10 @@ class Fake:
 
     def clean(self, text):
         return str(text)
+
+    def handshake(self, url, note="", verify=False, deprecated=False):
+        self.evidence.append({"id": f"t{len(self.evidence) + 1}"})
+        return core.Handshake(self.evidence[-1]["id"], error="no TLS listener in this test")
 
     def send(self, method, url, headers=None, body=None, shown=None, note="", private=False):
         self.sent.append((method, url))
@@ -1168,7 +1232,7 @@ class DataCheckTest(unittest.TestCase):
                                              ("GET", "https://app.test/host-manager/html"): (404, {})})
         self.assertEqual([], [v for v in run.verdicts if not v["ok"]])
         self.assertEqual(8, len(run.verdicts))                    # five headers, TRACE, the default paths, their login
-        self.assertEqual([], run.limits)
+        self.assertEqual([], [limit for limit in run.limits if limit["finding"] != "srv.tls"])    # the fake client holds no TLS listener
         echo = "TRACE / HTTP/1.1\r\nx-octroi-probe: octroi-trace-echo\r\n"
         weak = {("GET", "http://app.test"): (200, {"x-frame-options": "DENY"}), "TRACE": (200, {}, echo),
                 ("GET", "http://app.test/manager/html"): (200, {})}
@@ -1200,8 +1264,11 @@ class DataCheckTest(unittest.TestCase):
 
     def test_a_target_that_does_not_answer_is_said_not_judged(self):
         run = self.play("https://app.test", {"GET": (0, {}), "TRACE": (0, {})}, stack=())
-        self.assertEqual(self.names("srv.headers", "reachable"), {limit["name"] for limit in run.limits})
+        self.assertEqual(self.names("srv.headers", "reachable"), {limit["name"] for limit in run.limits if limit["finding"] != "srv.tls"})
         self.assertFalse([v for v in run.verdicts if v["finding"] == "srv.headers"])
+        # The handshake of the https address was not answered either: said, and not judged.
+        self.assertEqual(["UNREACHABLE"], [limit["observed"]["code"] for limit in run.limits if limit["finding"] == "srv.tls"])
+        self.assertFalse([v for v in run.verdicts if v["finding"] == "srv.tls"])
 
     def test_a_check_nothing_calls_for_is_left_aside_unless_it_is_asked_for(self):
         answers = {"GET": (200, {}), "TRACE": (405, {})}

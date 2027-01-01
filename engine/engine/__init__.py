@@ -10,6 +10,6 @@ advisor.py    the model that may propose more checks, among those of the packs o
 
 Nothing here knows the lab machine. Only the standard library.
 """
-from . import assistant, core, discover, identity, injection, servers, packs  # noqa: F401  (importing a layer names its functions)
+from . import assistant, core, discover, identity, injection, servers, transport, packs  # noqa: F401  (importing a layer names its functions)
 
 packs.install(packs.load(packs.folders()))

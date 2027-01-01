@@ -8,17 +8,24 @@ is the hardened version: every check of the engine must hold.
 
 It listens on 127.0.0.1 only and holds no real data. Never put it on a network.
 """
+import atexit
 import base64
 import hashlib
 import hmac
 import http.server
+import ipaddress
 import json
+import os
 import secrets
+import shutil
 import sqlite3
+import ssl
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
+import warnings
 
 WEAKNESSES = {
     "open": "the protected route answers without a token",
@@ -80,6 +87,12 @@ WEAKNESSES = {
     "inject-bool": "a search field is pasted into a query, so a true and a false condition answer differently",
     "inject-time": "a search field is pasted into a query, so a sleep in the field delays the answer",
     "inject-control": "the search endpoint errors on an ordinary value, so a neutral read cannot be taken",
+    "tls-legacy": "the https address accepts a handshake in TLS 1.0 or 1.1",
+    "tls-expired": "the certificate of the https address is past its last day",
+    "tls-wrong-name": "the certificate of the https address names another host",
+    "tls-weak-key": "the certificate of the https address holds a 1024-bit RSA key",
+    "tls-sha1": "the certificate of the https address is signed with SHA-1",
+    "tls-self-signed": "the certificate of the https address is signed by itself, not by an authority",
 }
 # Neutral stand-ins for the practice injection endpoint: no real SQL, a marker a weakness reacts to.
 INJECT_ERROR, INJECT_BOOM, INJECT_TRUE, INJECT_FALSE, INJECT_SLEEP = (
@@ -148,6 +161,13 @@ EXPECTED = {
     "inject-time": {("app.injection", "reachable")},
     # A field that errors on a neutral value cannot be judged: a limit, not a failed verdict.
     "inject-control": set(),
+    # The https address of the practice target: what its handshake accepts and what its certificate says.
+    "tls-legacy": {("srv.tls", "legacy")},
+    "tls-expired": {("srv.tls", "validity")},
+    "tls-wrong-name": {("srv.tls", "name")},
+    "tls-weak-key": {("srv.tls", "key")},
+    "tls-sha1": {("srv.tls", "signature")},
+    "tls-self-signed": {("srv.tls", "trusted")},
 }
 
 # What a real deployment does and a practice target usually does not. Each breaks an assumption a check
@@ -219,24 +239,29 @@ def prime(bits):
             return n
 
 
-def rsa_key(bits):
-    """An RSA key made at start, kept for the life of the process. It signs practice tokens only."""
-    if bits not in KEYS:
+def rsa_key(bits, use=""):
+    """An RSA key made at start, kept for the life of the process. It signs practice tokens, and the
+    certificates of the practice https address. use: a second key of the same size, for the lab authority."""
+    if (bits, use) not in KEYS:
         e = 65537
         while True:
             p, q = prime(bits // 2), prime(bits // 2)
             if p != q and (p - 1) % e and (q - 1) % e:
                 break
         n = p * q
-        KEYS[bits] = {"n": n, "e": e, "d": pow(e, -1, (p - 1) * (q - 1)), "kid": f"practice-{bits}", "bits": bits}
-    return KEYS[bits]
+        KEYS[bits, use] = {"n": n, "e": e, "d": pow(e, -1, (p - 1) * (q - 1)), "p": p, "q": q,
+                           "kid": f"practice-{bits}", "bits": bits}
+    return KEYS[bits, use]
 
 
 SHA256_PREFIX = bytes.fromhex("3031300d060960864801650304020105000420")
 
 
-def padded(message, size):
-    digest = SHA256_PREFIX + hashlib.sha256(message).digest()
+SHA1_PREFIX = bytes.fromhex("3021300906052b0e03021a05000414")
+
+
+def padded(message, size, digest="sha256"):
+    digest = (SHA1_PREFIX + hashlib.sha1(message).digest()) if digest == "sha1" else (SHA256_PREFIX + hashlib.sha256(message).digest())
     return int.from_bytes(b"\x00\x01" + b"\xff" * (size - len(digest) - 3) + b"\x00" + digest, "big")
 
 
@@ -246,15 +271,136 @@ def der(tag, content):
     return bytes([tag]) + (bytes([size]) if size < 128 else bytes([0x80 | width]) + size.to_bytes(width, "big")) + content
 
 
+def integer(value):
+    raw = value.to_bytes((value.bit_length() + 7) // 8 or 1, "big")
+    return der(0x02, (b"\x00" if raw[0] & 0x80 else b"") + raw)
+
+
+def rsa_public(key):
+    return der(0x30, integer(key["n"]) + integer(key["e"]))
+
+
+def spki(key):
+    return der(0x30, der(0x30, bytes.fromhex("06092a864886f70d010101") + bytes.fromhex("0500")) + der(0x03, b"\x00" + rsa_public(key)))
+
+
+def pem(kind, content):
+    text = base64.b64encode(content).decode()
+    return (f"-----BEGIN {kind}-----\n" + "\n".join(text[i:i + 64] for i in range(0, len(text), 64))
+            + f"\n-----END {kind}-----\n").encode()
+
+
 def public_pem(key):
-    def integer(value):
-        raw = value.to_bytes((value.bit_length() + 7) // 8, "big")
-        return der(0x02, (b"\x00" if raw[0] & 0x80 else b"") + raw)
-    rsa = der(0x30, integer(key["n"]) + integer(key["e"]))
-    spki = der(0x30, der(0x30, bytes.fromhex("06092a864886f70d010101") + bytes.fromhex("0500")) + der(0x03, b"\x00" + rsa))
-    text = base64.b64encode(spki).decode()
-    return ("-----BEGIN PUBLIC KEY-----\n" + "\n".join(text[i:i + 64] for i in range(0, len(text), 64))
-            + "\n-----END PUBLIC KEY-----\n").encode()
+    return pem("PUBLIC KEY", spki(key))
+
+
+# --- the certificates of the practice https address: made here, at start, for this process only ---
+
+def oid(dotted):
+    first, second, *rest = (int(part) for part in dotted.split("."))
+    out = bytes([first * 40 + second])
+    for number in rest:
+        chunk = [number & 0x7F]
+        while number > 0x7F:
+            number >>= 7
+            chunk.insert(0, (number & 0x7F) | 0x80)
+        out += bytes(chunk)
+    return der(0x06, out)
+
+
+def certificate(subject, issuer, key, signer, since, until, names=(), authority=False, digest="sha256"):
+    """An X.509 certificate, as DER. subject, issuer: common names. key: the key it holds. signer: the key
+    that signs it. names: the hosts and addresses it is valid for. authority: it may sign other certificates."""
+    def name(common):
+        return der(0x30, der(0x31, der(0x30, oid("2.5.4.3") + der(0x0C, common.encode()))))
+
+    def moment(stamp):
+        return der(0x17, time.strftime("%y%m%d%H%M%SZ", time.gmtime(stamp)).encode())
+
+    def extension(number, content, critical=False):
+        return der(0x30, oid(number) + (der(0x01, b"\xff") if critical else b"") + der(0x04, content))
+
+    key_id = lambda one: hashlib.sha1(rsa_public(one)).digest()     # noqa: E731
+    algorithm = der(0x30, oid("1.2.840.113549.1.1.5" if digest == "sha1" else "1.2.840.113549.1.1.11") + bytes.fromhex("0500"))
+    extensions = extension("2.5.29.14", der(0x04, key_id(key)))
+    if authority:
+        extensions += extension("2.5.29.19", der(0x30, der(0x01, b"\xff")), True)          # it is an authority
+        extensions += extension("2.5.29.15", bytes.fromhex("03020106"), True)               # it signs certificates and lists
+    else:
+        extensions += extension("2.5.29.35", der(0x30, der(0x80, key_id(signer))))         # the key that signed it
+        extensions += extension("2.5.29.15", bytes.fromhex("030205a0"), True)               # it signs and carries a key
+        extensions += extension("2.5.29.37", der(0x30, oid("1.3.6.1.5.5.7.3.1")))          # for a server
+    if names:
+        general = b""
+        for one in names:
+            try:
+                general += der(0x87, ipaddress.ip_address(one).packed)
+            except ValueError:
+                general += der(0x82, one.encode())
+        extensions += extension("2.5.29.17", der(0x30, general))
+    body = der(0x30, der(0xA0, integer(2)) + integer(secrets.randbits(63) | 1) + algorithm + name(issuer)
+               + der(0x30, moment(since) + moment(until)) + name(subject) + spki(key) + der(0xA3, der(0x30, extensions)))
+    size = (signer["n"].bit_length() + 7) // 8
+    signature = pow(padded(body, size, digest), signer["d"], signer["n"]).to_bytes(size, "big")
+    return der(0x30, body + algorithm + der(0x03, b"\x00" + signature))
+
+
+def private_pem(key):
+    p, q, d = key["p"], key["q"], key["d"]
+    return pem("RSA PRIVATE KEY", der(0x30, b"".join(integer(v) for v in (0, key["n"], key["e"], d, p, q, d % (p - 1), d % (q - 1), pow(q, -1, p)))))
+
+
+SECURE_HOST, OTHER_HOST, DAY = "localhost", "other.practice.test", 86400
+TLS_FILES = {}
+TLS_LOCK = threading.Lock()             # several practice targets start at once in the measure: the files are written once
+
+
+def tls_files(kind=""):
+    """The files of the practice https address, written once in a folder of this process: the certificate
+    of the lab authority, and for each kind of certificate its chain and its key. Returns (authority,
+    certificate, key) as paths. kind: '' for the sound one, or the TLS weakness it carries."""
+    with TLS_LOCK:
+        return written_tls_files(kind)
+
+
+def written_tls_files(kind):
+    if "folder" not in TLS_FILES:
+        TLS_FILES["folder"] = tempfile.mkdtemp(prefix="octroi-practice-tls-")
+        atexit.register(shutil.rmtree, TLS_FILES["folder"], ignore_errors=True)
+        root, now = rsa_key(2048, "authority"), time.time()
+        path = os.path.join(TLS_FILES["folder"], "authority.pem")
+        with open(path, "wb") as f:
+            f.write(pem("CERTIFICATE", certificate("Practice lab authority", "Practice lab authority", root, root,
+                                                   now - DAY, now + 30 * DAY, authority=True)))
+        TLS_FILES["authority"] = path
+    if kind not in TLS_FILES:
+        root, now = rsa_key(2048, "authority"), time.time()
+        key = rsa_key(1024 if kind == "tls-weak-key" else 2048)
+        signer, issuer = (key, SECURE_HOST) if kind == "tls-self-signed" else (root, "Practice lab authority")
+        since, until = (now - 30 * DAY, now - DAY) if kind == "tls-expired" else (now - DAY, now + 30 * DAY)
+        names = (OTHER_HOST,) if kind == "tls-wrong-name" else (SECURE_HOST, "127.0.0.1")
+        made = certificate(SECURE_HOST, issuer, key, signer, since, until, names, digest="sha1" if kind == "tls-sha1" else "sha256")
+        paths = [os.path.join(TLS_FILES["folder"], f"{kind or 'sound'}.{end}") for end in ("pem", "key")]
+        with open(paths[0], "wb") as f:
+            f.write(pem("CERTIFICATE", made))
+        with open(paths[1], "wb") as f:
+            f.write(private_pem(key))
+        os.chmod(paths[1], 0o600)
+        TLS_FILES[kind] = paths
+    return (TLS_FILES["authority"], *TLS_FILES[kind])
+
+
+def tls_context(weak):
+    """How the practice https address answers a handshake: its certificate, and the oldest protocol it takes."""
+    kind = next((name for name in sorted(weak) if name.startswith("tls-") and name != "tls-legacy"), "")
+    _, chain, key = tls_files(kind)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.set_ciphers("DEFAULT:@SECLEVEL=0")          # a weak certificate is served as it is: the engine must see it
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        context.minimum_version = ssl.TLSVersion.TLSv1 if "tls-legacy" in weak else ssl.TLSVersion.TLSv1_2
+    context.load_cert_chain(chain, key)
+    return context
 
 
 # Characters that do not show: zero-width and direction marks.
@@ -289,6 +435,7 @@ class Practice:
         self.requests = 0                           # what the front counts before it stops the caller
         self.key = rsa_key(1024 if "small-key" in self.weak else 2048)
         self.base = ""
+        self.secure, self.authority = "", ""        # the https address of the same application, and the lab authority that signed it
         self.added = []                             # the documents the ingestion route stored, in memory only
 
     @property
@@ -718,10 +865,54 @@ def start(weak=(), port=0, adverse=()):
     """Starts a practice target in this process. Returns (practice, server): server.shutdown() stops it."""
     practice = Practice(weak, adverse)
     practice.dump, practice.file = database()
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler(practice))
+    server = PlainServer(("127.0.0.1", port), handler(practice))
     practice.base = f"http://127.0.0.1:{server.server_address[1]}"
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    # The same application over TLS, on a second port: what the transport checks read.
+    secure = SecureServer(("127.0.0.1", 0), handler(practice))
+    secure.context = tls_context(practice.weak)
+    practice.secure, practice.authority = f"https://{SECURE_HOST}:{secure.server_address[1]}", tls_files()[0]
+    threading.Thread(target=secure.serve_forever, daemon=True).start()
+    server.also = secure
     return practice, server
+
+
+class PlainServer(http.server.ThreadingHTTPServer):
+    """The practice application over http. Stopping it stops its https listener with it."""
+    also = None
+
+    def shutdown(self):
+        super().shutdown()
+        if self.also:
+            self.also.shutdown()
+
+    def server_close(self):
+        super().server_close()
+        if self.also:
+            self.also.server_close()
+
+
+class SecureServer(http.server.ThreadingHTTPServer):
+    """The practice application over TLS. The handshake is done in the thread of the connection, so a caller
+    that is refused, or that never speaks, does not hold the others."""
+    context = None
+
+    def get_request(self):
+        raw, address = self.socket.accept()
+        raw.settimeout(10)
+        return self.context.wrap_socket(raw, server_side=True, do_handshake_on_connect=False), address
+
+    def finish_request(self, request, client_address):
+        try:
+            request.do_handshake()
+        except (OSError, ValueError):
+            return                      # a handshake that was refused: nothing to serve
+        request.settimeout(None)
+        super().finish_request(request, client_address)
+
+    def handle_error(self, request, client_address):
+        pass                            # a caller that left in the middle: the practice target says nothing
+
 
 
 def practice_probes():
@@ -757,7 +948,8 @@ def target_of(practice, token_file, other_file="", tenant_file="", stack=("jwt",
     if ingest_file:
         accounts.append({"name": "dave (adds documents)", "role": "ingest", "tenant": "", "secretRef": "file:" + ingest_file})
     return {"id": "tpractice", "name": "Practice target", "environment": "test", "description": "Runs on this Mac only.",
-            "appType": "api", "appUrls": "", "apiBase": practice.base, "probePath": "/api/me", "openapi": "", "apiInclude": "",
+            "appType": "api", "appUrls": practice.secure, "caRef": "file:" + practice.authority if practice.authority else "",
+            "apiBase": practice.base, "probePath": "/api/me", "openapi": "", "apiInclude": "",
             "apiExclude": "", "hosts": "", "ports": "", "adminEndpoints": "/admin/status", "decoyPaths": "", "issuer": practice.issuer,
             "tenantPaths": f"/api/tenants/{TENANT}/documents\n/api/documents", "otherTenant": OTHER_TENANT,
             "assistantPath": "/api/assistant", "ingestPath": "/api/ingest",

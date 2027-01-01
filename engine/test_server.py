@@ -381,6 +381,7 @@ class HttpTest(Served):
                              ({"accounts": [{"name": "a", "role": "user", "secretRef": "eyJhbGciOi.eyJzdWIi.c2ln"}]}, "accounts"),
                              # The same holds for the probes: where they are kept, never their text.
                              ({"probesRef": "a text typed in the field"}, "probesRef"), ({"probesRef": "env:PROBES"}, "probesRef"),
+                             ({"caRef": "-----BEGIN CERTIFICATE-----"}, "caRef"),
                              ({"assistantPath": "https://elsewhere.example/chat"}, "assistantPath"),
                              ({"ingestPath": "api/ingest"}, "ingestPath"), ({"assistantRefusals": "x" * 1001}, "assistantRefusals")):
             status, body, _ = self.call("PUT", "/api/targets/t2", body=json.dumps(wrong))
@@ -452,7 +453,7 @@ class CampaignHttpTest(Served):
         guide = json.loads(self.call("GET", "/api/guide")[1])
         failed = {v["finding"] for v in report["verdicts"] if not v["ok"]}
         self.assertEqual({"id.sso.redirect", "id.sso.session", "id.authz.admin", "id.jwt.weak",
-                          "ai.chat.bounds", "ai.chat.screening", "ai.ingest.entry", "ai.ingest.readers"}, failed)
+                          "ai.chat.bounds", "ai.chat.screening", "ai.ingest.entry", "ai.ingest.readers", "srv.tls"}, failed)
         self.assertEqual("critical", report["worst"])
         # The checks on the assistant were played, and no text of the probes file is in the report.
         self.assertNotIn("PRACTICE-FORBIDDEN", json.dumps(report))

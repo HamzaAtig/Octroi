@@ -13,6 +13,7 @@ export interface Target {
   description: string;
   appType: string;
   appUrls: string;
+  caRef: string;
   apiBase: string;
   openapi: string;
   apiInclude: string;
@@ -58,7 +59,7 @@ export type Missing = "name" | "address" | "authorized";
 
 export function emptyTarget(): Target {
   return {
-    id: `t${Date.now().toString(36)}`, name: "", environment: "test", description: "", appType: "assistant", appUrls: "",
+    id: `t${Date.now().toString(36)}`, name: "", environment: "test", description: "", appType: "assistant", appUrls: "", caRef: "",
     apiBase: "", openapi: "", apiInclude: "", apiExclude: "", hosts: "", ports: "", adminEndpoints: "", decoyPaths: "", issuer: "", clientId: "", redirectUri: "", probePath: "", tenantPaths: "", otherTenant: "",
     assistantPath: "", assistantRefusals: "", ingestPath: "", probesRef: "", injectionPaths: "", injectionRef: "", stack: [],
     ranges: "", origin: "inside", partners: [], services: [], accounts: [], window: "", maxRate: "5", destructive: false, contact: "",

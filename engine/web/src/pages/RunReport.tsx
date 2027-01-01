@@ -30,6 +30,14 @@ export function LatestRun() {
   return <Navigate to={`/runs/${data.items[0].id}`} replace />;
 }
 
+
+/** A limit that says the check could not be played has its own advice: the fix of the group is for a
+ *  failure, and nothing failed. Keyed by what was seen. */
+const ADVICE: Record<string, MessageKey> = {
+  UNREACHABLE: "advice.unreachable", CERT_AUTHORITY_UNKNOWN: "advice.authority", OLD_PROTOCOL_NOT_OFFERED: "advice.not_offered",
+};
+const advice = (code?: string): MessageKey | undefined => (code ? ADVICE[code] : undefined);
+
 function References({ guide, tag }: { guide: Guide; tag: string }) {
   const refs = guide.group(tag).read.map((id) => guide.reference(id)).filter((r): r is { title: string; url: string } => Boolean(r));
   if (!refs.length) return null;
@@ -420,7 +428,7 @@ function Team({ run, guide }: { run: RunDetail; guide: Guide }) {
                   <dl className="space-y-2">
                     <Field label={t("architect.result")}>{t(m.held ? "team.limit.stopped" : "team.limit.open")}</Field>
                     <Field label={t("team.observed")}><Seen row={m} /></Field>
-                    <Field label={t("team.fix")}><span className="text-lab-ink">{group.limits ?? group.fix}</span></Field>
+                    <Field label={t("team.fix")}><span className="text-lab-ink">{advice(m.observed?.code) ? t(advice(m.observed?.code)!) : group.limits ?? group.fix}</span></Field>
                     {run.campaign && <Field label={t("team.proof")}><Exchanges ids={m.evidence} evidence={evidence} /></Field>}
                     <Field label={t("team.read")}><References guide={guide} tag={m.finding} /></Field>
                     <Frameworks guide={guide} tag={m.finding} />

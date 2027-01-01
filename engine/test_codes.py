@@ -30,10 +30,11 @@ ENGINE = os.path.join(HERE, "engine")
 # Codes a variable can hold, where the source does not write them at the call.
 # label(how.upper()) in assistant.control: "answered" returns before, so only these two reach it.
 DYNAMIC_LABELS = {"REFUSED", "SILENT"}
-# run.note(problem, ...): the problem codes secret_of, probes.read and injection.read_payloads return.
+# run.note(problem, ...): the problem codes secret_of, probes.read, injection.read_payloads and trust_of return.
 PROBLEM_NOTES = {"secret_unreadable", "secret_reference", "secret_empty",
                  "probes_reference", "probes_unreadable", "probes_shape",
-                 "injection_reference", "injection_unreadable", "injection_shape"}
+                 "injection_reference", "injection_unreadable", "injection_shape",
+                 "ca_reference", "ca_unreadable"}        # core.trust_of: the authority a target declares
 # seen(**size) in assistant.bounds and seen(**named) in identity.tenant_boundary: the value names.
 UNPACKED_VALUES = {"repeats", "characters", "viaHeaders", "viaAddress"}
 # The verdict keys assistant.bounds plays from its table, and the codes identity.judge can write.
@@ -47,7 +48,7 @@ DYNAMIC = {
     "verdict_key": {"identity.py", "assistant.py", "httpcheck.py"},
     "limit_group": {"assistant.py", "httpcheck.py", "identity.py"},   # control(), the runner, judge()
     "limit_key": {"httpcheck.py"},
-    "note": {"identity.py", "assistant.py", "injection.py"},
+    "note": {"identity.py", "assistant.py", "injection.py", "core.py"},
 }
 # The observation a described check writes when its rule names none, as httpcheck.runner reads it.
 DEFAULT_CODE = {"header": "HEADER_SEEN", "statusIs": "STATUS_RECEIVED", "statusNot": "STATUS_RECEIVED",

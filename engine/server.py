@@ -513,7 +513,7 @@ class Targets:
              "maxRate": 6, "contact": 200, "authorizationRef": 200, "issuer": 300, "clientId": 120, "redirectUri": 300,
              "probePath": 300, "decoyPaths": 1000, "tenantPaths": 1000, "otherTenant": 120,
              "assistantPath": 300, "assistantRefusals": 1000, "ingestPath": 300, "probesRef": 300,
-             "injectionPaths": 2000, "injectionRef": 300}
+             "injectionPaths": 2000, "injectionRef": 300, "caRef": 300}
     ROWS = {"partners": ("name", "url"), "accounts": ("name", "role", "tenant", "secretRef"), "services": ("kind", "url")}
     ID = re.compile(r"^t[a-z0-9]{1,20}$")
     # Where a secret is kept, never the secret: a token typed here would be written to a file.
@@ -554,6 +554,8 @@ class Targets:
             raise ValueError("probesRef")
         if not self.PROBES.match(out["injectionRef"]):
             raise ValueError("injectionRef")
+        if not self.PROBES.match(out["caRef"]):     # where the certificate of an internal authority is kept, as a file
+            raise ValueError("caRef")
         for field in ("assistantPath", "ingestPath"):
             if not self.PATH.match(out[field]):
                 raise ValueError(field)
@@ -1002,7 +1004,8 @@ def practice_target(folder, targets):
     so each can be played from the console, in every steering.
     Returns what to call before each campaign: the practice tokens live five minutes."""
     import training
-    weak = ["redirect", "cookies", "admin-user", "weak-secret", "chat-unbounded", "chat-unscreened", "ingest-open", "chat-level"]
+    weak = ["redirect", "cookies", "admin-user", "weak-secret", "chat-unbounded", "chat-unscreened", "ingest-open", "chat-level",
+            "tls-legacy", "tls-weak-key"]
     declared = [("tpractice", "Practice target", ())]
     declared += [("tp" + name.replace("-", ""), f"Practice target, where {text}", (name,)) for name, text in training.ADVERSE.items()]
     started = []

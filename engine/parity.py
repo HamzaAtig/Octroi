@@ -39,7 +39,7 @@ EXCHANGE_ID = re.compile(r"\be\d+:(?= status \d+, \d+ bytes, sha256 )")
 PLAYED_CODE = {"survey.banner", "survey.errors",
                "identity.entry", "identity.issuer", "identity.oidc.metadata", "identity.oidc.flows",
                "identity.jwt.hygiene", "identity.sso.audience", "identity.authz.admin", "identity.authz.tenant",
-               "identity.entry.closed", "identity.entry.errors", "front.direct.route"}
+               "identity.entry.closed", "identity.entry.errors", "front.direct.route", "server.tls"}
 # The checks of kind code the Go engine does not play yet. A check that waits for what one of them finds
 # cannot be compared either, so their groups are left out. The Go tests hold the same list (checks_test.go).
 WAITS = {entry["id"] for entry in core.CHECKS if entry["kind"] == "code" and entry["id"] not in PLAYED_CODE}
@@ -200,7 +200,16 @@ def main():
                                                   "hosts": "localhost", "appUrls": ""}, [], None),
         ("not authorized", [], {"authorized": False}, [], None),
         ("a production target", [], {"environment": "production"}, [], None),
-        ("no address", [], {"apiBase": "", "issuer": "", "redirectUri": "", "services": []}, [], None),
+        ("no address", [], {"apiBase": "", "appUrls": "", "issuer": "", "redirectUri": "", "services": []}, [], None),
+        # The transport of the https address: one certificate a target, so one scenario a weakness.
+        ("a deprecated protocol and an expired certificate", ["tls-legacy", "tls-expired"], {}, ["--layers", "server"], None),
+        ("a certificate for another name", ["tls-wrong-name"], {}, ["--layers", "server"], None),
+        ("a certificate with a weak key", ["tls-weak-key"], {}, ["--layers", "server"], None),
+        ("a certificate signed with SHA-1", ["tls-sha1"], {}, ["--layers", "server"], None),
+        ("a certificate signed by itself", ["tls-self-signed"], {}, ["--layers", "server"], None),
+        ("an internal authority nobody declared", [], {"caRef": ""}, ["--layers", "server"], None),
+        ("an authority file that is not there", [], {"caRef": "file:/nowhere/authority.pem"}, ["--layers", "server"], None),
+        ("an authority given as a text", [], {"caRef": "authority.pem"}, ["--layers", "server"], None),
         ("an unknown steering falls back", [], {}, ["--steering", "nobody"], None),
         # The conditions of a real deployment: what the engine says behind each must be the same in both.
         # A body that changes with each request cannot be compared between two runs: it is not played here.

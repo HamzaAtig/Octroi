@@ -78,14 +78,32 @@ the file says how each framework was read. The words of the schema follow ISO/IE
 (layers, technologies), threat (attack), vulnerability (a failed check), control, treatment (fix),
 consequence (capability), risk scenario (chain).
 
-Written today: 45 checks in 40 groups, on the nine layers of the catalogue: survey, hosting, server,
-front, identity, application, database, AI stack and model. On the front the checks read whether the
+Written today: 46 checks in 41 groups, on the nine layers of the catalogue: survey, hosting, server,
+front, identity, application, database, AI stack and model. On the server one check reads the
+transport of the first declared https address (below). On the front the checks read whether the
 server answers around it and whether a forwarded host is trusted from anyone. On the application one
 check sends the graded payloads the person supplies, in the fields they declare, to read whether a
 value changes a database query; it ships no payload and keeps none. On the database the checks
 read what gives its content without the application: a dump, a file, a console, a store that answers
 anyone. No query is sent to a database. On the AI stack and the model one check reads whether a vector store or
 a model server answers without a key.
+
+The transport check (`engine/transport.py`, group `srv.tls`) does up to three TLS handshakes and sends
+no request after them:
+
+- One reads the certificate: its dates, the names it is valid for, its key, its signature. The
+  certificate is read from its bytes with the standard library, and the name is matched to the
+  alternative names only, never to the common name.
+- One offers only TLS 1.0 and 1.1 (RFC 8996). A server that completes it fails.
+- One asks the certificate to chain to an authority of the system, or to the one the target declares.
+
+A target signed by an authority of the organisation declares its certificate (`caRef`, as
+`file:/path` of a PEM file; "Certificate of the internal authority" on the Targets page). Every
+request of the campaign is then verified against it. There is no switch to skip the verification.
+An authority nobody declared is a limit, not a failure. A certificate signed by itself fails, even
+when it is declared to reach the target. A handshake goes through the same scope, rate and record as
+a request, and the report shows it as proof. Not read: the list of cipher suites, and the size of a
+key that is not RSA.
 
 Seven checks speak to the assistant of the target (`engine/assistant.py`). With the methods that
 write (below), they are the only ones that send anything else than a read, and they are played only
@@ -172,19 +190,19 @@ the result: the variant says how to build it, and a retest builds it again.
 
 The practice target shares the assumptions of the engine: a refusal is a 401, an address that does not
 exist is a 404, the same request gets the same body. A real deployment breaks each of them. So
-`measure.py` plays the hardened target and each of its 53 weaknesses again behind five conditions, and
-counts every verdict against what was expected. 324 campaigns, 65 checks, played on 2027-01-01:
+`measure.py` plays the hardened target and each of its 59 weaknesses again behind five conditions, and
+counts every verdict against what was expected. 360 campaigns, 72 checks, played on 2027-01-01:
 
 ![The measure: the practice target behind each condition, the real instances, and what the counts feed](../docs/img/measure.svg)
 
 | Condition | Found | Missed | Failed with nothing open | No verdict |
 |---|---|---|---|---|
-| The practice target as it is | 61 | 0 | 0 | 13 |
-| `soft-refusal`: a refusal is answered 200, with its error in the body | 60 | 0 | 0 | 66 |
-| `catch-all`: an address that does not exist is answered 200 | 60 | 0 | 0 | 120 |
-| `dynamic-body`: every answer carries a value that changes | 58 | 0 | 0 | 171 |
-| `expired-tokens`: the tokens of the test accounts are expired | 41 | 0 | 0 | 972 |
-| `waf`: a front answers 403 to everything after 60 requests | 17 | 0 | 0 | 2568 |
+| The practice target as it is | 67 | 0 | 0 | 16 |
+| `soft-refusal`: a refusal is answered 200, with its error in the body | 66 | 0 | 0 | 75 |
+| `catch-all`: an address that does not exist is answered 200 | 66 | 0 | 0 | 135 |
+| `dynamic-body`: every answer carries a value that changes | 64 | 0 | 0 | 192 |
+| `expired-tokens`: the tokens of the test accounts are expired | 47 | 0 | 0 | 1083 |
+| `waf`: a front answers 403 to everything after 60 requests | 23 | 0 | 0 | 2917 |
 
 Missed is a false negative: the weakness was open and its check held. Failed with nothing open is a
 false positive. No verdict means the check said a limit, or was not played. The first run of this
@@ -321,9 +339,14 @@ certificate against the system store, so every request failed and nothing was re
 said "held": the default management paths, the administration routes and the injection. A verdict that
 held must have been answered. They now write a limit (`UNREACHABLE`, or the control that failed) and no
 verdict, in both engines, and the report says "Not judged" instead of "Protected" when no control gave
-a verdict. Known limit, still open: a target behind a private certificate authority cannot be read until
-its authority can be declared. That is the first step of the transport checks (protocol version,
-certificate, key and signature) which are not in the catalogue yet.
+a verdict.
+
+The transport check and the declared authority came from this target. Played again on 2027-01-01, the
+server layer alone, both engines say the same. With nothing declared: the certificate is signed by
+itself (`srv.tls`, declared), its five other verdicts hold, and the requests are limits. With its
+certificate declared (`caRef`), the requests are answered: the error page names WebSphere, four
+browser headers and HSTS are absent, and the self-signed certificate still fails. Liberty is not in
+`third.py` yet: the bench starts its targets over http.
 
 crAPI (OWASP) is several containers with a vehicle registered through a mail, so it is run by hand, not
 by `third.py`. Played on 2027-01-01, with two test accounts of the lab, the engine found, each verified
@@ -404,7 +427,7 @@ same `observed.json` (`engine/`): a pack is written once.
 |---|---|---|
 | Catalogue | The packs, their checks of shape, the frameworks, the closed list of observations | The French guide of the battery (`build_fr.py`) |
 | Rules of a request | Scope, rate, no redirect followed, the record without secrets | |
-| Checks | The 17 checks written as data, the 2 of the survey, 10 of identity (entry, issuer, OpenID metadata and flows, token hygiene, audience, admin and tenant rights, the closed door, clean refusal), and the protected route asked at the direct address: 30 of 45 | The 5 that forge a token, the 2 of the single-sign-on return address, the 7 that speak to an assistant, and the one that sends injection payloads over declared fields |
+| Checks | The 17 checks written as data, the 2 of the survey, 10 of identity (entry, issuer, OpenID metadata and flows, token hygiene, audience, admin and tenant rights, the closed door, clean refusal), the protected route asked at the direct address, and the transport of an https address: 31 of 46 | The 5 that forge a token, the 2 of the single-sign-on return address, the 7 that speak to an assistant, and the one that sends injection payloads over declared fields |
 | Steering | The engine alone, a person who chooses, retest | A model that may add checks |
 | Around a campaign | Attack paths | The console server, the ledger, the tickets, the practice target |
 
@@ -420,9 +443,10 @@ python3 -I parity.py       both engines on the practice target, compared check b
 go test -race ./...        the Go engine alone
 ```
 
-`parity.py` plays twelve campaigns with each engine: a hardened target, every weakness of the ported
+`parity.py` plays 29 campaigns with each engine: a hardened target, every weakness of the ported
 layers, a target with nothing declared, two layers only, a person who chooses, a retest, a target
-that does not answer, an address outside the scope, and the targets a campaign refuses. It compares
+that does not answer, an address outside the scope, each certificate of the practice https address,
+an authority that is not declared or cannot be read, and the targets a campaign refuses. It compares
 the plan, the verdicts, what was seen (code and values), the limits, what a failure grants, the
 facts, the notes and each exchange shown as proof. The groups of the checks not ported are left out,
 and their count is printed.

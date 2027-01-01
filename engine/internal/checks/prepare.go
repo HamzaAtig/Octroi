@@ -22,10 +22,17 @@ func readBase(run *campaign.Run) {
 	}
 }
 
-// readBaseOnce names the address the server checks read: the same base the survey used.
+// readBaseOnce names the address the server checks read: the same base the survey used. And the
+// first https address the person declared: what the transport check reads.
 func readBaseOnce(run *campaign.Run) {
 	if !run.Has("base") {
 		readBase(run)
+	}
+	for _, address := range bases(run) {
+		if strings.HasPrefix(strings.ToLower(address), "https://") {
+			run.Known["secure"] = address
+			break
+		}
 	}
 }
 

@@ -97,6 +97,15 @@ const (
 	ServedWriteWithoutToken      Code = "SERVED_WRITE_WITHOUT_TOKEN"
 	InjectionReachable           Code = "INJECTION_REACHABLE"
 	InjectionControlFailed       Code = "INJECTION_CONTROL_FAILED"
+	OldProtocolAccepted          Code = "OLD_PROTOCOL_ACCEPTED"
+	OldProtocolNotOffered        Code = "OLD_PROTOCOL_NOT_OFFERED"
+	CertUnreadable               Code = "CERT_UNREADABLE"
+	CertOutsideDates             Code = "CERT_OUTSIDE_DATES"
+	CertNameMismatch             Code = "CERT_NAME_MISMATCH"
+	CertKeyWeak                  Code = "CERT_KEY_WEAK"
+	CertSignatureWeak            Code = "CERT_SIGNATURE_WEAK"
+	CertSelfSigned               Code = "CERT_SELF_SIGNED"
+	CertAuthorityUnknown         Code = "CERT_AUTHORITY_UNKNOWN"
 )
 
 // The names of the values.
@@ -147,6 +156,13 @@ const (
 	NameControl    Name = "control"
 	NameAttack     Name = "attack"
 	NameVariant    Name = "variant"
+	NameProtocol   Name = "protocol"
+	NameSince      Name = "since"
+	NameUntil      Name = "until"
+	NameNames      Name = "names"
+	NameBits       Name = "bits"
+	NameSubject    Name = "subject"
+	NameIssuer     Name = "issuer"
 )
 
 // The labels.

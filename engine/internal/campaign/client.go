@@ -3,6 +3,7 @@ package campaign
 import (
 	"bytes"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -100,6 +101,7 @@ type Client struct {
 	http     *http.Client
 	secrets  []hidden
 	last     time.Time
+	roots    *x509.CertPool // the authorities of the system and the declared one; nil: those of the system
 	Evidence []Exchange
 }
 
@@ -163,16 +165,9 @@ func maskCookies(value string) string {
 
 // Send sends one request. The only error is a request the scope or the limit refuses.
 func (c *Client) Send(request Request) (*Answer, error) {
-	if !c.scope.Allows(request.URL) {
-		return nil, &ErrOutOfScope{request.URL}
+	if err := c.turn(request.URL); err != nil {
+		return nil, err
 	}
-	if len(c.Evidence) >= c.limit {
-		return nil, &ErrOutOfScope{"request limit reached"}
-	}
-	if wait := time.Until(c.last.Add(c.gap)); wait > 0 {
-		time.Sleep(wait)
-	}
-	c.last = time.Now()
 	started := time.Now()
 	status, found, text, raw := c.exchange(request)
 

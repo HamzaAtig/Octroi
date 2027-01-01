@@ -122,6 +122,7 @@ export default function Targets() {
               </select>
             </Field>
             <Field label={t("targets.appUrls")} hint={t("targets.perline")}>{text("appUrls", 2, "https://assistant.test.example")}</Field>
+            <Field label={t("targets.caRef")} hint={t("targets.caRef.hint")}>{text("caRef", 0, "file:/path/to/authority.pem")}</Field>
           </Section>
 
           <Section title={t("targets.s.api")}>

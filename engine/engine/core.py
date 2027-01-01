@@ -4,15 +4,20 @@ Three rules hold for every request, whatever the check:
   it goes only to an address the person declared (Scope), never further by a redirect;
   it waits its turn (the declared rate);
   it is recorded with its answer, without any secret (Client.evidence).
+
+A TLS handshake is a request like another: same scope, same rate, same record.
 """
 import hashlib
 import json
 import os
 import re
+import socket
+import ssl
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import warnings
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEPT_HEADERS = ("server", "x-powered-by", "www-authenticate", "location", "content-type", "set-cookie", "x-frame-options",
@@ -23,6 +28,10 @@ BODY_KEPT = 600
 BLOCKED = (403, 429)                    # what a target answers once it stopped the caller
 BLOCKED_TAIL = 10                       # a run that ends on this many of them is looked at again
 BODY_READ = 200000                      # the most that is read of one answer: its size and digest are of that much
+# The protocols a handshake can agree on, as a result names them. The two first are deprecated (RFC 8996).
+PROTOCOLS = {"TLSv1": "TLS 1.0", "TLSv1.1": "TLS 1.1", "TLSv1.2": "TLS 1.2", "TLSv1.3": "TLS 1.3"}
+# What the TLS library says when it cannot offer a deprecated protocol itself: nothing was asked of the target.
+NOT_OFFERED = ("NO_PROTOCOLS_AVAILABLE", "NO_CIPHERS_AVAILABLE")
 # What an answer may hold that must not be copied into a result file: a value next to a name that says
 # it is a secret, and anything shaped like a signed token. The name is kept, the value is not.
 SECRET_VALUE = re.compile(r"""((?:pass(?:word|wd)?|secret|token|api[_-]?key|private[_-]?key|credential|[a-z_]*_key)[a-z_]*"?'?\s*[:=]\s*
@@ -99,12 +108,49 @@ class Answer:
             return None
 
 
+class Handshake:
+    """One TLS handshake. ok: it completed. protocol: what was agreed (a name of PROTOCOLS). certificate:
+    what the server showed, as DER. untrusted: it stopped on the certificate, when it was asked to verify.
+    offered: False when this engine could not offer what the check asked for, so the target was not asked."""
+
+    def __init__(self, evidence, ok=False, protocol="", certificate=b"", error="", untrusted=False, offered=True):
+        self.evidence, self.ok, self.protocol, self.certificate = evidence, ok, protocol, certificate
+        self.error, self.untrusted, self.offered = error, untrusted, offered
+
+
+def trust_of(target):
+    """The authorities a campaign trusts: those of the system, and the one the target declares (caRef, as
+    file:/path of a PEM file). A target behind a private authority is read like any other once it is
+    declared. Returns (the context of the requests, the path of the declared file, a problem code)."""
+    context = ssl.create_default_context()
+    try:
+        context.hostname_checks_common_name = False     # a name is read in the alternative names, as browsers do
+    except AttributeError:
+        pass
+    # The strict reading of RFC 5280 refuses chains that browsers and the Go engine follow: both engines read alike.
+    context.verify_flags &= ~getattr(ssl, "VERIFY_X509_STRICT", 0)
+    reference = (target.get("caRef") or "").strip()
+    if not reference:
+        return context, "", None
+    kind, _, where = reference.partition(":")
+    where = where.strip()
+    if kind != "file" or not where:
+        return context, "", "ca_reference"
+    try:
+        context.load_verify_locations(cafile=where)
+    except (OSError, ssl.SSLError):
+        return context, "", "ca_unreadable"
+    return context, where, None
+
+
 class Client:
     """Sends the requests of the checks. Each one is checked against the scope, paced, and recorded."""
 
-    def __init__(self, scope, rate=5.0, limit=2000, timeout=20):
+    def __init__(self, scope, rate=5.0, limit=2000, timeout=20, trust=None, authority=""):
         self.scope, self.gap, self.limit, self.timeout = scope, 1.0 / max(0.2, min(50.0, rate)), limit, timeout
-        self.opener = urllib.request.build_opener(NoRedirect, urllib.request.ProxyHandler({}))
+        handlers = [urllib.request.HTTPSHandler(context=trust)] if trust is not None else []
+        self.opener = urllib.request.build_opener(NoRedirect, urllib.request.ProxyHandler({}), *handlers)
+        self.authority = authority      # the PEM file of the authority the target declares, or nothing
         self.evidence, self.secrets, self.last = [], {}, 0.0
 
     def hide(self, secret, label):
@@ -123,10 +169,8 @@ class Client:
         text = TOKEN_SHAPE.sub("<token>", self.clean(" ".join(text.split())))
         return SECRET_VALUE.sub(lambda m: m.group(1) + "<masked>", text)[:BODY_KEPT]
 
-    def send(self, method, url, headers=None, body=None, shown=None, note="", private=False):
-        """One request. shown replaces the value of a header in the record, for a token built by a check.
-        private: neither what was sent nor what came back is kept, only their sizes and a digest of what
-        was sent. For a text of the person's own file that no result may copy."""
+    def turn(self, url):
+        """What every contact with the target goes through first: the scope, the limit, the rate."""
         if not self.scope.allows(url):
             raise OutOfScope(url)
         if len(self.evidence) >= self.limit:
@@ -135,6 +179,57 @@ class Client:
         if wait > 0:
             time.sleep(wait)
         self.last = time.monotonic()
+
+    def handshake(self, url, note="", verify=False, deprecated=False):
+        """One TLS handshake with the server of an https address, and nothing after it: no request is
+        sent. verify: the certificate must chain to an authority of the system or to the declared one
+        (its name and its strength are judged apart, by the check). deprecated: only TLS 1.0 and 1.1
+        are offered. The record keeps what was agreed, or why nothing was."""
+        self.turn(url)
+        parts = urllib.parse.urlsplit(url)
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_REQUIRED if verify else ssl.CERT_NONE
+        started, found = time.monotonic(), {}
+        try:
+            context.set_ciphers("DEFAULT:@SECLEVEL=0")      # what the server shows is read whatever its strength
+            if not deprecated:
+                try:
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("ignore", DeprecationWarning)
+                        context.minimum_version = ssl.TLSVersion.TLSv1      # a server that speaks an old protocol only is read too
+                except ValueError:
+                    pass
+            if verify:
+                context.load_default_certs()
+                if self.authority:
+                    context.load_verify_locations(cafile=self.authority)
+            if deprecated:
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", DeprecationWarning)
+                    context.minimum_version, context.maximum_version = ssl.TLSVersion.TLSv1, ssl.TLSVersion.TLSv1_1
+            with socket.create_connection((parts.hostname, port_of(parts)), timeout=self.timeout) as raw:
+                with context.wrap_socket(raw, server_hostname=parts.hostname) as tls:
+                    found = {"ok": True, "protocol": PROTOCOLS.get(tls.version(), tls.version() or ""),
+                             "certificate": tls.getpeercert(binary_form=True) or b""}
+        except ssl.SSLCertVerificationError as e:
+            found = {"error": f"{type(e).__name__}: {e.verify_message}", "untrusted": True}
+        except (OSError, ValueError) as e:
+            found = {"error": f"{type(e).__name__}: {e}",
+                     "offered": not (isinstance(e, ValueError) or getattr(e, "reason", "") in NOT_OFFERED)}
+        record = {"id": f"e{len(self.evidence) + 1}", "note": note, "method": "TLS",
+                  "url": self.clean(f"{parts.scheme}://{parts.netloc}"), "sent": {}, "sentBody": "",
+                  "status": 1 if found.get("ok") else 0, "headers": {},
+                  "body": self.clean(found.get("protocol") or found.get("error", ""))[:BODY_KEPT],
+                  "ms": round((time.monotonic() - started) * 1000)}
+        self.evidence.append(record)
+        return Handshake(record["id"], **found)
+
+    def send(self, method, url, headers=None, body=None, shown=None, note="", private=False):
+        """One request. shown replaces the value of a header in the record, for a token built by a check.
+        private: neither what was sent nor what came back is kept, only their sizes and a digest of what
+        was sent. For a text of the person's own file that no result may copy."""
+        self.turn(url)
         headers = {"User-Agent": "lab-console-check", "Accept": "*/*", **(headers or {})}
         data = body.encode() if isinstance(body, str) else body
         started, failure = time.monotonic(), ""
@@ -310,7 +405,8 @@ class Run:
             rate = float(target.get("maxRate") or 5)
         except ValueError:
             rate = 5.0
-        self.client = client or Client(self.scope, rate)
+        trust, authority, problem = trust_of(target)
+        self.client = client or Client(self.scope, rate, trust=trust, authority=authority)
         self.declared = set(target.get("stack", []))
         self.discovered = {}            # technology id -> evidence ids
         self.known = {}                 # what the checks need: route, token, issuer metadata...
@@ -323,6 +419,8 @@ class Run:
         self.refusals = [text.strip().lower() for text in (target.get("assistantRefusals") or "").split("\n") if text.strip()]
         self.settled = False
         self.started = time.time()
+        if problem:
+            self.note(problem, "caRef")             # the authority the target declares could not be read
         for row in target.get("services") or []:
             self.known.setdefault(row.get("kind"), row.get("url"))      # the first address of each kind
         for layer in self.layers:
@@ -341,7 +439,7 @@ class Run:
         if self.settled:
             return
         self.settled = True
-        records = self.client.evidence
+        records = [record for record in self.client.evidence if record["method"] != "TLS"]     # a handshake is not an answer of the front
         tail = 0
         while tail < len(records) and records[-1 - tail]["status"] in BLOCKED:
             tail += 1

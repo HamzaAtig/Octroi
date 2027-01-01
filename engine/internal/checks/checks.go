@@ -21,6 +21,7 @@ func Functions() map[string]campaign.Play {
 		"identity.entry.closed":  identityEntryClosed,
 		"identity.entry.errors":  identityEntryErrors,
 		"front.direct.route":     frontDirectRoute,
+		"server.tls":             serverTLS,
 	}
 }
 

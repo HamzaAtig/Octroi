@@ -228,7 +228,7 @@
    "title": "MITRE Common Weakness Enumeration",
    "short": "CWE",
    "url": "https://cwe.mitre.org/",
-   "checked": "2026-12-31. Each title was read on its page of cwe.mitre.org (CWE 5.1, pages dated 2026-12-16). Some entries are classes that MITRE discourages for naming one vulnerability (200, 285, 345, 693), and 862 is a class MITRE allows with review: here they name the family a control answers to. 2027-01-01: CWE-89 read on its page of cwe.mitre.org.",
+   "checked": "2026-12-31. Each title was read on its page of cwe.mitre.org (CWE 5.1, pages dated 2026-12-16). Some entries are classes that MITRE discourages for naming one vulnerability (200, 285, 345, 693), and 862 is a class MITRE allows with review: here they name the family a control answers to. 2027-01-01: CWE-89 read on its page of cwe.mitre.org. 2027-01-01: CWE-327 read on its page of cwe.mitre.org.",
    "entries": {
     "CWE-1004": {
      "title": "Sensitive Cookie Without 'HttpOnly' Flag",
@@ -345,6 +345,10 @@
     "CWE-89": {
      "title": "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')",
      "url": "https://cwe.mitre.org/data/definitions/89.html"
+    },
+    "CWE-327": {
+     "title": "Use of a Broken or Risky Cryptographic Algorithm",
+     "url": "https://cwe.mitre.org/data/definitions/327.html"
     }
    }
   },
@@ -352,7 +356,7 @@
    "title": "OWASP Web Security Testing Guide",
    "short": "WSTG",
    "url": "https://wstg.owasp.org/",
-   "checked": "2026-12-31. Each title was read on its page of wstg.owasp.org. The guide renumbers its tests between versions and asks for versioned identifiers, so an entry names its version: v4.2, the stable one, or latest where v4.2 has no such test. An entry of latest can move: read it again before citing it elsewhere. No test of v4.2 covers a direct call to the server behind a gateway or a firewall: a group about it cites none. 2027-01-01: WSTG-v42-INPV-05 read on wstg.owasp.org (v4.2).",
+   "checked": "2026-12-31. Each title was read on its page of wstg.owasp.org. The guide renumbers its tests between versions and asks for versioned identifiers, so an entry names its version: v4.2, the stable one, or latest where v4.2 has no such test. An entry of latest can move: read it again before citing it elsewhere. No test of v4.2 covers a direct call to the server behind a gateway or a firewall: a group about it cites none. 2027-01-01: WSTG-v42-INPV-05 read on wstg.owasp.org (v4.2). 2027-01-01: WSTG-v42-CRYP-01 read on wstg.owasp.org (v4.2).",
    "entries": {
     "WSTG-latest-ATHZ-05": {
      "title": "OAuth Weaknesses",
@@ -413,6 +417,11 @@
      "title": "Testing for SQL Injection",
      "label": "WSTG 4.2 INPV-05",
      "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/07-Input_Validation_Testing/05-Testing_for_SQL_Injection/"
+    },
+    "WSTG-v42-CRYP-01": {
+     "title": "Testing for Weak Transport Layer Security",
+     "label": "WSTG 4.2 CRYP-01",
+     "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/09-Testing_for_Weak_Cryptography/01-Testing_for_Weak_Transport_Layer_Security"
     }
    }
   },

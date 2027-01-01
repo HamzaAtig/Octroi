@@ -1,6 +1,6 @@
 {
  "pack": "server",
- "about": "The transport hardening a server owes any caller. All read-only, all described as data.",
+ "about": "The transport hardening a server owes any caller. All read-only: headers, methods and paths described as data, and the TLS handshake read by transport.py.",
  "layer": {
   "id": "server",
   "order": 2,
@@ -68,6 +68,22 @@
   "WSTG-v42-CONF-06": {
    "title": "OWASP WSTG 4.2: Test HTTP Methods",
    "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/06-Test_HTTP_Methods"
+  },
+  "WSTG-v42-CRYP-01": {
+   "title": "OWASP WSTG 4.2: Testing for Weak Transport Layer Security",
+   "url": "https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/09-Testing_for_Weak_Cryptography/01-Testing_for_Weak_Transport_Layer_Security"
+  },
+  "RFC-8996": {
+   "title": "RFC 8996: Deprecating TLS 1.0 and TLS 1.1",
+   "url": "https://www.rfc-editor.org/rfc/rfc8996"
+  },
+  "CWE-326": {
+   "title": "CWE-326: Inadequate Encryption Strength",
+   "url": "https://cwe.mitre.org/data/definitions/326.html"
+  },
+  "CWE-327": {
+   "title": "CWE-327: Use of a Broken or Risky Cryptographic Algorithm",
+   "url": "https://cwe.mitre.org/data/definitions/327.html"
   }
  },
  "groups": {
@@ -336,6 +352,130 @@
     }
    },
    "family": "hardening"
+  },
+  "srv.tls": {
+   "severity": "high",
+   "read": [
+    "WSTG-v42-CRYP-01",
+    "RFC-8996",
+    "CWE-326",
+    "CWE-327"
+   ],
+   "maps": {
+    "iso27002": [
+     "8.24",
+     "8.20"
+    ],
+    "dora": [
+     "art9"
+    ],
+    "attack": [
+     "T1557"
+    ],
+    "owasp-top10": [
+     "A04:2025"
+    ],
+    "owasp-wstg": [
+     "WSTG-v42-CRYP-01"
+    ],
+    "cwe": [
+     "CWE-326",
+     "CWE-327"
+    ]
+   },
+   "title": {
+    "en": "TLS protocol and certificate",
+    "fr": "Protocole TLS et certificat"
+   },
+   "goal": {
+    "en": "The https address refuses the deprecated protocols, and its certificate is in date, names the address, is signed by an authority and rests on a strong key and hash.",
+    "fr": "L'adresse https refuse les protocoles dépréciés, et son certificat est dans ses dates, nomme l'adresse, est signé par une autorité et repose sur une clé et un hachage solides."
+   },
+   "how": {
+    "en": "Three TLS handshakes on the first declared https address, and no request after them. One reads the certificate. One offers only TLS 1.0 and 1.1. One asks the certificate to chain to an authority of the system or to the one declared on the target. The certificate is read from its bytes: dates, names, key, signature.",
+    "fr": "Trois poignées de main TLS sur la première adresse https déclarée, sans aucune requête ensuite. L'une lit le certificat. L'une ne propose que TLS 1.0 et 1.1. L'une demande que le certificat remonte à une autorité du système ou à celle déclarée sur la cible. Le certificat est lu depuis ses octets : dates, noms, clé, signature."
+   },
+   "attack": {
+    "en": "Someone on the path reads or changes the traffic when the protocol is deprecated or the key is weak. A certificate nobody can verify trains callers to accept any certificate, including the one of an attacker in the middle.",
+    "fr": "Quelqu'un sur le chemin lit ou modifie le trafic quand le protocole est déprécié ou la clé faible. Un certificat que personne ne peut vérifier habitue les appelants à accepter n'importe quel certificat, y compris celui d'un attaquant placé au milieu."
+   },
+   "control": {
+    "en": "TLS 1.2 or later only. A certificate in date, valid for the name callers use, signed by a public or an internal authority, with an RSA key of 2048 bits or more and a SHA-256 signature or better.",
+    "fr": "TLS 1.2 ou plus récent seulement. Un certificat dans ses dates, valide pour le nom que les appelants utilisent, signé par une autorité publique ou interne, avec une clé RSA de 2048 bits ou plus et une signature SHA-256 ou mieux."
+   },
+   "fix": {
+    "en": "Turn TLS 1.0 and 1.1 off on the listener. Issue the certificate again from the authority of the organisation: the name callers use in its alternative names, an RSA key of 2048 bits or more, a SHA-256 signature. Renew it before its last day, by a scheduled task and not by hand.",
+    "fr": "Désactiver TLS 1.0 et 1.1 sur l'écouteur. Réémettre le certificat depuis l'autorité de l'organisation : le nom utilisé par les appelants dans ses noms alternatifs, une clé RSA de 2048 bits ou plus, une signature SHA-256. Le renouveler avant son dernier jour, par une tâche planifiée et non à la main."
+   },
+   "limits": {
+    "en": "The cipher suites are not listed: the check reads the protocol and the certificate, not each suite the server accepts. An internal authority is not a failure: declare its certificate on the target and the chain is verified against it. A key other than RSA is named, and its size is not judged.",
+    "fr": "Les suites de chiffrement ne sont pas listées : le contrôle lit le protocole et le certificat, pas chaque suite que le serveur accepte. Une autorité interne n'est pas un échec : déclarer son certificat sur la cible et la chaîne est vérifiée contre lui. Une clé autre que RSA est nommée, et sa taille n'est pas jugée."
+   },
+   "fixBy": {
+    "nginx": {
+     "en": "nginx: ssl_protocols TLSv1.2 TLSv1.3; then ssl_certificate and ssl_certificate_key point to the new certificate and key.",
+     "fr": "nginx : ssl_protocols TLSv1.2 TLSv1.3; puis ssl_certificate et ssl_certificate_key pointent sur le nouveau certificat et sa clé."
+    },
+    "apache": {
+     "en": "Apache httpd: SSLProtocol -all +TLSv1.2 +TLSv1.3, then SSLCertificateFile and SSLCertificateKeyFile point to the new certificate and key.",
+     "fr": "Apache httpd : SSLProtocol -all +TLSv1.2 +TLSv1.3, puis SSLCertificateFile et SSLCertificateKeyFile pointent sur le nouveau certificat et sa clé."
+    },
+    "tomcat": {
+     "en": "Tomcat: on the Connector, SSLHostConfig protocols=\"TLSv1.2+TLSv1.3\", and its Certificate element points to the new keystore.",
+     "fr": "Tomcat : sur le Connector, SSLHostConfig protocols=\"TLSv1.2+TLSv1.3\", et son élément Certificate pointe sur le nouveau keystore."
+    },
+    "websphere": {
+     "en": "WebSphere and Liberty: sslProtocol=\"TLSv1.2,TLSv1.3\" on the ssl element (Liberty server.xml) or in the SSL configuration (traditional), and replace the default self-signed certificate of the keystore with one signed by the authority of the organisation.",
+     "fr": "WebSphere et Liberty : sslProtocol=\"TLSv1.2,TLSv1.3\" sur l'élément ssl (server.xml de Liberty) ou dans la configuration SSL (traditionnel), et remplacer le certificat autosigné par défaut du keystore par un certificat signé par l'autorité de l'organisation."
+    },
+    "jboss": {
+     "en": "JBoss or WildFly: protocols=\"TLSv1.2 TLSv1.3\" on the server-ssl-context of Elytron, and its key-store holds the new certificate.",
+     "fr": "JBoss ou WildFly : protocols=\"TLSv1.2 TLSv1.3\" sur le server-ssl-context d'Elytron, et son key-store contient le nouveau certificat."
+    }
+   },
+   "checks": {
+    "legacy": {
+     "en": "TLS 1.0 and 1.1 are refused",
+     "fr": "TLS 1.0 et 1.1 sont refusés"
+    },
+    "validity": {
+     "en": "the certificate is within its dates",
+     "fr": "le certificat est dans ses dates"
+    },
+    "name": {
+     "en": "the certificate names the address",
+     "fr": "le certificat nomme l'adresse"
+    },
+    "key": {
+     "en": "the certificate key is strong enough",
+     "fr": "la clé du certificat est assez forte"
+    },
+    "signature": {
+     "en": "the certificate is signed with a sound hash",
+     "fr": "le certificat est signé avec un hachage sûr"
+    },
+    "trusted": {
+     "en": "the certificate is signed by an authority",
+     "fr": "le certificat est signé par une autorité"
+    },
+    "reachable": {
+     "en": "the https address completes a handshake",
+     "fr": "l'adresse https termine une poignée de main"
+    },
+    "offered": {
+     "en": "the deprecated protocols could be offered",
+     "fr": "les protocoles dépréciés ont pu être proposés"
+    },
+    "readable": {
+     "en": "the certificate could be read",
+     "fr": "le certificat a pu être lu"
+    },
+    "authority": {
+     "en": "the authority of the certificate is known",
+     "fr": "l'autorité du certificat est connue"
+    }
+   },
+   "family": "hardening"
   }
  },
  "checks": [
@@ -462,6 +602,14 @@
      "failed": "LOGIN_REACHABLE"
     }
    ]
+  },
+  {
+   "id": "server.tls",
+   "group": "srv.tls",
+   "needs": [
+    "secure"
+   ],
+   "kind": "code"
   }
  ]
 }

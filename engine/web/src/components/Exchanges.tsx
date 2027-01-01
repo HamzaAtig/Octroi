@@ -1,7 +1,8 @@
 import { usePrefs } from "../lib/prefs";
 import type { Exchange } from "../lib/types";
 
-/** The requests behind a result, as they were sent and answered. Secrets were replaced by a name before they were kept. */
+/** The requests behind a result, as they were sent and answered. Secrets were replaced by a name before they were kept.
+ *  A TLS handshake is one of them: it has no status, it completed or it did not, and its body names what was agreed. */
 export default function Exchanges({ ids, evidence }: { ids?: string[]; evidence: Exchange[] }) {
   const { t } = usePrefs();
   const shown = (ids ?? []).map((id) => evidence.find((e) => e.id === id)).filter((e): e is Exchange => Boolean(e));
@@ -16,7 +17,7 @@ export default function Exchanges({ ids, evidence }: { ids?: string[]; evidence:
             {Object.entries(e.sent).map(([name, value]) => <div key={name}>{name}: {value}</div>)}
             {e.sentBody && <div>{e.sentBody}</div>}
             <div className="mt-1.5 pt-1.5 border-t border-lab-border text-lab-ink">
-              {e.status === 0 ? t("proof.noanswer") : `${t("proof.status")} ${e.status}`}
+              {e.status === 0 ? t("proof.noanswer") : e.method === "TLS" ? t("proof.handshake") : `${t("proof.status")} ${e.status}`}
               <span className="text-lab-muted"> · {e.ms} ms</span>
             </div>
             {Object.entries(e.headers).map(([name, value]) => <div key={name} className="whitespace-pre-wrap">{name}: {value}</div>)}
